@@ -21,8 +21,14 @@ const QUALITY = 85;
 /** The Images service's answer for bytes that are not an image (`ImagesBinding.info`'s documented 9412). */
 const NotAnImageSchema = v.looseObject({ code: v.literal(9412) });
 
+/** The bytes as the binding reads them, without a copy. */
 function stream(bytes: Uint8Array): ReadableStream<Uint8Array> {
-  return new Blob([bytes]).stream();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
 }
 
 /** The largest size within both bounds that keeps the image's shape; `null` where it already fits. */
