@@ -7,7 +7,7 @@ import { Cause, Effect } from 'effect';
 import type { VfsRevision } from '@nimbus-sh/core/vfs/vfs.js';
 import {
   asOwnerCommand, connectedDevices, deleteExecutorPathOp, ExecutorFileDownload, ExecutorFileUpload, getExecutorFiles, readExecutorFile, renameExecutorPathOp,
-  placeUpload, runOnExecutor, type KeptUpload,
+  placeUpload, runOnExecutor, type ImageFitter, type KeptUpload,
   type ExecutorTextFile, type ExecutorWriteResult, type ExposedPortList, type FilesPage, type FilesRequest, type RewindComputer,
 } from '@kinu.run/core';
 import type { HeldSlatePorts } from '@kinu.run/core/slates';
@@ -54,6 +54,8 @@ export interface WorkspaceExecutorsHost {
   runtime(): Pick<CFRuntime, 'executionRouter' | 'deviceTransport' | 'sandboxHandle' | 'storage' | 'planes'>;
   /** The workspace runtime's terminal, composed on first use. */
   workspaceTerminal(): Promise<WorkspaceTerminals>;
+  /** Fits a chat's images to what a model reads; absent where the Worker has no Images binding. */
+  readonly fitImage?: ImageFitter;
   /** The computer as its last status left it: a refusal it reported, or still restoring. */
   computerState(): { readonly refused: string | null; readonly starting: boolean };
   /** The workspace's ports a slate's application holds, by title, and those an answer's page holds. */
@@ -247,7 +249,7 @@ export class WorkspaceExecutors {
   private async placeUpload(name: string, mediaType: string, bytes: Uint8Array): Promise<KeptUpload> {
     const { storage, planes } = this.host.runtime();
 
-    return await placeUpload({ vfs: storage.vfs, planes }, name, mediaType, bytes);
+    return await placeUpload({ vfs: storage.vfs, planes, ...(this.host.fitImage !== undefined && { fit: this.host.fitImage }) }, name, mediaType, bytes);
   }
 
   abortWrite(transferId: string): void {

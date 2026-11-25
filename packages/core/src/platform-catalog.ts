@@ -2472,6 +2472,37 @@ export const PLATFORM_CATALOG = {
       + 'limit applies to every image in that request" ... "either resize each image so that neither dimension exceeds 3,000 '
       + 'px, or keep the request to 20 or fewer image and document blocks." Kinu keeps a request at 20 images.',
   },
+  'provider.anthropic.image_long_edge': {
+    subject: 'The longest side, in pixels, at which Claude 4.7 and later read an image natively; a larger one is scaled down first',
+    origin: 'platform',
+    bounds: 'wire',
+    evidence: 'documented',
+    provenance: 'https://platform.claude.com/docs/en/build-with-claude/vision',
+    date: '2026-11-25',
+    trigger: 'an image whose longer side is over the bound in a request to a Claude 4.7 or later model',
+    onBreach: 'no error: Claude scales it down, so the larger bytes cost transport and the turn\'s memory and add nothing it reads',
+    observable: [],
+    firstPartySignal: false,
+    notes:
+      'The docs (read 2026-11-25), resolution tiers: "High-resolution | Claude 4.7 and later models | 2,576 px | 4,784"; '
+      + '"Standard | All other models | 1,568 px | 1,568". Kinu shows an image no larger than the high-resolution tier, '
+      + 'the most any model it serves reads; other models scale it further themselves.',
+  },
+  'provider.anthropic.image_visual_tokens': {
+    subject: 'The visual tokens, about width × height / 750, at which Claude 4.7 and later read an image natively (a count)',
+    origin: 'platform',
+    bounds: 'wire',
+    evidence: 'documented',
+    provenance: 'https://platform.claude.com/docs/en/build-with-claude/vision',
+    date: '2026-11-25',
+    trigger: 'an image over about 4,784 × 750 pixels in a request to a Claude 4.7 or later model',
+    onBreach: 'no error: Claude scales it down to the bound, as for the long edge',
+    observable: [],
+    firstPartySignal: false,
+    notes:
+      'The same table as the long edge; the per-image cost the docs give is tokens = (width × height) / 750. A 4032×3024 '
+      + 'phone photo (12.2 MP) is read at about 3.59 MP.',
+  },
 } as const satisfies Readonly<Record<PlatformFactId, PlatformEvidence>>;
 
 export interface PlatformFactEntry {

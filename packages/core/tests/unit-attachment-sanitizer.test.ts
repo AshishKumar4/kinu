@@ -7,6 +7,9 @@ import { Database } from 'bun:sqlite';
 import type { ModelMessage } from 'ai';
 import * as v from 'valibot';
 import {
+  fitPinnedImages,
+  FITTED_MEDIA_TYPE,
+  type ImageFitter,
   acceptedMediaForModel,
   sanitizeAttachmentsForModel,
   pinnedUpload,
@@ -515,6 +518,53 @@ describe("the owner's uploads keep their own names, in /uploads", () => {
     const [out] = await sanitizeAttachmentsForModel([unpinned], { accepts: accepts('pdf'), vfs });
 
     expect(textParts(out)[0]?.text).toBe('[Attachment gone.pdf (application/pdf) was saved to /uploads/gone.pdf; it is no longer there]');
+  });
+});
+
+// Owner report 2026-11-25: three phone photos (1.7-2.5 MB) made every step of a workspace's chat exceed its isolate's
+// memory, since each step sent them at full size; a model reads a 12 MP photo at about 3.6 MP.
+describe('an image is shown at the size a model reads', () => {
+  const PHOTO = new Uint8Array(2_400_000).map((_, at) => at % 251);
+  const SMALL = new Uint8Array([1, 2, 3]);
+  /** A fitter that shrinks anything over a megabyte, as the Images service shrinks a photo over Claude's native size. */
+  const fit: ImageFitter = async (bytes) => (bytes.byteLength > 1_000_000 ? { bytes: SMALL, mediaType: FITTED_MEDIA_TYPE } : null);
+
+  /** What each step sends of the message's image, and its type. */
+  const sent = async (vfs: VFS, message: ModelMessage): Promise<{ bytes: number; mediaType: string | undefined }> => {
+    const [out] = await sanitizeAttachmentsForModel([message], { accepts: accepts('image'), vfs });
+    const part = Array.isArray(out?.content) ? out.content.find((each) => each.type === 'file') : undefined;
+    const data = part?.type === 'file' ? part.data : undefined;
+
+    return { bytes: data instanceof Uint8Array ? data.byteLength : -1, mediaType: part?.type === 'file' ? part.mediaType : undefined };
+  };
+
+  const attached = async (vfs: VFS, files: { readonly fit?: ImageFitter }, bytes: Uint8Array): Promise<ModelMessage> => ({
+    role: 'user',
+    content: [uploadPart({ filename: 'IMG_5482.jpeg', mediaType: 'image/jpeg', ...await placeUpload({ vfs, ...files }, 'IMG_5482.jpeg', 'image/jpeg', bytes) })],
+  });
+
+  test('a photo larger than a model reads is sent fitted every step; one that fits, and the file to work on, as attached', async () => {
+    const { vfs } = countingVfs();
+    const photo = await attached(vfs, { fit }, PHOTO);
+
+    expect(await sent(vfs, photo)).toEqual({ bytes: SMALL.byteLength, mediaType: FITTED_MEDIA_TYPE });
+    expect(await sent(vfs, photo)).toEqual({ bytes: SMALL.byteLength, mediaType: FITTED_MEDIA_TYPE });
+    expect((await vfs.readFile('/uploads/IMG_5482.jpeg')).byteLength).toBe(PHOTO.byteLength);
+
+    const { vfs: fits } = countingVfs();
+    const small = await attached(fits, { fit }, SMALL);
+
+    expect(await sent(fits, small)).toEqual({ bytes: SMALL.byteLength, mediaType: 'image/jpeg' });
+  });
+
+  test('a photo attached before images were fitted is sent fitted once the workspace fits its pins', async () => {
+    const { vfs } = countingVfs();
+    const before = await attached(vfs, {}, PHOTO);
+
+    expect(await sent(vfs, before)).toEqual({ bytes: PHOTO.byteLength, mediaType: 'image/jpeg' });
+    expect(await fitPinnedImages({ vfs }, fit)).toBe(1);
+    expect(await sent(vfs, before)).toEqual({ bytes: SMALL.byteLength, mediaType: FITTED_MEDIA_TYPE });
+    expect(await fitPinnedImages({ vfs }, fit)).toBe(0);
   });
 });
 

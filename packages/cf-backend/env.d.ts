@@ -23,6 +23,8 @@ declare global {
   interface Env {
     /** Workers AI (in-account, no token). Absent ⇒ `ai-gateway` and the memory embedder report unavailable. */
     AI?: Ai;
+    /** Cloudflare Images: fits a chat's images to what a model reads (image-fitter.ts). Absent ⇒ images are shown as attached. */
+    IMAGES?: ImagesBinding;
     /** Worker version recorded on builtin-loop turn claims; absent (old deploys, `wrangler dev`) ⇒ unknown. */
     CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
     /** R2 store for hosted Nimbus runtimes (runtime-catalog.ts:117 calls `.get()`); absent ⇒ hosted

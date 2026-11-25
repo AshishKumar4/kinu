@@ -1,5 +1,7 @@
 import { exists as nimbusExists } from '@nimbus-sh/core/vfs/vfs.js';
-import { reconcileStoppedEventLeases, STOPPED_EVENT_LEASES_REPAIR } from '@kinu.run/core';
+import { fitPinnedImages, reconcileStoppedEventLeases, STOPPED_EVENT_LEASES_REPAIR } from '@kinu.run/core';
+import { imagesFitter } from './image-fitter';
+
 import { objectNamed, ownerCaller, GitHubFactSchema, McpToolSurfaceSchema, actorPolicy, AgentDeliveries, AgentStops, DeliveryCoordinator, pendingEventsDelivery, wordsRefusal, missingUpload, deliveryMetadata, actorReach, type CrossedDelivery, type Delivery, type DeliveryAnswer, type AgentOrchestratorDeps, type SendLanding, readGitHubActivity, readGitHubRemotes, recordGitHubActivity, recordGitHubObservations, gitHubRefreshAsk, WORKSPACE_ROOT, effectiveRoleCatalog, narrowToolSurface, storeRevision, type GitHubFact, type WorkspaceGitHub, type WorkspaceGitHubView, type WorkspaceOverviewInputs, type AccountRead, type Fact, AGENT_CONFIG_KEYS, turnAttemptOf,
 } from '@kinu.run/core';
 import { preapproveSlateEffect, ROOT_SLATE_CALLER, slateRevision as builtRevision, type AppAgentEntry, type ShareChat, type ShareMode, type PartRunAnswer, type PartRunRequest, type PartShowRequest, type SlateCaller, type SlateCallFrom } from '@kinu.run/core/slates';
@@ -525,6 +527,9 @@ function mcpMissing(offered: McpToolSurface, server: string, tool: string): stri
 }
 
 /** Where an actor's provider words (`provider_wait`, `model_attempt`) are recorded: its log, and the run they belong to. */
+/** Set once a workspace's images pinned before fitting have been fitted (2026-11-25). */
+const PINNED_IMAGES_FITTED = 'uploads:pinned-images-fitted-2026-11-25';
+
 const READS_BY_STATEMENT = new WeakMap<TemplateStringsArray, readonly LiveRead[]>();
 
 /**
@@ -8022,6 +8027,18 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
     }
   }
 
+  /** Images pinned before they were fitted, fitted once (`fitPinnedImages`, L28; it goes once production has run it). */
+  private async fitPinnedImagesOnce(): Promise<void> {
+    const images = this.env.IMAGES;
+
+    if (images === undefined || this.ctx.storage.kv.get<boolean>(PINNED_IMAGES_FITTED) === true) return;
+    const { storage, planes } = this.rt;
+    const fitted = await fitPinnedImages({ vfs: storage.vfs, planes }, imagesFitter(images));
+
+    this.ctx.storage.kv.put(PINNED_IMAGES_FITTED, true);
+    diagnostics.event('uploads.pinned_images_fitted', { workspace: this.name, fitted });
+  }
+
   protected async maintenanceWork(): Promise<boolean> {
     await this.activationRecovery;
     await reconcileStoppedEventLeases({
@@ -8033,6 +8050,7 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
       held: (actorId, ids) => this.agentCall(actorId, (isolate, snapshot) => isolate.heldDrainTurns(snapshot, ids)),
       transaction: (body) => this.ctx.storage.transactionSync(body),
     });
+    await this.fitPinnedImagesOnce();
     // Main's chat resumes in its own isolate before anything else the wake finishes on its behalf; detached, as its wake is.
     const main = this.actorHandle().actorId;
 
@@ -10483,6 +10501,7 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
   private readonly executors = new WorkspaceExecutors({
     runtime: () => this.rt,
     workspaceTerminal: async () => await this.hostedWorkspace().terminals(),
+    ...(this.env.IMAGES !== undefined && { fitImage: imagesFitter(this.env.IMAGES) }),
     computerState: () => ({ refused: this.config.get(SANDBOX_REFUSED) ?? null, starting: this.config.get(SANDBOX_STARTING) != null }),
     heldPorts: async () => await (await this.slates()).controller.heldPorts(),
     recordOutput: (executorId, command, output) => { this.recordExecutorOutput(executorId, command, output); },

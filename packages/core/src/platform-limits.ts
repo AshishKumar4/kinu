@@ -119,6 +119,8 @@ export const PLATFORM_LIMITS = {
   'provider.region.served': null,
   'provider.anthropic.full_size_images': { value: 20, unit: 'count' },
   'provider.anthropic.many_image_edge': { value: 3_000, unit: 'count' },
+  'provider.anthropic.image_long_edge': { value: 2_576, unit: 'count' },
+  'provider.anthropic.image_visual_tokens': { value: 4_784, unit: 'count' },
 } as const satisfies Readonly<Record<string, PlatformQuantity | null>>;
 
 export type PlatformFactId = keyof typeof PLATFORM_LIMITS;

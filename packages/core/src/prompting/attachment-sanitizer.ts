@@ -228,6 +228,16 @@ async function uploadedFile(part: FilePart, upload: string, policy: AttachmentPo
 
   // Not shown inline: named by its path and size, its bytes never read.
   if (!shown) return referenceTo({ mediaType: part.mediaType, filename: part.filename, upload, digest }, stat.size, here, policy);
+  const fitted = digest === null || modality !== 'image' ? null : onThisMachine(shownUpload(digest), policy.planes);
+  const fittedStat = fitted === null ? null : await tolerateAsync(async () => await policy.vfs.stat(fitted), 'enoent') ?? null;
+
+  // Its copy at the size the model reads, where the image was larger than that.
+  if (fitted !== null && fittedStat !== null) {
+    const bytes = await readUpload(policy.vfs, fitted, fittedStat);
+
+    return bytes === undefined ? gone : { ...part, data: bytes, mediaType: FITTED_MEDIA_TYPE };
+  }
+
   const bytes = await readUpload(policy.vfs, source, stat);
 
   return bytes === undefined ? gone : { ...part, data: bytes };
@@ -509,6 +519,73 @@ export function pinnedUpload(digest: string, mediaType: string): string {
   return `${PINNED_DIR}/${digest}.${extensionFor(mediaType)}`;
 }
 
+/**
+ * An image as large as a model reads it (`provider.anthropic.image_long_edge`, `…image_visual_tokens`), in place of
+ * a larger one: `null` where it already fits. The backend's image service; absent, every image is shown as attached.
+ */
+export type ImageFitter = (bytes: Uint8Array, mediaType: string) => Promise<FittedImage | null>;
+
+export interface FittedImage {
+  readonly bytes: Uint8Array;
+  readonly mediaType: string;
+}
+
+/** The images a fitter takes: the still raster types every model Kinu serves reads. */
+const FITTED_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** What a fitter writes: one type for every fitted image, so a part names it without reading it. */
+export const FITTED_MEDIA_TYPE = 'image/webp';
+
+/**
+ * Where an upload's image is kept at the size a model reads, beside its pin and named by the pin's digest: written once,
+ * never rewritten, so every later step shows the same bytes. Absent where the image already fit.
+ */
+function shownUpload(digest: string): string {
+  return `${PINNED_DIR}/${digest}.shown.${extensionFor(FITTED_MEDIA_TYPE)}`;
+}
+
+/** Writes `bytes`' fitted copy beside their pin, once: a copy already there is kept as it is. */
+async function keepShown(
+  files: Pick<AttachmentPolicy, 'vfs' | 'planes'>, fit: ImageFitter, { digest, mediaType, bytes }: { readonly digest: string; readonly mediaType: string; readonly bytes: Uint8Array },
+): Promise<boolean> {
+  if (!FITTED_TYPES.has(mediaType)) return false;
+  const path = onThisMachine(shownUpload(digest), files.planes);
+
+  if (await exists(files.vfs, path)) return false;
+  const fitted = await fit(bytes, mediaType);
+
+  if (fitted === null) return false;
+  await ensureDir(files.vfs, onThisMachine(PINNED_DIR, files.planes));
+  await files.vfs.writeFile(path, fitted.bytes);
+
+  return true;
+}
+
+/**
+ * Every pinned image a fitter has not yet seen, fitted: for uploads pinned before images were (2026-11-25). One-time
+ * (L28): its caller records that it ran, and it goes once production has run it.
+ */
+export async function fitPinnedImages(files: Pick<AttachmentPolicy, 'vfs' | 'planes'>, fit: ImageFitter): Promise<number> {
+  const directory = onThisMachine(PINNED_DIR, files.planes);
+  const entries = await tolerateAsync(async () => await files.vfs.readdir(directory), 'enoent') ?? [];
+  let fitted = 0;
+
+  for (const entry of entries) {
+    const pinned = /^([0-9a-f]{64})\.([a-z0-9]+)$/u.exec(entry.name);
+    // A pin's extension is `extensionFor` its type, so the fitted types are known by theirs.
+    const mediaType = [...FITTED_TYPES].find((type) => extensionFor(type) === pinned?.[2]);
+
+    if (pinned === null || mediaType === undefined) continue;
+    const digest = pinned[1] ?? '';
+
+    if (await exists(files.vfs, onThisMachine(shownUpload(digest), files.planes))) continue;
+
+    if (await keepShown(files, fit, { digest, mediaType, bytes: await files.vfs.readFile(`${directory}/${entry.name}`) })) fitted += 1;
+  }
+
+  return fitted;
+}
+
 /** Copies of one name an upload may take before it is refused: `name (2).ext` up to this. */
 const UPLOAD_COPIES = 1_000;
 
@@ -520,7 +597,7 @@ const UPLOAD_NAME_BYTES = 248;
  * it came with ({@link uploadName}), as `name (2).ext` when that name holds other bytes, and the same file when it holds
  * these. Answers the workspace path its message then names.
  */
-export function placeUpload(files: Pick<AttachmentPolicy, 'vfs' | 'planes'>, filename: string, mediaType: string, bytes: Uint8Array): Promise<KeptUpload> {
+export function placeUpload(files: Pick<AttachmentPolicy, 'vfs' | 'planes'> & { readonly fit?: ImageFitter }, filename: string, mediaType: string, bytes: Uint8Array): Promise<KeptUpload> {
   const bound = PLATFORM_LIMITS['upload.file_bytes'].value;
 
   // One bound for every upload, wherever it lands: the files route's, the CLI's, an ACP client's.
@@ -533,8 +610,13 @@ export function placeUpload(files: Pick<AttachmentPolicy, 'vfs' | 'planes'>, fil
     const path = yield* saveUpload(files, uploadName(filename, mediaType), bytes);
 
     yield* Effect.promise(async () => await storeAttachment(files.vfs, onThisMachine(PINNED_DIR, files.planes), bytes, mediaType));
+    const digest = sha256Hex(bytes);
+    const { fit } = files;
 
-    return { path, digest: sha256Hex(bytes) };
+    // Fitted as it lands, so no step ever carries more of it than a model reads.
+    if (fit !== undefined) yield* Effect.promise(async () => await keepShown(files, fit, { digest, mediaType, bytes }));
+
+    return { path, digest };
   }));
 }
 

@@ -848,10 +848,14 @@ export {
 export {
   attachmentBytes,
   digestOfUiPart,
+  fitPinnedImages,
+  FITTED_MEDIA_TYPE,
   pinnedUpload,
   placeUpload,
   storeAttachment,
   uploadOfUiPart,
+  type FittedImage,
+  type ImageFitter,
   type KeptUpload,
 } from './prompting/attachment-sanitizer';
 
