@@ -7894,6 +7894,9 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
     // stays unstarted and every request fails with the cause until one boots; owed work keeps its wake.
     await this.hostedWorkspace().bundle.session();
     this.activationRecovery = this.recoverDeadActivation();
+    // An idle workspace runs no maintenance pass, so its images are fitted as it starts; detached, as its other arms are.
+    this.detachOwned(logged('uploads.pinned_images_fit_failed', { doing: 'fitting the images pinned before fitting', otherwise: 'io' },
+      async () => { await this.fitPinnedImagesOnce(); }, { workspace: this.name }));
   }
 
   /**
@@ -8050,7 +8053,6 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
       held: (actorId, ids) => this.agentCall(actorId, (isolate, snapshot) => isolate.heldDrainTurns(snapshot, ids)),
       transaction: (body) => this.ctx.storage.transactionSync(body),
     });
-    await this.fitPinnedImagesOnce();
     // Main's chat resumes in its own isolate before anything else the wake finishes on its behalf; detached, as its wake is.
     const main = this.actorHandle().actorId;
 
