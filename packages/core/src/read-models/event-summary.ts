@@ -74,6 +74,7 @@ const SANDBOX_STAGES = new Map([
   ['process', 'Process lost'],
   ['port', 'Port closed'],
   ['quiesce', 'Process list unreadable'],
+  ['snapshot', 'Slept without a snapshot'],
   ['rest', 'Rest requested'],
   ['recovered', 'Recovered'],
 ]);

@@ -41,6 +41,9 @@ const STAGE_CONSEQUENCE = {
   quiesce: 'The container could not read its own process list, so it may rest without knowing '
     + 'whether a command you started is still running. If a command matters, check its result '
     + 'before you rely on it, and re-run it if it is missing.',
+  snapshot: 'The computer went to sleep without its snapshot. The workspace files it saved before sleeping are kept, '
+    + 'but its next start restores from the backup, which takes longer, and anything installed outside the workspace '
+    + 'folder may be gone. Before you rely on a tool or package you installed, check that it is still there.',
   rest: 'Answer with computer.rest(\'now\') or computer.rest(\'keep\'). \'now\' saves the workspace and stops the '
     + 'container: an unsupervised process listed ends and does not come back, and a supervised server restarts '
     + 'cold on its next use, without its in-memory state. Until you answer, the container keeps running.',

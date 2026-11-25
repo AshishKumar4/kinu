@@ -581,7 +581,7 @@ export function restartPlan(
 
 /** A runtime list, not a bare type union: the receiving host validates stages against it,
  *  so producer and consumer share this one list or incidents get rejected unseen. */
-export const INCIDENT_STAGES = ['attach', 'checkpoint', 'process', 'port', 'quiesce', 'rest', 'recovered', 'process-ended', 'process-restored'] as const;
+export const INCIDENT_STAGES = ['attach', 'checkpoint', 'process', 'port', 'quiesce', 'snapshot', 'rest', 'recovered', 'process-ended', 'process-restored'] as const;
 
 export type IncidentStage = (typeof INCIDENT_STAGES)[number];
 

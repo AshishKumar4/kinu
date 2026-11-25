@@ -2773,14 +2773,14 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
     this.#trace('rest.snapshot', { outcome: taken.status === 'fulfilled' ? 'taken' : 'refused', takeMs, ...at });
 
     if (taken.status === 'rejected') {
-      await this.#record('quiesce', `the rest took no snapshot, so the next wake recovers from the backup: ${describe({ cause: taken.reason })}`);
+      await this.#record('snapshot', `the rest took no snapshot, so the next wake recovers from the backup: ${describe({ cause: taken.reason })}`);
     }
   }
 
   async #restSnapshotAbandoned(at: RestTiming): Promise<void> {
     this.#trace('rest.snapshot', { outcome: 'abandoned', ...at });
     this.#snapshots.abandon();
-    await this.#record('quiesce', `the rest took no snapshot: the platform had not answered when the container stopped, ${String(Math.round(at.restMs / 1000))} s after it began, so the next wake recovers from the backup`);
+    await this.#record('snapshot', `the rest took no snapshot: the platform had not answered when the container stopped, ${String(Math.round(at.restMs / 1000))} s after it began, so the next wake recovers from the backup`);
   }
 
 
