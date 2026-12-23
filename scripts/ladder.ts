@@ -1065,6 +1065,18 @@ export const LADDER: readonly Gate[] = [
     inputs: AMBIENT_BY_NAME,
   },
   {
+    run: 'bun test --timeout=0 --isolate scripts/release-artifacts.test.ts',
+    label: 'What a release ships, installed',
+    tier: 'push',
+    seconds: 60,
+    catches: 'a CLI archive missing for a platform, over the asset limit, off its checksum, or one that does not launch or '
+      + 'draw a chat once unpacked away from this repository; a build that goes on with no signing key or another\'s pin; and '
+      + 'a self-host archive that carries this checkout\'s local secrets (every one published from 2026-09-18 to 09-21 did), '
+      + 'or lacks a module the runtime loads.',
+    blind: 'the other platforms\' archives running: only this machine\'s is launched.',
+    inputs: AMBIENT_BY_NAME,
+  },
+  {
     run: 'bun test --timeout=0 --isolate scripts/secret-scan.test.ts scripts/verified-secret-scan.test.ts scripts/sources.test.ts scripts/preflight.test.ts scripts/gallery-harness.test.ts',
     label: 'Gate self-tests: secrets, corpus, preflight',
     tier: 'push',

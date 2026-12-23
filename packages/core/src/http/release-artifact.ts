@@ -1,6 +1,6 @@
 /**
  * `GET /downloads/kinu-worker-<version>.tar.gz`, served from a bucket because the artifact exceeds the
- * static-asset per-file limit (held in `scripts/deploy.test.ts`). Public, like the rest of `/downloads/*`.
+ * static-asset per-file limit (held in `scripts/release-artifacts.test.ts`). Public, like the rest of `/downloads/*`.
  */
 import { err } from './http';
 

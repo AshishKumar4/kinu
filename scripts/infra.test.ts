@@ -31,6 +31,7 @@ import {
   supplyDrift, supplyRows, supplySummary, unobservableDrift,
 } from './infra-verify';
 import { deleteR2Prefix, deletedByRest, restAnswer, restCall } from './cloudflare-rest';
+import { CONTROL_PLANE_API_ROUTE, CONTROL_PLANE_UI_ROUTE } from '../packages/cf-backend/src/control-plane/access-gate';
 import { restApiToken } from './cloudflare-token';
 import { confirmationPhrase, partition } from './infra-teardown';
 import { accountTokens, plan, provisionSecrets, putSecret, type SecretIo } from './infra-provision';
@@ -295,6 +296,33 @@ describe('the control plane\'s outer Access gate is declared and proved, not ass
       ],
     })).toEqual(['kinu.run/control*', 'kinu.run/api/control*', 'domain-only.kinu.run/control*']);
     expect(accessDestinations({})).toEqual([]);
+  });
+
+  test("the Worker demands an assertion for a subset of what Access is told to cover", () => {
+    // The containment direction is the whole correctness argument, and it is
+    // checkable here because both sides are in this repository: the paths the
+    // manifest tells an operator to protect, and the paths the Worker refuses
+    // without an assertion.
+    //
+    // Access covering LESS than the Worker demands is a permanent 404 no operator
+    // can clear — there is no way to obtain an assertion for a path the
+    // application does not cover. Covering MORE puts an interactive login in
+    // front of the public product.
+
+    const covered = (path: string): boolean => CONTROL_PLANE_ACCESS_PATHS.some((pattern) =>
+      path.startsWith(pattern.slice(0, -1)));
+
+    // Each Worker route is a Hono pattern (`/x/*`), which matches the bare `/x` and everything beneath it.
+    for (const route of [CONTROL_PLANE_UI_ROUTE, CONTROL_PLANE_API_ROUTE]) {
+      const prefix = route.slice(0, -'/*'.length);
+
+      for (const path of [prefix, `${prefix}/`, `${prefix}/users`]) expect(covered(path)).toBe(true);
+    }
+
+    // Access over the public product would put a login in front of it.
+    for (const path of ['/', '/login', '/api/health', '/api/feedback', '/api/user/profile', '/assets/index-abc123.js', '/downloads/kinu']) {
+      expect(covered(path)).toBe(false);
+    }
   });
 
   test('ONE application must cover BOTH control-plane paths', () => {

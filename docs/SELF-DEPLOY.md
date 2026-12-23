@@ -337,7 +337,7 @@ Cloudflare door. No user repository and no Workers Builds.
      plugin also writes `.vite/manifest.json` and this checkout's `.dev.vars`,
      so every tarball published since 2026-09-18 carried the local-dev root
      key. A member is now only what the runtime loads, `.js` or `.wasm` under
-     no dot-path (`scripts/deploy.test.ts`).
+     no dot-path (`scripts/release-artifacts.test.ts`).
    - Both doors read `/api/health`'s `version` at the top level while the
      product answers it under `build`, and the release carried no
      `downloads/kinu-version.json` for health to answer from, so no door

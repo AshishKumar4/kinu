@@ -40,7 +40,7 @@ export type AccessVerification = Result.Result<AccessIdentity, AccessDenial>;
 
 const denied = (denial: AccessDenial): AccessVerification => Result.fail(denial);
 
-/** Hono patterns (each matches its bare prefix too) the Access application must cover (`scripts/deploy.test.ts`). */
+/** Hono patterns (each matches its bare prefix too) the Access application must cover (`scripts/infra.test.ts`). */
 export const CONTROL_PLANE_UI_ROUTE = '/control/*';
 
 export const CONTROL_PLANE_API_ROUTE = '/api/control/*';

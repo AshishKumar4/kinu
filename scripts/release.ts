@@ -113,6 +113,7 @@ function check(): void {
   step(['bun', 'run', 'test:spine']);
   step(['bun', 'test', '--timeout=0', '--isolate', '--parallel=3', 'packages/cf-backend/']);
   step(['bun', 'run', 'test:cli']);
+  step(['bun', 'test', '--timeout=0', '--isolate', 'scripts/release-artifacts.test.ts']);
 }
 
 /** The Worker, the page, the CLI's downloads and the self-hosted release, all of this commit, signed. */
