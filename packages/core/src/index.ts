@@ -1504,7 +1504,7 @@ export {
 
 export { testModel } from './providers/model-test';
 
-export { ModelTestResultSchema, modelTestText, providerName, type ModelTestResult } from './providers/model-test-result';
+export { CLOUDFLARE_PLANS_URL, ModelTestResultSchema, modelTestText, providerName, type ModelTestResult } from './providers/model-test-result';
 
 export {
   getModelsDevProvider, listModelsDevProviderModels, listModelsDevProviders, modelsDevCompatBaseURL,

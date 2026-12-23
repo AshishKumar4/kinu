@@ -8,7 +8,7 @@ import { streamTextReported } from './model-invocation';
 import { actorAffinity } from './workers-ai';
 import type { ModelAffinity } from './types';
 import type { ModelCallSink } from '../events/model-call';
-import type { ModelTestResult } from './model-test-result';
+import { FREE_PLAN_REFUSAL, type ModelTestResult } from './model-test-result';
 
 /** Unretried; output uncapped by rule. Each test is a conversation of its own. */
 export function testModel(input: {
@@ -80,6 +80,8 @@ function failed({ cause }: { readonly cause: unknown }): ModelTestResult {
 
     return { ok: false, failure: 'spent', message, ...(until !== undefined && { until: Date.parse(`${until.replace(' ', 'T')}Z`) }) };
   }
+
+  if (facts.providerCode === FREE_PLAN_REFUSAL) return { ok: false, failure: 'plan', message };
 
   if (status === 401 || status === 403 || classified.code === 'denied') return { ok: false, failure: 'signed-out', message };
 

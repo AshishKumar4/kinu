@@ -52,6 +52,8 @@ describe('testModel', () => {
       ['spent', () => Response.json({ error: { message: 'Insufficient credits', code: 402 } }, { status: 402 })],
       ['spent', () => Response.json({ error: { message: 'You exceeded your current quota.', type: 'insufficient_quota', code: 'insufficient_quota' } }, { status: 429 })],
       ['unknown-model', () => Response.json({ error: { message: 'model m does not exist' } }, { status: 404 })],
+      // Production, 2026-12-23: read as signed out, it sent a person on a free plan to reconnect a login that worked.
+      ['plan', () => Response.json({ errors: [{ code: 5035, message: 'AiError: Model @cf/zai-org/glm-5.3 is not available on the Workers Free plan.' }], success: false }, { status: 403 })],
       ['unreachable', () => Response.json({ error: { message: 'upstream down' } }, { status: 503 })],
     ];
 

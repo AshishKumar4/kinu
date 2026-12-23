@@ -4,7 +4,7 @@
  */
 import * as v from 'valibot';
 import { tolerate } from '../obs/index';
-import { providerName } from '../providers/model-test-result';
+import { FREE_PLAN_REFUSAL, providerName } from '../providers/model-test-result';
 
 export interface TurnFailureFacts {
   /** The provider's name as the chat writes it, when the failure names one. */
@@ -15,6 +15,8 @@ export interface TurnFailureFacts {
   readonly facts: readonly (readonly [string, string])[];
   /** The response body pretty-printed when it parses, else the failure as recorded. */
   readonly raw: string;
+  /** The person's Cloudflare plan cannot run the model: another one can, or an upgrade. */
+  readonly needsPaidPlan: boolean;
 }
 
 const STATUS_TEXT = new Map<number, string>([
@@ -104,5 +106,5 @@ export function turnFailureFacts(failure: string): TurnFailureFacts {
 
   if (request !== null) facts.push(['Request', request]);
 
-  return { provider, words, facts, raw: body === null ? failure : JSON.stringify(body, null, 2) };
+  return { provider, words, facts, raw: body === null ? failure : JSON.stringify(body, null, 2), needsPaidPlan: tags.includes(FREE_PLAN_REFUSAL) };
 }

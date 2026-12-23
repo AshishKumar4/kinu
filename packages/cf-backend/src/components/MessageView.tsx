@@ -13,6 +13,7 @@ import {
 import { Link } from "react-router-dom";
 import { settingsPath } from "@/components/SettingsRail";
 import { WorkersAiWaits } from "@/components/limits/limit-words";
+import { PlanNotice } from "@/components/limits/PlanNotice";
 import { limitRefusalOf } from "@/lib/limits-api";
 import { AskRecord } from "@/components/QuestionCard";
 import { isToolUIPart, getToolName } from "ai";
@@ -49,7 +50,7 @@ import { ChatDisclosure, ToolRun, TurnRollup, usePhaseLinesOnSeen, useSeenRunnin
 import type { UnavailableDevice } from "@/hooks/use-workspace-reads";
 import { Bubble } from "@/components/ui/Bubble";
 import { CallReceipt, ReceiptDetail } from "@/components/CallReceipt";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import { IconControl } from "@/components/ui/IconControl";
 import { InlineAction } from "@/components/ui/InlineAction";
@@ -133,7 +134,16 @@ function FailedTurnRow({ message, live, onRetry }: { message: UIMessage; live: b
 
   // Said as its own notice, with the way on.
   if (limitRefusalOf({ cause: failure })?.limit === "own_workers_ai") return <WorkersAiWaits />;
-  const { provider, words, raw } = turnFailureFacts(failure);
+  const { provider, words, raw, needsPaidPlan } = turnFailureFacts(failure);
+
+  if (needsPaidPlan) {
+    return (
+      <PlanNotice other={<Link to={settingsPath("models")} className={buttonClass({ variant: "ghost", size: "sm" })}>Use another model</Link>}>
+        This turn didn&apos;t run: your Cloudflare plan can&apos;t run this model. Pick another one, or upgrade Cloudflare, then send your message again.
+      </PlanNotice>
+    );
+  }
+
   const said = provider === null ? words : `${provider}: ${words}`;
 
   return (

@@ -50,6 +50,13 @@ describe("a stopped turn's failure, read for the chat", () => {
     });
   });
 
+  test("a model the person's Cloudflare plan cannot run says so, and no other refusal does", () => {
+    const refused = (tags: string, words: string) => turnFailureFacts(`calling the model: the provider refused the request (${tags}).: ${words}`).needsPaidPlan;
+
+    expect(refused('HTTP 403, 5035, workers-ai/@cf/zai-org/glm-5.3', 'AiError: Model @cf/zai-org/glm-5.3 is not available on the Workers Free plan.')).toBe(true);
+    expect(refused('HTTP 403, workers-ai', 'Authentication error')).toBe(false);
+  });
+
   test("a refusal whose wait outlasts a call keeps the provider's words beside Kinu's", () => {
     const { words } = turnFailureFacts('calling the model: the provider refused the request (HTTP 429, ai-gateway).: ai-gateway is rate-limited until '
       + '2026-10-21 23:12 UTC (in 8d): Go usage limit exceeded: ai-gateway declared a wait until 2026-10-21 23:12 UTC, past the 1m a call waits');

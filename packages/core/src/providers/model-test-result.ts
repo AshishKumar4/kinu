@@ -1,7 +1,14 @@
 /** A model test's answer as the app reads and words it, apart from the test itself: the pages that show it run no model. */
 import * as v from 'valibot';
 
-type ModelTestFailure = 'signed-out' | 'spent' | 'unknown-model' | 'unreachable' | 'refused';
+/** Workers AI's code for a model the account's Workers Free plan cannot run (HTTP 403, seen in production 2026-12-23). It
+ *  runs nothing and costs nothing. */
+export const FREE_PLAN_REFUSAL = '5035';
+
+/** Where a person upgrades their Cloudflare account, as that refusal links it: Cloudflare asks which account. */
+export const CLOUDFLARE_PLANS_URL = 'https://dash.cloudflare.com/?to=/:account/workers/plans';
+
+type ModelTestFailure = 'plan' | 'signed-out' | 'spent' | 'unknown-model' | 'unreachable' | 'refused';
 
 export type ModelTestResult =
   | { readonly ok: true; readonly firstTokenMs: number; readonly totalMs: number }
@@ -11,7 +18,7 @@ export const ModelTestResultSchema: v.GenericSchema<ModelTestResult> = v.union([
   v.object({ ok: v.literal(true), firstTokenMs: v.number(), totalMs: v.number() }),
   v.object({
     ok: v.literal(false),
-    failure: v.picklist(['signed-out', 'spent', 'unknown-model', 'unreachable', 'refused']),
+    failure: v.picklist(['plan', 'signed-out', 'spent', 'unknown-model', 'unreachable', 'refused']),
     message: v.string(),
     until: v.optional(v.number()),
   }),
@@ -36,6 +43,7 @@ export function modelTestText(result: ModelTestResult, where: { readonly provide
   const name = providerName(where.provider);
 
   switch (result.failure) {
+    case 'plan': return "Your Cloudflare plan can't run this model.";
     case 'signed-out': return `Signed out of ${name}. Reconnect it in settings.`;
     case 'spent': return result.until === undefined ? `${name} allowance is spent.` : `${name} allowance is spent until ${fmtUntil(result.until)}.`;
     case 'unknown-model': return `${name} doesn't offer this model.`;

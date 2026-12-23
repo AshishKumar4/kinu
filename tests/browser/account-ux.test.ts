@@ -821,6 +821,28 @@ describe('account panels', () => {
     });
   });
 
+  // Production, 2026-12-23: Cloudflare refuses Kinu's default model on the Workers Free plan, so a new person's first
+  // message failed. Setup asks for one that runs before it lets them on.
+  test('setup holds a person whose Cloudflare plan cannot run the default model until they pick one that runs', async () => {
+    await withGallery(async (gallery) => {
+      const page = await freshPage(gallery, `welcome&plan=free&step=${String(ONBOARDING_STEP_IDS.indexOf('model'))}`, 'light', 'desktop');
+      const nextHeld = () => page.evaluate(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Next' && button.disabled));
+
+      try {
+        await page.waitForSelector('[data-welcome-step="model"] [data-plan-notice]');
+        expect(await nextHeld()).toBe(true);
+
+        await page.click('[data-welcome-step="model"] [data-model-picker="Default model"]');
+        await page.waitForFunction(() => [...document.querySelectorAll('[role="option"]')].some((node) => node.checkVisibility()));
+        await clickByText(page, '[role="option"]', 'Claude Opus 4.7');
+        await page.waitForFunction(() => document.querySelector('[data-plan-notice]') === null);
+        expect(await nextHeld()).toBe(false);
+      } finally {
+        await page.close();
+      }
+    });
+  });
+
   test('setup asks for a default model from the connected ones, and saves it as the account default', async () => {
     await withGallery(async (gallery) => {
       const page = await freshPage(gallery, `welcome&step=${String(ONBOARDING_STEP_IDS.indexOf('model'))}`, 'dark', 'desktop');

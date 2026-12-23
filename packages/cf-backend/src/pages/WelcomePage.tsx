@@ -134,6 +134,7 @@ export default function WelcomePage({ initialStep = 0 }: { initialStep?: number 
   const busy = advance.busy !== null;
   const { error } = advance;
   const [revealed, setRevealed] = useState(false);
+  const [modelStopped, setModelStopped] = useState(false);
   // Chosen when the step opens: Next installs it on Finish, and Not now leaves Home as it is.
   const [assistant, setAssistant] = useState<AssistantChoice>(DEFAULT_ASSISTANT);
   // Card height follows the active panel, observed; `h` 0 means unmeasured (no inline height).
@@ -238,7 +239,7 @@ export default function WelcomePage({ initialStep = 0 }: { initialStep?: number 
                 )}
 
                 {/* Mounted only while open, so a revisit reads the providers connected meanwhile. */}
-                {s.id === 'model' && i === step && <DefaultModelField />}
+                {s.id === 'model' && i === step && <DefaultModelField onStopped={setModelStopped} onConnect={() => goTo(step - 1)} />}
 
                 {s.id === 'memory' && (
                   <div className="space-y-3">
@@ -282,7 +283,7 @@ export default function WelcomePage({ initialStep = 0 }: { initialStep?: number 
                   Skip setup
                 </Button>
                 {onMail && <Button variant="ghost" size="sm" data-mail-not-now disabled={busy} onClick={() => goTo(Math.min(step + 1, LAST_STEP))}>Not now</Button>}
-                <Button variant="primary" size="md" disabled={onMail && address.state !== "available"} busy={busy} onClick={next}>
+                <Button variant="primary" size="md" disabled={(onMail && address.state !== "available") || modelStopped} busy={busy} onClick={next}>
                   Next
                 </Button>
               </div>

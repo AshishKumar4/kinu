@@ -209,7 +209,12 @@ function accountProfileFixture(path: string, method: string, body: BodyInit | nu
   }
 
   if (path === "/api/user/models/test" && method === "POST") {
-    return fixtureJson({ ok: true, firstTokenMs: 410, totalMs: 620 });
+    // `&plan=free`: a Cloudflare account whose plan runs none of the Workers AI models offered here.
+    const free = new URLSearchParams(location.search).get("plan") === "free" && v.parse(v.string(), body).includes("workers-ai/");
+
+    return fixtureJson(free
+      ? { ok: false, failure: "plan", message: "AiError: Model @cf/zai-org/glm-5.3 is not available on the Workers Free plan. Upgrade to access this model: https://dash.cloudflare.com/?to=/:account/workers/plans" }
+      : { ok: true, firstTokenMs: 410, totalMs: 620 });
   }
 
   if (path === "/api/user/profile" && method === "PATCH") {
