@@ -109,7 +109,7 @@ export function acknowledgeShare(input: { workspace: string; share: string; mode
   return settle(Effect.map(respond(LIVE_SHARE_ACKNOWLEDGE_PATH, { method: 'POST', json: input }), (res) => res.ok));
 }
 
-/** A My-access share's conversations with its app agent, newest first. */
+/** A My-accounts share's conversations with its app agent, newest first. */
 export function readShareChats(input: { workspace: string; share: string }): Promise<ShareChats['chats']> {
   return settle(Effect.map(api(ShareChatsSchema, 'POST', LIVE_SHARE_CHATS_PATH, input), (answer) => answer.chats));
 }

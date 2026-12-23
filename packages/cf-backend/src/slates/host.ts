@@ -484,7 +484,7 @@ ask(); document.getElementById("ask").addEventListener("click", ask);`,
   /** Each share viewer's requests this minute (`SlateShareViewers` S2's bound), counted in this object. */
   private readonly viewerRequests = new MinuteCounts();
 
-  /** The workspace's My-access conversations, which their owner may read (core slates/app-agent.ts). */
+  /** The workspace's My-accounts conversations, which their owner may read (core slates/app-agent.ts). */
   private readonly chats: AppAgentChats;
 
   /** What each signed-in visitor last acknowledged of how a share lends, which their asks are held to. */
@@ -537,7 +537,7 @@ ask(); document.getElementById("ask").addEventListener("click", ask);`,
   }
 
   /**
-   * A share's visitor's `agent.ask`, on whoever pays for it as the share lends now: the owner's model on My access, where
+   * A share's visitor's `agent.ask`, on whoever pays for it as the share lends now: the owner's model on My accounts, where
    * the owner may read it, or the visitor's own. Its agent calls the app as the visitor's page does, each call under a
    * request of its own; each step is admitted by the share as it stands then.
    */
@@ -676,7 +676,7 @@ ask(); document.getElementById("ask").addEventListener("click", ask);`,
     return this.disclosures.of(share, `viewer:${viewer}`);
   }
 
-  /** `share`'s My-access conversations, newest first, for its owner's share sheet. */
+  /** `share`'s My-accounts conversations, newest first, for its owner's share sheet. */
   shareChats(share: string): ShareChat[] {
     return this.chats.of(share);
   }

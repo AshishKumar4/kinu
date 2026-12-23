@@ -27,14 +27,17 @@ export function ShareSlateDialog({ workspace, slate, title, rpc, onClose, onList
   const [mode, setMode] = useState<ShareMode>(opensOn);
   const [busy, setBusy] = useState(false);
 
+  const other = (
+    <Button variant="ghost" size="sm" className="-ml-3" data-share-switch={mode === "live" ? "blueprint" : "live"} disabled={busy} onClick={() => setMode(mode === "live" ? "blueprint" : "live")}>
+      {mode === "live" ? "Share a copy instead" : "Share the live slate instead"}
+    </Button>
+  );
+
   return (
     <Modal title={`Share ${title}`} icon={<ShareNetworkIcon size={18} className="p-accent-fg" />} onClose={onClose} busy={busy} width="md">
       {mode === "live"
-        ? <LiveShareForm workspace={workspace} slate={slate} rpc={rpc} onClose={onClose} onBusy={setBusy} onListingPending={onListingPending} />
-        : <BlueprintShareForm workspace={workspace} slate={slate} rpc={rpc} onClose={onClose} onBusy={setBusy} onListingPending={onListingPending} />}
-      <Button variant="ghost" size="sm" className="self-start" data-share-switch={mode === "live" ? "blueprint" : "live"} disabled={busy} onClick={() => setMode(mode === "live" ? "blueprint" : "live")}>
-        {mode === "live" ? "Share a copy instead" : "Share it live instead"}
-      </Button>
+        ? <LiveShareForm workspace={workspace} slate={slate} rpc={rpc} other={other} onClose={onClose} onBusy={setBusy} onListingPending={onListingPending} />
+        : <BlueprintShareForm workspace={workspace} slate={slate} rpc={rpc} other={other} onClose={onClose} onBusy={setBusy} onListingPending={onListingPending} />}
     </Modal>
   );
 }

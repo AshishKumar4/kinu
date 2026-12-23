@@ -680,7 +680,7 @@ export class SlateController<Source extends RunnableSlateSource, Process extends
       if (held === undefined || held.revokedAt !== null) return yield* new KinuError('missing', 'No such share');
 
       if (input.mode === 'owner' && held.gallery !== null) {
-        return yield* new KinuError('bad_input', 'Take it off the Gallery first: a share on your access is never listed there');
+        return yield* new KinuError('bad_input', "Take it off the Gallery first: a share that uses your accounts can't be listed there");
       }
 
       const graph = yield* Effect.promise(async () => this.graph(held.slate));
@@ -755,7 +755,7 @@ export class SlateController<Source extends RunnableSlateSource, Process extends
       if (held === undefined || held.revokedAt !== null) return yield* new KinuError('missing', 'No such share');
 
       if (input.listed && held.mode !== 'own') {
-        return yield* new KinuError('bad_input', "A share on your access is never listed in the Gallery: turn it to each viewer's own access to list it");
+        return yield* new KinuError('bad_input', "A share that uses your accounts can't be listed in the Gallery: switch it to each person's own accounts first");
       }
 
       this.live.setListing(held.id, input.listed ? { line: input.line, category: input.category } : null);

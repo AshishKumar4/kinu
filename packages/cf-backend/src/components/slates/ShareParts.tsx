@@ -41,6 +41,16 @@ export function AccessPicker<Id extends string>({ options, value, onChange, disa
   return <Choices label="Who can open it" marker="data-share-access-option" options={options} value={value} onChange={onChange} disabled={disabled} />;
 }
 
+/** A share form's foot: the other way to share on the left, what this one does on the right. */
+export function ShareFooter({ other, children }: { other: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t p-border pt-4">
+      {other}
+      <div className="ml-auto flex gap-2">{children}</div>
+    </div>
+  );
+}
+
 export function StopButton({ onStop, disabled }: { onStop: () => void; disabled: boolean }) {
   return (
     <Button variant="danger" size="sm" onClick={onStop} disabled={disabled} data-stop-sharing className="shrink-0">Stop sharing</Button>

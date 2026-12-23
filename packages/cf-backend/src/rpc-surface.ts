@@ -385,7 +385,7 @@ const ORCHESTRATOR_METHODS = [
   'slatePreapprovals',
   'withdrawSlatePreapproval',
   'galleryNeeds',
-  // The owner's read of the conversations a My-access share's app agent had on their model (core slates/app-agent.ts).
+  // The owner's read of the conversations a My-accounts share's app agent had on their model (core slates/app-agent.ts).
   'shareChats',
   'shareChatTranscript',
   // A share's signed-in visitor acknowledging how it lends, from Kinu's own share page (core slates/app-agent.ts).

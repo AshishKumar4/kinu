@@ -230,7 +230,7 @@ export const LIVE_SHARE_ACKNOWLEDGE_PATH = '/api/shared/live/acknowledge';
 
 export const LiveShareAcknowledgeSchema = v.object({ workspace: v.string(), share: v.string(), mode: ShareModeSchema });
 
-/** `POST`, its owner's: the My-access conversations of one share (app-agent.ts), newest first. */
+/** `POST`, its owner's: the My-accounts conversations of one share (app-agent.ts), newest first. */
 export const LIVE_SHARE_CHATS_PATH = '/api/shared/live/chats';
 
 export const LiveShareChatsBodySchema = v.object({ workspace: v.string(), share: v.string() });
@@ -323,7 +323,7 @@ export const ShareViewerClaimSchema = v.object({
 
 /**
  * What a share lends its visitors of its owner's now, by namespace: nothing on their own access, whose server lends
- * nothing; on My access, each namespace its grant names, and whether any member there acts.
+ * nothing; on My accounts, each namespace its grant names, and whether any member there acts.
  */
 export function shareReach(share: { readonly mode: string; readonly grant: { readonly members: readonly { readonly namespace: string; readonly impact: string }[] } }): ShareReach[] {
   if (share.mode !== 'owner') return [];

@@ -154,7 +154,7 @@ sharedRoutes.post(LIVE_SHARE_ACKNOWLEDGE_PATH, async (c) => {
     : err(409, 'This share lends otherwise now: read it again');
 });
 
-// A My-access share's conversations with its app agent, which its owner reads in its share sheet, and one of them.
+// A My-accounts share's conversations with its app agent, which its owner reads in its share sheet, and one of them.
 sharedRoutes.post(LIVE_SHARE_CHATS_PATH, async (c) => shareChange({
   request: c.req.raw, env: c.env, identity: c.get('identity'), schema: LiveShareChatsBodySchema, usage: '{ workspace, share }',
 }, async (owned, body) => owned.shareChats(body.share)));
@@ -310,10 +310,10 @@ async function shareLive(request: Request, env: Env, identity: AuthIdentity): Pr
 
   if (body.visibility === 'public' && (body.editors ?? []).length > 0) return err(400, 'A link anyone may open adds no one to edit: share it with the people who edit it');
 
-  if (body.mode === 'owner' && body.revision === undefined) return err(400, 'Sharing on your access names the revision whose reach you reviewed');
+  if (body.mode === 'owner' && body.revision === undefined) return err(400, 'Sharing a slate that uses your accounts names the revision you reviewed');
 
   // A copy made now has no revision anyone reviewed: it is shared on each viewer's own access, and turned later.
-  if (body.mode === 'owner' && body.start === 'empty') return err(400, "A copy that starts empty is shared on each viewer's own access first: turn on your access once it has run");
+  if (body.mode === 'owner' && body.start === 'empty') return err(400, "A copy that starts empty uses each person's own accounts first: switch it to yours once it has run");
   const claim = await claimOwnedWorkspace(env, identity.userId, body.workspace);
 
   if (Result.isFailure(claim)) return err(claim.failure.status, claim.failure.error);

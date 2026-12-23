@@ -89,8 +89,8 @@ function payloadOf(call: Pick<ServerCall, 'args'>): JsonValue {
 
 /** Why an app shared for each person's own access lends nothing, and what its owner can change, said to whoever opened it. */
 function ownAccessRefusal(owner: string): KinuError {
-  return new KinuError('denied', `This shared app runs on each visitor's own access, so it uses nothing of ${owner}'s. `
-    + `${owner.charAt(0).toUpperCase()}${owner.slice(1)} can let it use theirs: in its share settings, set "It runs with" to My access.`);
+  return new KinuError('denied', `This shared app uses each visitor's own accounts, and nothing of ${owner}'s. `
+    + `${owner.charAt(0).toUpperCase()}${owner.slice(1)} can let it use theirs: in its share settings, choose My accounts.`);
 }
 
 /** Why a member only the owner's own app reaches is refused on a shared one, however it is shared; null for any other. */
@@ -239,7 +239,7 @@ export class SharedServers {
       if (authority.kind === 'none') return { kind: 'refused', error: this.lendsNothing(slate, owner) };
 
       if (authority.kind === 'grant' && grantAdmits(authority.grant, call.slate, call.address.namespace, call.address.member) === null) {
-        return { kind: 'refused', error: new KinuError('denied', `This shared app runs on ${owner}'s access, which does not reach ${call.address.namespace}.${call.address.member}: ${owner} can add it in its share settings`) };
+        return { kind: 'refused', error: new KinuError('denied', `This shared app uses ${owner}'s accounts, but not ${call.address.namespace}.${call.address.member}: ${owner} can add it in its share settings`) };
       }
     }
 

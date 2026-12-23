@@ -20,7 +20,7 @@ export function ShareListing({ share, onList, disabled }: { share: LiveShareReco
   const [category, setCategory] = useState<GalleryCategory>("work");
 
   if (share.mode === "owner") {
-    return <p data-share-gallery-owner className="t-meta p-text-3">Not in the Gallery: it runs on your access. Switch it to their own access to list it.</p>;
+    return <p data-share-gallery-owner className="t-meta p-text-3">Not in the Gallery: it uses your accounts. Switch it to theirs to list it.</p>;
   }
 
   const listed = share.gallery;

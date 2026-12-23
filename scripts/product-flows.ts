@@ -2914,7 +2914,7 @@ async function shareTheApp(target: FlowTarget, workspace: string, mode: 'own' | 
   await openSlateShareDialog(page, appAgentTile(workspace));
 
   if (mode === 'owner') {
-    await until(page, 'My access to be offered', `document.querySelector('[role="dialog"] [data-share-mode="owner"]:not([disabled])') !== null`);
+    await until(page, 'My accounts to be offered', `document.querySelector('[role="dialog"] [data-share-mode="owner"]:not([disabled])') !== null`);
     await page.click('[role="dialog"] [data-share-mode="owner"]');
   }
 
@@ -3061,7 +3061,7 @@ async function ownerOpensTheChat(target: FlowTarget, workspace: string): Promise
 }
 
 /**
- * Row: an anonymous visitor on a My-access link asks the app's assistant and is answered on the owner's model; the
+ * Row: an anonymous visitor on a My-accounts link asks the app's assistant and is answered on the owner's model; the
  * owner can read that chat in the share sheet, and their main agent hears nothing. Red before the app agent: the
  * visitor's guest was a hire of the owner's agent, whose one tool took no app method.
  */
@@ -3070,7 +3070,7 @@ export async function appAgentAnswersALentVisitor(target: FlowTarget): Promise<A
   let share: string | null = null;
 
   try {
-    // Opened once in Kinu first: My access is approved over a built version of the app.
+    // Opened once in Kinu first: My accounts is approved over a built version of the app.
     const opened = await appInKinu(target, workspace);
 
     await waitOn(opened.page, 'the app\'s page to draw', opened.frame.waitForFunction('document.querySelector("[data-ask]") !== null', { polling: 100 }));
@@ -3214,11 +3214,11 @@ export async function appAgentAnswersAVisitorOnTheirOwn(target: FlowTarget): Pro
   }
 }
 
-/** What a row's owner lends on My access beyond what the app only reads: its write to the owner's workspace. */
+/** What a row's owner lends on My accounts beyond what the app only reads: its write to the owner's workspace. */
 const LENT_WRITE = [{ slate: APP_AGENT_SLATE.id, namespace: 'workspace', member: 'fs.write' }] as const;
 
 /**
- * Sets how a share of the row's lends, as its owner's share sheet does: My access approved at the app's revision now,
+ * Sets how a share of the row's lends, as its owner's share sheet does: My accounts approved at the app's revision now,
  * lending `approved` of what the app reaches.
  */
 async function setFlowShareMode(target: FlowTarget, at: { readonly workspace: string; readonly share: string }, mode: 'own' | 'owner', approved: readonly { slate: string; namespace: string; member: string }[] = []): Promise<void> {
@@ -3248,11 +3248,11 @@ export interface AppAgentFlipVerdict {
   readonly own: AppAsked;
   /** A writing method's counts from the open page: before the change, sent across it, and after it. */
   readonly counts: { readonly before: string; readonly acrossFlip: string; readonly after: string };
-  /** The owner switched to My access with the page open: a plain call of the app's method from it, then. */
+  /** The owner switched to My accounts with the page open: a plain call of the app's method from it, then. */
   readonly calledAfterFlip: string;
-  /** The owner widened what My access lends with the page open: what the page showed, and what it took to go on. */
+  /** The owner widened what My accounts lends with the page open: what the page showed, and what it took to go on. */
   readonly widened: WidenedVerdict;
-  /** The owner switched to My access with the page open: the next ask, and the owner's chats then. */
+  /** The owner switched to My accounts with the page open: the next ask, and the owner's chats then. */
   readonly toLent: FlipAsked;
   readonly chatsBeforeAccepting: number;
   /** Accepted: the ask after, and the owner's chats then. */
@@ -3275,13 +3275,13 @@ export interface WidenedVerdict {
    *  write after that, still refused. */
   readonly appPosted: number;
   readonly notedAfterAppPosted: string;
-  /** After Kinu's sheet's Continue: the write waits on its owner, as every effect on My access does; its own method answers. */
+  /** After Kinu's sheet's Continue: the write waits on its owner, as every effect on My accounts does; its own method answers. */
   readonly notedAfter: string;
   readonly calledAfter: string;
 }
 
 /**
- * The owner widens what My access lends (the app's write to their workspace) while the visitor's page is open: nothing
+ * The owner widens what My accounts lends (the app's write to their workspace) while the visitor's page is open: nothing
  * runs for them until they accept it on Kinu's page, which the app's own page cannot do for them.
  */
 async function widenWithThePageOpen(target: FlowTarget, page: Page, at: { readonly workspace: string; readonly share: string; readonly visitor: Pick<FlowTarget, 'origin' | 'identity'> }): Promise<WidenedVerdict> {
@@ -3334,7 +3334,7 @@ async function askAndRead(page: Page, frame: Frame): Promise<FlipAsked> {
 }
 
 /**
- * Row: a signed-in visitor chats on their own model; the owner switches the share to My access with the page open. The
+ * Row: a signed-in visitor chats on their own model; the owner switches the share to My accounts with the page open. The
  * visitor's next ask runs nothing until they accept that the owner reads it, and the owner's chat list stays empty until
  * then; switched back, the next ask asks for their consent again. Red before the ask was bound to the mode its visitor
  * accepted: the next ask ran on the owner's model, into a chat the owner reads, under a page that still said private.
@@ -3345,7 +3345,7 @@ export async function appAgentFollowsTheShareMode(target: FlowTarget): Promise<A
   const visitor = { origin: target.origin, identity: { ...target.identity, account: 'visitor' as const } };
 
   try {
-    // Opened once in Kinu first: My access is approved over a built version of the app.
+    // Opened once in Kinu first: My accounts is approved over a built version of the app.
     const opened = await appInKinu(target, workspace);
 
     await waitOn(opened.page, 'the app\'s page to draw', opened.frame.waitForFunction('document.querySelector("[data-ask]") !== null', { polling: 100 }));

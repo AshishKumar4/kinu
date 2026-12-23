@@ -60,7 +60,7 @@ export function setShareMode(input: {
 function authorityAt(mode: ShareMode, revision: string | null): Effect.Effect<ShareAuthority, KinuError> {
   if (mode === 'own') return Effect.succeed({ mode: 'own', grantRevision: null });
 
-  if (revision === null) return Effect.fail(new KinuError('bad_input', 'This slate has not built yet, so there is no version of it to approve its reach for: build it first'));
+  if (revision === null) return Effect.fail(new KinuError('bad_input', 'This slate has not built yet, so there is nothing to approve: open it once first'));
 
   return Effect.succeed({ mode: 'owner', grantRevision: revision });
 }

@@ -114,7 +114,7 @@ describe('slate sharing surfaces', () => {
 
             expect({ requests, dollars }).toEqual({ requests: [120], dollars: [2] });
             
-            // My access lists the reach the people it is shared with act within, and says what that means first.
+            // My accounts lists the reach the people it is shared with act within, and says what that means first.
             await live.click('[data-share-mode="owner"]');
             await live.waitForSelector('[data-share-owner-warning]');
             // Folded, the reach names what the slate reaches (a server by its title), not the slate's own keys.

@@ -787,7 +787,7 @@ describe(productFlowTestName('app-agent-owner', 'the owner asks an app\'s assist
   });
 });
 
-describe(productFlowTestName('app-agent-lent', 'an anonymous visitor on a My-access link is answered on the owner\'s model, and the owner can read it'), () => {
+describe(productFlowTestName('app-agent-lent', 'an anonymous visitor on a My-accounts link is answered on the owner\'s model, and the owner can read it'), () => {
   let observed: AppAgentLentVerdict | null = null;
 
   beforeAll(async () => {
@@ -868,7 +868,7 @@ describe(productFlowTestName('app-agent-flip', 'a share that changes how it lend
     observed = await flowRow('app-agent-flip', appAgentFollowsTheShareMode);
   });
 
-  test('switched to My access with the page open, its calls still answer, and a writing call cut by the restart ran at most once', () => {
+  test('switched to My accounts with the page open, its calls still answer, and a writing call cut by the restart ran at most once', () => {
     const flip = verdictOf(observed, 'app-agent-flip');
     const { before, acrossFlip, after } = flip.counts;
     // Cut by the restart, the call fails as it is, and ran once or never on the old process; else it answered.
@@ -881,7 +881,7 @@ describe(productFlowTestName('app-agent-flip', 'a share that changes how it lend
     expect(cut ? Number(after) : Number(after), JSON.stringify(flip.counts)).toBe(cut ? Number(before) + 1 + ranAcross : Number(acrossFlip) + 1);
   });
 
-  test('switched to My access with the page open, the next ask runs nothing and asks them to accept that the owner reads it', () => {
+  test('switched to My accounts with the page open, the next ask runs nothing and asks them to accept that the owner reads it', () => {
     const flip = verdictOf(observed, 'app-agent-flip');
 
     expect(flip.own.reply, JSON.stringify(flip)).toContain(APP_AGENT_SLATE.stop);
@@ -907,7 +907,7 @@ describe(productFlowTestName('app-agent-flip', 'a share that changes how it lend
     expect(widened.reachShown, shown).toContain('reads and changes');
     expect(widened.appPosted, shown).toBe(404);
     expect(widened.notedAfterAppPosted, shown).toStartWith('refused:');
-    // Accepted: the write is the owner's to approve, as every effect on My access is; the app's own method answers.
+    // Accepted: the write is the owner's to approve, as every effect on My accounts is; the app's own method answers.
     expect(widened.notedAfter, shown).toContain('waits for');
     expect(widened.calledAfter, shown).toBe(APP_AGENT_SLATE.stop);
   });

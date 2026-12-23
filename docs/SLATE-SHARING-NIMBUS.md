@@ -106,9 +106,9 @@ description and methods, and its conversation.
 
 Each conversation is an object of its own (`cf-backend/src/app-agent-do.ts`), named by who pays and whom it is with:
 
-- The owner in Kinu, and a visitor on My access, run on the owner's model. A visitor known only by where they came from
+- The owner in Kinu, and a visitor on My accounts, run on the owner's model. A visitor known only by where they came from
   is first asked to sign in or continue anonymously (an `anon:` subject in the share's signed cookie, kept 30 days). The
-  owner reads My-access chats in the share sheet (`slate_share_chats`); each step spends the share's daily label, and
+  owner reads My-accounts chats in the share sheet (`slate_share_chats`); each step spends the share's daily label, and
   stops once the share ends, changes mode, pauses for the day or its code changes past the approved revision.
 - A visitor on a default link runs on their own model, under an `agent` consent in their own account at the app's
   revision. Signed out, they are asked to sign in. No one else can read their conversation; taking the consent back ends it.

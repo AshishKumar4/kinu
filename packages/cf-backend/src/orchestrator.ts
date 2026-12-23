@@ -9639,7 +9639,7 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
     return (await this.slates()).acknowledgeShareMode(share, viewer, mode);
   }
 
-  /** DO-only, for the same reason: a My-access share's conversations with its app agent, as its owner's share sheet lists them. */
+  /** DO-only, for the same reason: a My-accounts share's conversations with its app agent, as its owner's share sheet lists them. */
   async shareChats(share: string): Promise<SlateAnswer<{ chats: ShareChat[] }>> {
     return { ok: true, value: { chats: (await this.slates()).shareChats(share) } };
   }

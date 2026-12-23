@@ -9,7 +9,7 @@ import { settleSync, showing, detach } from "@kinu.run/core/obs";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { SecretWarning } from "@/pages/BlueprintPage";
 import { publishBlueprint, revokeShare, type Published } from "@/lib/shared-api";
-import { EmailsField, emailsOf, Failure, Lead, StopButton } from "./ShareParts";
+import { EmailsField, emailsOf, Failure, Lead, ShareFooter, StopButton } from "./ShareParts";
 import type { WorkspaceRpc } from "@/lib/workspace-rpc";
 import { lastValue, useAsyncResource } from "@/hooks/use-async-resource";
 import { Notice } from "@/components/ui/Notice";
@@ -74,10 +74,12 @@ function useCopyReads(rpc: WorkspaceRpc, slate: string) {
   return { versions, version, setVersion, include, setInclude, shares, setRevoked, inspection, readErr: failed?.status === "error" ? failed.message : null };
 }
 
-export function BlueprintShareForm({ workspace, slate, rpc, onClose, onBusy, onListingPending }: {
+export function BlueprintShareForm({ workspace, slate, rpc, other, onClose, onBusy, onListingPending }: {
   workspace: string;
   slate: string;
   rpc: WorkspaceRpc;
+  /** The way to the other form, at the foot. */
+  other: React.ReactNode;
   onClose: () => void;
   /** The dialog owns the busy state so its backdrop stops dismissing mid-write. */
   onBusy: (busy: boolean) => void;
@@ -138,7 +140,7 @@ export function BlueprintShareForm({ workspace, slate, rpc, onClose, onBusy, onL
       <>
         <div className="t-meta space-y-3">
           <Notice tone="success" data-blueprint-published="">
-            Published. Anyone with the link can read it and fork a copy.{published.listing === "pending" && " The list will catch up."}
+            Published. Anyone with the link can read it and fork a copy.{published.listing === "pending" && " It can take a minute to show in the list."}
           </Notice>
           <div className="flex items-center gap-2">
             <a href={blueprintPagePath(published.id)} className="min-w-0 flex-1 break-all font-mono p-accent-fg" target="_blank" rel="noopener noreferrer">{link}</a>
@@ -154,9 +156,9 @@ export function BlueprintShareForm({ workspace, slate, rpc, onClose, onBusy, onL
   return (
     <>
       <div className="space-y-4">
-        <Lead>People get their own copy to fork. Nothing of yours comes with it: no connections, chats or data.</Lead>
+        <Lead>People get their own copy of the code. Your accounts, chats and data stay with you.</Lead>
         {versions === null && err === null && <div className="flex justify-center py-2"><Loader size="sm" /></div>}
-        {versions !== null && versions.length === 0 && <Notice tone="info">Commit this slate first: a blueprint is cut from a committed version.</Notice>}
+        {versions !== null && versions.length === 0 && <Notice tone="info">Ask your agent to commit this slate first. The copy is made from a committed version.</Notice>}
         {versions !== null && versions.length > 0 && (
           <dl className="space-y-3">
             <Field label="Version">
@@ -186,11 +188,11 @@ export function BlueprintShareForm({ workspace, slate, rpc, onClose, onBusy, onL
         )}
         {inspection !== null && (
           <SecretWarning warnings={inspection.warnings}>
-            A blueprint carries its source as written, so these lines would go out with it. Remove them before you publish.
+            The copy includes these lines as they are. Remove them before you publish.
           </SecretWarning>
         )}
         <EmailsField value={emails} onChange={setEmails} disabled={busy} placeholder="Add people by email (optional)" />
-        <p className="t-meta p-text-3">Anyone with the link can read it; a fork needs a Kinu account.</p>
+        <p className="t-meta p-text-3">Anyone with the link can read the code. To fork it, they need a Kinu account.</p>
         {shares.length > 0 && (
           <div className="space-y-2">
             <p className="t-status p-text-3">Published</p>
@@ -208,12 +210,12 @@ export function BlueprintShareForm({ workspace, slate, rpc, onClose, onBusy, onL
         )}
         <Failure message={err} />
       </div>
-      <div className="flex justify-end gap-2 border-t p-border pt-4">
+      <ShareFooter other={other}>
         <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="primary" size="sm" onClick={() => publish()} busy={busy} disabled={version === null || inspection === null} data-blueprint-publish>
           {busy ? "Publishing…" : "Publish"}
         </Button>
-      </div>
+      </ShareFooter>
     </>
   );
 }

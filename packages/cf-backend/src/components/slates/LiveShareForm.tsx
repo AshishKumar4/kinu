@@ -15,7 +15,7 @@ import { listShare, readPreapprovals, readShareChat, readShareChats, revokeShare
 import { KeptTranscript } from "@/components/KeptTranscript";
 import { ShareListing, type ListShare } from "./ShareListing";
 import { answered } from "./BlueprintShareForm";
-import { AccessPicker, EmailsField, emailsOf, Failure, Lead, type AccessOption } from "./ShareParts";
+import { AccessPicker, EmailsField, emailsOf, Failure, Lead, ShareFooter, type AccessOption } from "./ShareParts";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import type { WorkspaceRpc } from "@/lib/workspace-rpc";
 import { lastValue, useAsyncResource } from "@/hooks/use-async-resource";
@@ -48,7 +48,7 @@ const IMPACT_WORDS: Readonly<Record<SlateGraphMember["impact"], string>> = {
 
 const ACCESS: readonly AccessOption<LiveShareVisibility>[] = [
   { id: "users", icon: <UsersIcon size={15} />, label: "Only people you add", detail: "Anyone else who gets the link sees nothing." },
-  { id: "public", icon: <GlobeIcon size={15} />, label: "Anyone with the link", detail: "No sign-in needed. Whose access it runs with is set below." },
+  { id: "public", icon: <GlobeIcon size={15} />, label: "Anyone with the link", detail: "No sign-in needed." },
 ];
 
 /**
@@ -57,8 +57,8 @@ const ACCESS: readonly AccessOption<LiveShareVisibility>[] = [
  * reach listed, each change waiting for the owner, never listed in the Gallery.
  */
 const MODES: readonly Choice<ShareMode>[] = [
-  { id: "own", icon: <UserCircleIcon size={16} />, label: "Their own access", detail: "Each person sees their own data, on their own connections. Nothing of yours is used." },
-  { id: "owner", icon: <IdentificationCardIcon size={16} />, label: "My access", detail: "Anyone who opens it acts through your account, within the reach below. Each change waits for you." },
+  { id: "own", icon: <UserCircleIcon size={16} />, label: "Their accounts", detail: "Each person connects their own accounts and sees their own data." },
+  { id: "owner", icon: <IdentificationCardIcon size={16} />, label: "My accounts", detail: "Everyone who opens it sees data from your accounts. Changes wait for your approval." },
 ];
 
 /**
@@ -74,14 +74,14 @@ function ModeChoice({ value, onChange, disabled, unbuilt, emptyCopy }: {
   emptyCopy: boolean;
 }) {
   const ownerAccess = (mode: Choice<ShareMode>) => {
-    if (emptyCopy) return { ...mode, disabled: true, detail: "An empty copy runs on each person's own access." };
+    if (emptyCopy) return { ...mode, disabled: true, detail: "Not with an empty copy." };
 
-    return unbuilt ? { ...mode, disabled: true, detail: "Open it once first, so there is a version of it to approve." } : mode;
+    return unbuilt ? { ...mode, disabled: true, detail: "Open the slate once first." } : mode;
   };
 
   const options = MODES.map((mode) => (mode.id === "owner" ? ownerAccess(mode) : mode));
 
-  return <Choices label="It runs with" marker="data-share-mode" options={options} value={value} onChange={onChange} disabled={disabled} />;
+  return <Choices label="It uses" marker="data-share-mode" options={options} value={value} onChange={onChange} disabled={disabled} />;
 }
 
 /**
@@ -91,19 +91,19 @@ function ModeChoice({ value, onChange, disabled, unbuilt, emptyCopy }: {
 type ShareStart = NonNullable<LiveShareBody["start"]>;
 
 const STARTS: readonly Choice<ShareStart>[] = [
-  { id: "as-is", icon: <PackageIcon size={16} />, label: "As it is now", detail: "They see what it holds now, and what it holds next." },
-  { id: "empty", icon: <FileDashedIcon size={16} />, label: "An empty copy", detail: "A copy of its code, holding nothing yet, is shared instead. This one stays as it is." },
+  { id: "as-is", icon: <PackageIcon size={16} />, label: "As it is now", detail: "They see what is in it now, and what gets added later." },
+  { id: "empty", icon: <FileDashedIcon size={16} />, label: "An empty copy", detail: "They get the same slate with nothing in it. Yours stays as it is." },
 ];
 
 function StartChoice({ value, onChange, disabled }: { value: ShareStart; onChange: (start: ShareStart) => void; disabled: boolean }) {
   return <Choices label="They start with" marker="data-share-start" options={STARTS} value={value} onChange={onChange} disabled={disabled} />;
 }
 
-/** What "My access" lets the people it is shared with do, said before it is chosen; it is never listed. */
+/** What "My accounts" lets the people it is shared with do, said before it is chosen. */
 function OwnerWarning() {
   return (
     <Notice tone="warning" data-share-owner-warning="">
-      Everyone you share it with acts as you, within this reach: what it reads of yours, they see. Its assistant answers them on your model, and you can read those chats here. Any change it makes waits for you to approve it, and a change to its code stops it until you approve the new reach. It can't be listed in the Gallery.
+      Everyone you share it with sees what it can read in your accounts. Its assistant runs on your model, and you can read those chats here. Each change it tries to make waits for your approval. If its code changes, the share stops until you approve it again.
     </Notice>
   );
 }
@@ -136,7 +136,7 @@ function PrimaryAction({ reviewing, busy, canShare, canApprove, onShare, onAppro
   onShare: () => void;
   onApprove: () => void;
 }) {
-  if (reviewing) return <Button variant="primary" size="sm" onClick={onApprove} disabled={busy || !canApprove} data-share-approve-reach>Approve the new reach</Button>;
+  if (reviewing) return <Button variant="primary" size="sm" onClick={onApprove} disabled={busy || !canApprove} data-share-approve-reach>Approve it again</Button>;
 
   return (
     <Button variant="primary" size="sm" onClick={onShare} busy={busy} disabled={!canShare} data-share-submit>
@@ -164,7 +164,7 @@ function NamespaceRow({ row, visibility, approved, onToggle, disabled }: {
   if (row.problem !== undefined) {
     members = <p className="t-meta p-danger">{row.problem}</p>;
   } else if (row.members.length === 0) {
-    members = <p className="p-text-3">No members.</p>;
+    members = <p className="p-text-3">Nothing it can use here.</p>;
   } else {
     members = (
       <ul className="space-y-1">
@@ -225,14 +225,14 @@ function Reach({ graph, visibility, approved, onToggle, disabled }: {
   }, [graph]);
 
   const names = [...new Set(graph.namespaces.filter((row) => row.slate === graph.slate).map((row) => row.title))].join(", ");
-  let changes = "reading only";
+  let changes = "read only";
 
   if (approved.size > 0) changes = `${countOf(approved.size, "change")} allowed`;
 
   return (
     <Group>
       <Pressable aria-expanded={open} data-share-reach onClick={() => setOpen((shown) => !shown)} className="flex items-center gap-3 px-3 py-2">
-        <span className="t-item w-14 shrink-0 p-text">Reach</span>
+        <span className="t-item shrink-0 p-text">What it can use</span>
         <span className="t-meta flex min-w-0 flex-1 p-text-3">
           <span className="truncate">{names}</span>
           <span className="shrink-0 whitespace-pre"> · {changes}</span>
@@ -241,7 +241,7 @@ function Reach({ graph, visibility, approved, onToggle, disabled }: {
       </Pressable>
       {open && (
         <div className="t-meta space-y-2 border-t p-border px-3 py-2">
-          <p className="p-text-3">Everything here uses your connections. Reading is on; each change stays off until you tick it.</p>
+          <p className="p-text-3">Reading is always on. Tick each change you want to allow.</p>
           {graph.slates.map((slateId) => {
             const rows = graph.namespaces.filter((row) => row.slate === slateId);
 
@@ -262,7 +262,7 @@ function Reach({ graph, visibility, approved, onToggle, disabled }: {
             );
           })}
           <p className="p-text-2" data-grant-summary>
-            People get {counts.read} read-only member{counts.read === 1 ? "" : "s"}. You allowed {approved.size} of {countOf(counts.acting, "change")}.
+            It can read {countOf(counts.read, "thing")}. You allowed {approved.size} of {countOf(counts.acting, "change")}.
           </p>
         </div>
       )}
@@ -272,13 +272,13 @@ function Reach({ graph, visibility, approved, onToggle, disabled }: {
 
 /** What a share runs with, as its row says it; an owner share whose code changed is stopped until approved again. */
 function modeWords(row: OwnedLiveShare): ReactNode {
-  if (row.mode === "own") return "Their own access";
+  if (row.mode === "own") return "Uses their accounts";
 
-  if (!row.stale) return "Your access";
+  if (!row.stale) return "Uses your accounts";
 
   const editor = row.editedBy;
 
-  return <span className="p-warning">Stopped: {editor === null ? "its code changed" : <>changed by {editor}</>} since you approved its reach</span>;
+  return <span className="p-warning">Stopped: {editor === null ? "its code changed" : <>changed by {editor}</>} since you approved it</span>;
 }
 
 const PERSON_ROLES: readonly { readonly id: "use" | "edit"; readonly label: string }[] = [{ id: "use", label: "Use" }, { id: "edit", label: "Edit" }];
@@ -312,8 +312,8 @@ function PeopleRoles({ people, editors, onRole, ownerAccess, disabled }: {
       </Group>
       {anyEditor && (
         <p data-share-editors-note className="t-meta p-text-3">
-          People who edit change it from their own workspace&apos;s agent, here in yours.
-          {ownerAccess && " Each change stops it on your access until you approve its reach again."}
+          People who can edit change it through their own agent.
+          {ownerAccess && " Each change stops the share until you approve it again."}
         </p>
       )}
     </div>
@@ -375,12 +375,12 @@ interface SharedRowActions {
 function rowMenu(row: OwnedLiveShare, actions: SharedRowActions, onListing: () => void): MenuItem[] {
   const items: MenuItem[] = [];
 
-  if (row.mode === "owner") items.push({ label: "Use their own access", icon: <UserCircleIcon size={15} />, marker: "data-live-share-own", onSelect: () => actions.onOwnAccess(row.id) });
+  if (row.mode === "owner") items.push({ label: "Use their accounts", icon: <UserCircleIcon size={15} />, marker: "data-live-share-own", onSelect: () => actions.onOwnAccess(row.id) });
 
   if (row.visibility === "public") {
     items.push({
       label: row.gallery === null ? "List in the Gallery…" : "Gallery listing…", icon: <SquaresFourIcon size={15} />, marker: "data-live-share-listing", onSelect: onListing,
-      ...(row.mode === "owner" && { refused: "It runs on your access. Use their own access to list it." }),
+      ...(row.mode === "owner" && { refused: "It uses your accounts. Switch it to theirs to list it." }),
     });
   }
 
@@ -432,7 +432,7 @@ function ShareChatList({ workspace, share }: { workspace: string; share: string 
           </li>
         ))}
       </Group>
-      <p className="t-meta p-text-3">They ran on your model. A visitor on their own access keeps theirs private.</p>
+      <p className="t-meta p-text-3">These ran on your model. When a share uses their accounts, their chats stay private.</p>
     </details>
   );
 }
@@ -456,7 +456,7 @@ function SharedRow({ workspace, row, actions }: { workspace: string; row: OwnedL
           <span data-live-share-views className="t-meta block p-text-3">{viewsWords(row)}</span>
         </div>
         {row.mode === "owner" && row.stale && (
-          <Button size="sm" variant="secondary" data-live-share-review={row.id} onClick={() => actions.onReview(row.id)} disabled={actions.disabled}>Review the new reach</Button>
+          <Button size="sm" variant="secondary" data-live-share-review={row.id} onClick={() => actions.onReview(row.id)} disabled={actions.disabled}>Review what it can use now</Button>
         )}
         {listing && row.mode === "own" && <ShareListing share={row} onList={(next) => actions.onList(row.id, next)} disabled={actions.disabled} />}
         <ShareChatList workspace={workspace} share={row.id} />
@@ -513,7 +513,7 @@ function AlwaysAllowed({ standing, graph, onWithdraw, disabled }: {
           </li>
         ))}
       </Group>
-      <p className="t-meta p-text-3">These go ahead without asking you, on every share of it on your access, until its code changes.</p>
+      <p className="t-meta p-text-3">These run without asking you until its code changes.</p>
     </details>
   );
 }
@@ -566,15 +566,15 @@ function useSharedRefusal(rpc: WorkspaceRpc, slate: string): string | null {
 function ForkChoice({ value, onChange, disabled }: { value: boolean; onChange: (fork: boolean) => void; disabled: boolean }) {
   return (
     <Checkbox checked={value} onChange={onChange} disabled={disabled} data-share-fork=""
-      label={<span><span className="t-item block">Let them fork it</span><span className="t-meta block">A fork is their own copy, on their own connections.</span></span>} />
+      label={<span><span className="t-item block">Let them fork it</span><span className="t-meta block">A fork is their own copy, with their own accounts.</span></span>} />
   );
 }
 
 /** The choices a share is made with, as one line: whose access, what they start from (a first share only), and forking. */
 function choicesWords(choices: { mode: ShareMode; start: ShareStart | null; fork: boolean }): string {
   return [
-    choices.mode === "own" ? "Runs on each person's own access" : "Runs with your access",
-    ...(choices.start === null ? [] : [choices.start === "as-is" ? "Shows what it holds now" : "Shares an empty copy"]),
+    choices.mode === "own" ? "Uses their accounts" : "Uses your accounts",
+    ...(choices.start === null ? [] : [choices.start === "as-is" ? "As it is now" : "An empty copy"]),
     choices.fork ? "Can be forked" : "Can't be forked",
   ].join(" · ");
 }
@@ -596,11 +596,11 @@ interface ShareChoicesState {
 }
 
 /** What one share asks of a person, by the slate's reach: requests a minute each, and model spend a day where it reaches. */
-/** The share's model spend is bounded wherever it reaches a model: always on My access, whose assistant runs on the owner's. */
+/** The share's model spend is bounded wherever it reaches a model: always on My accounts, whose assistant runs on the owner's. */
 function limitsWords(graph: SlateReach, lends: boolean): string {
   return lends || graph.namespaces.length > 0
-    ? `Each person gets ${String(SHARE_VIEWER_REQUESTS_PER_MINUTE)} requests a minute; the share gets $${String(SHARE_SPEND_CAP_USD_PER_DAY)} of model spend a day.`
-    : `Each person gets ${String(SHARE_VIEWER_REQUESTS_PER_MINUTE)} requests a minute.`;
+    ? `Limits: ${String(SHARE_VIEWER_REQUESTS_PER_MINUTE)} requests a minute for each person, and $${String(SHARE_SPEND_CAP_USD_PER_DAY)} of model use a day in all.`
+    : `Limit: ${String(SHARE_VIEWER_REQUESTS_PER_MINUTE)} requests a minute for each person.`;
 }
 
 /**
@@ -641,10 +641,12 @@ function ShareChoices({ choices, set, first, reviewing, reach, busy }: {
   );
 }
 
-export function LiveShareForm({ workspace, slate, rpc, onClose, onBusy, onListingPending }: {
+export function LiveShareForm({ workspace, slate, rpc, other, onClose, onBusy, onListingPending }: {
   workspace: string;
   slate: string;
   rpc: WorkspaceRpc;
+  /** The way to the other form, at the foot. */
+  other: ReactNode;
   onClose: () => void;
   onBusy: (busy: boolean) => void;
   onListingPending?: () => void;
@@ -769,10 +771,10 @@ export function LiveShareForm({ workspace, slate, rpc, onClose, onBusy, onListin
         <div className="t-meta space-y-3">
           <Notice tone="success" data-share-created="">
             Shared. {whoCanOpen(created.share)}
-            {created.listing === "pending" && " The list will catch up."}
+            {created.listing === "pending" && " It can take a minute to show in the list."}
           </Notice>
           {created.url === null ? (
-            <p className="t-meta p-text-3">This deployment cannot make share links: it has no preview host or signing secret.</p>
+            <p className="t-meta p-text-3">This Kinu can&apos;t make share links yet: it has no address to serve slates from.</p>
           ) : (
             <div className="flex items-center gap-2">
               <a href={created.url} className="min-w-0 flex-1 break-all font-mono p-accent-fg" target="_blank" rel="noopener noreferrer">{created.url}</a>
@@ -788,7 +790,7 @@ export function LiveShareForm({ workspace, slate, rpc, onClose, onBusy, onListin
   return (
     <>
       <div className="space-y-4">
-        <Lead>People open your slate and use it, in your workspace.</Lead>
+        <Lead>People use this slate while it stays in your workspace.</Lead>
         <NotRunning reason={refused} shared={shares.length > 0} />
         {visibility === "users" && (
           <>
@@ -808,10 +810,10 @@ export function LiveShareForm({ workspace, slate, rpc, onClose, onBusy, onListin
         <AlwaysAllowed standing={standing} graph={graph} onWithdraw={withdraw} disabled={busy} />
         <Failure message={err ?? unread} />
       </div>
-      <div className="flex justify-end gap-2 border-t p-border pt-4">
+      <ShareFooter other={other}>
         <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
         <PrimaryAction reviewing={reviewing !== null} busy={busy} canShare={canShare} canApprove={revision !== null} onShare={share} onApprove={approveReach} />
-      </div>
+      </ShareFooter>
     </>
   );
 }

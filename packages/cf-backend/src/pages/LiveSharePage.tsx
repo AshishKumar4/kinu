@@ -234,7 +234,7 @@ function IdentitySheet({ onClose, onAnonymous }: { onClose: () => void; onAnonym
   );
 }
 
-/** Signed in on My access: the visitor accepts that the assistant runs on the owner's model, who reads the chat. */
+/** Signed in on My accounts: the visitor accepts that the assistant runs on the owner's model, who reads the chat. */
 function LentSheet({ onClose, onContinue }: { onClose: () => void; onContinue: () => void }) {
   const armed = useArmed();
 

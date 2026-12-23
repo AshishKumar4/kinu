@@ -325,7 +325,7 @@ export class SlateShareViewers {
 
       yield* this.notPaused(now);
 
-      if (now.grantRevision !== step.revision) return yield* new KinuError('denied', 'This app changed since its owner approved what My access lends: its assistant waits for them');
+      if (now.grantRevision !== step.revision) return yield* new KinuError('denied', 'This app changed since its owner approved it, so its assistant waits until they approve it again');
     }));
   }
 
@@ -375,7 +375,7 @@ export class SlateShareViewers {
 
 /**
  * `share`'s spend label for today, declared on `governor` at the share's daily cap: what its viewers' calls and their
- * app agents' model calls on My access spend, one label on the workspace's one governor. Unparented, so no turn owns it.
+ * app agents' model calls on My accounts spend, one label on the workspace's one governor. Unparented, so no turn owns it.
  */
 function declareShareSpend(governor: MissionGovernor, share: string): string {
   const label = shareSpendLabel(share);

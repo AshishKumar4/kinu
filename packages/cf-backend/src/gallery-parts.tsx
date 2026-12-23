@@ -129,7 +129,7 @@ export function installPartsFixture(frame: string): void {
       return { kind: "needs-approval", ask: { id: "approval-1", server: VERCEL.server, serverTitle: VERCEL.serverTitle, tool: "deploy", toolTitle: "Create deployment", root: VERCEL.root, payload: { project: "site", target: "production", ref } }, continuation: stop("deploy") };
     }
 
-    return { kind: "stub", reason: "no-part", message: "Sam can turn on My access for this part in the slate's share sheet." };
+    return { kind: "stub", reason: "no-part", message: "Sam can turn on My accounts for this part in the slate's share sheet." };
   };
 
   // The viewer's decisions: a consent read or given, an effect approved or declined, a showing confirmed.
@@ -308,7 +308,7 @@ const STATES: readonly { name: string; answer: PartRunAnswer }[] = [
   { name: "Shown, with its own controls", answer: { kind: "shown", revision: REVISION, html: STANDUP.html, actions: [{ id: "refresh", label: "Refresh" }], show: STANDUP.show } },
   { name: "An effect waits for approval", answer: { kind: "needs-approval", ask: { id: "approval-1", server: VERCEL.server, serverTitle: VERCEL.serverTitle, tool: "deploy", toolTitle: "Create deployment", root: VERCEL.root, payload: { project: "site", target: "production" } }, continuation: "run-1" } },
   { name: "Signed out", answer: { kind: "stub", reason: "signed-out", message: "Sign in to see your own part of Team board." } },
-  { name: "Not shared with this person", answer: { kind: "stub", reason: "no-part", message: "Sam can turn on My access for this part in the slate's share sheet." } },
+  { name: "Not shared with this person", answer: { kind: "stub", reason: "no-part", message: "Sam can turn on My accounts for this part in the slate's share sheet." } },
   { name: "Its run failed", answer: { kind: "failed", message: "GitHub didn't answer in time. Your token is fine; try again." } },
 ];
 

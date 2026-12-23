@@ -4,7 +4,7 @@
  * description and server methods, and its one tool calls those methods as the person who asked, through the host's own
  * path and gates, so it reaches nothing a person's own page could not. It never reaches the owner's agent.
  *
- * Each conversation is its own object (cf `AppAgentDO`), on its payer's model: the owner's in Kinu and on a My-access
+ * Each conversation is its own object (cf `AppAgentDO`), on its payer's model: the owner's in Kinu and on a My-accounts
  * link, where the owner can read it; the visitor's own on a default link, where no one else can.
  */
 import * as v from 'valibot';
@@ -88,7 +88,7 @@ export function acknowledgedMode(subject: string, recorded: ShareMode | null): S
 export type AppAgentNeeds = 'identity' | 'sign-in';
 
 /**
- * Who pays for a share's visitor's ask, by how the share lends: the owner on My access, for anyone known by an account
+ * Who pays for a share's visitor's ask, by how the share lends: the owner on My accounts, for anyone known by an account
  * or an anonymous id; the visitor themself on their own access, signed in.
  */
 export function appAgentVisitorPayer(input: { readonly mode: ShareMode; readonly subject: string; readonly userId: string | null; readonly owner: string }): AppAgentPayer | { readonly needs: AppAgentNeeds } {
@@ -249,7 +249,7 @@ export function appAgentTranscript(messages: readonly ModelMessage[]): AppAgentE
 
 const ChatRow = v.object({ subject: v.string(), created_at: v.number() });
 
-/** A My-access conversation as the owner's share sheet lists it. */
+/** A My-accounts conversation as the owner's share sheet lists it. */
 export interface ShareChat {
   readonly subject: string;
   readonly label: string;
@@ -265,7 +265,7 @@ export interface LentChat {
 
 /**
  * The conversations an app's agent had on the workspace owner's model (`slate_agent_chats`): the owner's own and each
- * My-access visitor's, which the owner may read. What ends them finds their objects here; a visitor's own is in none.
+ * My-accounts visitor's, which the owner may read. What ends them finds their objects here; a visitor's own is in none.
  */
 export class AppAgentChats {
   constructor(private readonly db: SqlExec, private readonly now: () => number = () => Date.now()) {}
