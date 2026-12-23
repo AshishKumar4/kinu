@@ -853,8 +853,9 @@ export function writeNewKindLock(next: ClockLock, kind: ClockKind, path = LOCK):
 }
 
 /** The runners, whose clocks are theirs: the ladder ends a hung gate at its silence deadline (`scripts/deadline.ts`); the
- *  eval harness and the bench score a trial against budgets that are part of its verdict. */
-const RUNNERS = ['scripts/ladder.ts', 'evals/src/harness.ts', 'scripts/bench.ts'];
+ *  eval harness and the bench score a trial against budgets that are part of its verdict; the infrastructure check bounds
+ *  each call it makes to Cloudflare. */
+const RUNNERS = ['scripts/ladder.ts', 'evals/src/harness.ts', 'scripts/bench.ts', 'scripts/infra-verify.ts'];
 
 /** A program: run by name (`import.meta.main`), or a module whose default export is a Worker or a config. */
 const isProgram = (text: string): boolean => text.includes('import.meta.main') || text.split('\n').some((line) => line.startsWith('export default '));
