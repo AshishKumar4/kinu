@@ -112,6 +112,7 @@ const WorkerSchema = v.object({
   send_email: v.optional(v.array(v.object({ name: v.string() }))),
   ai: v.optional(v.object({ binding: v.string() })),
   browser: v.optional(v.object({ binding: v.string() })),
+  images: v.optional(v.object({ binding: v.string() })),
   worker_loaders: v.optional(v.array(v.object({ binding: v.string() }))),
   version_metadata: v.optional(v.object({ binding: v.string() })),
   r2_buckets: v.optional(v.array(v.object({ binding: v.string(), bucket_name: v.string() }))),
@@ -881,6 +882,7 @@ function workerRow(config: DeployedConfig): InfraWorker {
     ...(config.assets === undefined ? [] : [config.assets.binding]),
     ...singleBinding(config.version_metadata),
     ...singleBinding(config.browser),
+    ...singleBinding(config.images),
   ];
 
   return {
@@ -1208,6 +1210,8 @@ function draftsFor(
       [binding, 'the deployed Worker version — the installed-build identity a durable turn claim records'] as const),
     ...singleBinding(config.browser).map((binding) =>
       [binding, 'Browser Rendering — the headless browser that photographs a slate for its tile'] as const),
+    ...singleBinding(config.images).map((binding) =>
+      [binding, 'Cloudflare Images — fits a chat\'s images to the size a model reads'] as const),
   ];
 
   for (const [binding, purpose] of inert) {
