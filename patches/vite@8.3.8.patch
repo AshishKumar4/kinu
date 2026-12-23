@@ -1,8 +1,8 @@
 diff --git a/dist/node/module-runner.js b/dist/node/module-runner.js
-index 2a7a295..92fc789 100644
+index 6bfcd4e..c39c60b 100644
 --- a/dist/node/module-runner.js
 +++ b/dist/node/module-runner.js
-@@ -1285,7 +1285,18 @@ var ModuleRunner = class {
+@@ -1259,7 +1259,18 @@ var ModuleRunner = class {
  			}),
  			[ssrImportMetaKey]: meta
  		};
