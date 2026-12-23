@@ -557,6 +557,14 @@ describe('an image is shown at the size a model reads', () => {
     expect(await sent(fits, small)).toEqual({ bytes: SMALL.byteLength, mediaType: 'image/jpeg' });
   });
 
+  test('a photo the image service refuses to fit is kept, and shown as attached', async () => {
+    const { vfs } = countingVfs();
+    const photo = await attached(vfs, { fit: async () => { throw new Error('IMAGES_TRANSFORM_ERROR 9422'); } }, PHOTO);
+
+    expect(await sent(vfs, photo)).toEqual({ bytes: PHOTO.byteLength, mediaType: 'image/jpeg' });
+    expect((await vfs.readFile('/uploads/IMG_5482.jpeg')).byteLength).toBe(PHOTO.byteLength);
+  });
+
   test('a photo attached before images were fitted is sent fitted once the workspace fits its pins', async () => {
     const { vfs } = countingVfs();
     const before = await attached(vfs, {}, PHOTO);

@@ -264,6 +264,7 @@ export function buildReleaseManifest(build: ReleaseBuild, configPath = WRANGLER_
     files: build.files,
     seed: build.seed,
     computer: releaseComputer(config, build.tools),
+    images: config.images?.binding ?? null,
   };
 }
 

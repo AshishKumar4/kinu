@@ -75,9 +75,11 @@ const KV_KIND = 'kv';
 
 /** Printed by the caller so missing capabilities are never silent. */
 export function unhostedBindings(manifest: ReleaseManifest): readonly string[] {
-  return manifest.bindings
+  const unhosted = manifest.bindings
     .filter((binding) => !(binding.kind === 'assets' || binding.kind === 'durable-object' || binding.kind === KV_KIND))
     .map((binding) => binding.binding);
+
+  return manifest.images === null ? unhosted : [...unhosted, manifest.images];
 }
 
 function quoted(text: string): string {

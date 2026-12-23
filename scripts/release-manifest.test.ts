@@ -63,7 +63,7 @@ describe('the manifest is the config', () => {
 
   test('its bindings are exactly the ones the deployed environment declares', () => {
     const declared = [...WORKER.bindings].sort();
-    const carried = MANIFEST.bindings.map((binding) => binding.binding).sort();
+    const carried = [...MANIFEST.bindings.map((binding) => binding.binding), ...MANIFEST.images === null ? [] : [MANIFEST.images]].sort();
 
     expect(carried).toEqual(declared);
   });

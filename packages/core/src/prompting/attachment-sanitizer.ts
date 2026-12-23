@@ -19,7 +19,7 @@ import { PLATFORM_LIMITS } from '../platform-limits';
 import type { ModelInputModality } from '../providers/types';
 import { servingRoute } from '../providers/serving-route';
 import { SPILL_DIRS, type TurnContextBudget } from '../context-budget';
-import { diagnostics, KinuError, renderThrownChain, settle, tolerateAsync } from '../obs/index';
+import { attempt, diagnostics, KinuError, renderThrownChain, settle, tolerateAsync } from '../obs/index';
 import { Effect } from 'effect';
 import { UPLOADS_ROOT } from '../vfs/workspace-path';
 import { resolvePath, vfsReference, type PathPlanes } from '../vfs/resolve';
@@ -613,8 +613,14 @@ export function placeUpload(files: Pick<AttachmentPolicy, 'vfs' | 'planes'> & { 
     const digest = sha256Hex(bytes);
     const { fit } = files;
 
-    // Fitted as it lands, so no step ever carries more of it than a model reads.
-    if (fit !== undefined) yield* Effect.promise(async () => await keepShown(files, fit, { digest, mediaType, bytes }));
+    // Fitted as it lands, so no step ever carries more of it than a model reads. A saving, never a condition: refused
+    // (an account past its month of Images), the image is shown as attached.
+    if (fit !== undefined) {
+      yield* Effect.catch(
+        attempt({ doing: 'fitting an uploaded image to what a model reads', otherwise: 'unavailable' }, async () => await keepShown(files, fit, { digest, mediaType, bytes })),
+        (failure) => Effect.sync(() => { diagnostics.failure('uploads.image_not_fitted', failure); }),
+      );
+    }
 
     return { path, digest };
   }));

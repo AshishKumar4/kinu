@@ -1129,6 +1129,8 @@ async function versionMetadata(
     if (wire !== null) bindings.push(wire);
   }
 
+  if (manifest.images !== null) bindings.push({ type: 'images', name: manifest.images });
+
   bindings.push(...varBindings(context, manifest));
 
   // A connector's client the person made before the deploy (`connectors.ts`) is in the vault only when they did.

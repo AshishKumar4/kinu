@@ -253,6 +253,7 @@ function manifestText(build: DeployFakeServedBuild): string {
     })),
     seed: null,
     computer: null,
+    images: null,
     front: { mainModule: 'index.js', modules: ['index.js'], modulesPath: 'front' },
   });
 }

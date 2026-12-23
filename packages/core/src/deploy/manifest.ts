@@ -111,6 +111,9 @@ export interface ReleaseManifest {
   readonly files: readonly ReleaseFile[];
   readonly seed: ReleaseSeed | null;
   readonly computer: ReleaseComputer | null;
+  /** The name the Worker reads Cloudflare Images under, or null. Its own field: a build made before it refuses a binding
+   *  kind it does not know, and with it the update, but passes over a field it does not know. */
+  readonly images: string | null;
 }
 
 /** A tools part's key: an R2 object of the channel's releases bucket, served under `/downloads/` (`devboxToolsPath`). */
@@ -137,8 +140,8 @@ const ReleaseFilePathSchema = v.pipe(
   ),
 );
 
-/** What a channel may publish: one published before the computer could be deployed names none. */
-type PublishedManifest = Omit<ReleaseManifest, 'computer'> & { readonly computer?: ReleaseComputer | null };
+/** What a channel may publish: one published before a deployment could hold the computer, or Images, names none. */
+type PublishedManifest = Omit<ReleaseManifest, 'computer' | 'images'> & { readonly computer?: ReleaseComputer | null; readonly images?: string | null };
 
 export const ReleaseManifestSchema: v.GenericSchema<PublishedManifest, ReleaseManifest> = v.object({
   version: v.pipe(v.string(), v.trim(), v.regex(RELEASE_VERSION)),
@@ -203,6 +206,7 @@ export const ReleaseManifestSchema: v.GenericSchema<PublishedManifest, ReleaseMa
       })),
     }),
   })), null),
+  images: v.optional(v.nullable(v.pipe(v.string(), v.minLength(1))), null),
 });
 
 

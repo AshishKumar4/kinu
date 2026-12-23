@@ -76,6 +76,7 @@ const MANIFEST: ReleaseManifest = {
   ],
   seed: null,
   computer: null,
+  images: 'IMAGES',
 };
 
 /** The token every run mints to read its AI credits (`credits-token.ts`). */
@@ -1249,6 +1250,7 @@ describe('a guided run', () => {
     });
     // Wrangler's own metadata for a `browser` block; an unknown type fails the whole upload.
     expect(bindings.find((binding) => binding.name === 'BROWSER')).toEqual({ type: 'browser', name: 'BROWSER' });
+    expect(bindings.find((binding) => binding.name === 'IMAGES')).toEqual({ type: 'images', name: 'IMAGES' });
     expect(upload?.body?.migrations).toEqual({ new_tag: 'v1', new_sqlite_classes: ['OrchestratorAgent', 'KinuDevbox'] });
     expect(upload?.body?.compatibility_date).toBe('2025-12-01');
   });
@@ -1870,10 +1872,10 @@ describe('a release manifest a channel publishes', () => {
   const manifestWith = (over: JsonObject): string =>
     JSON.stringify({ ...parseJsonObject(JSON.stringify(MANIFEST)), ...over });
 
-  test('one published before the computer could be deployed reads as naming none', () => {
-    const { computer: _named, ...older } = parseJsonObject(JSON.stringify(MANIFEST));
+  test('one published before the computer or Images could be deployed reads as naming none', () => {
+    const { computer: _computer, images: _images, ...older } = parseJsonObject(JSON.stringify(MANIFEST));
 
-    expect(parseReleaseManifest(JSON.stringify(older)).computer).toBeNull();
+    expect(parseReleaseManifest(JSON.stringify(older))).toMatchObject({ computer: null, images: null });
   });
 
   test('takes a tools part under the tools prefix and refuses one outside it', () => {
@@ -1960,7 +1962,7 @@ describe('the workerd configuration for a local instance', () => {
     expect(config).not.toContain('DEV_USER_EMAIL');
 
     expect(config).not.toContain('LOADER');
-    expect(unhostedBindings(MANIFEST)).toEqual(['BACKUP_BUCKET', 'AGENT_METRICS', 'AI', 'BROWSER', 'LOADER']);
+    expect(unhostedBindings(MANIFEST)).toEqual(['BACKUP_BUCKET', 'AGENT_METRICS', 'AI', 'BROWSER', 'LOADER', 'IMAGES']);
 
     // workerd refuses to start on a disk service whose directory is absent.
     expect(workerdDirectories(MANIFEST)).toEqual(['state/do', 'state/kv/kinu-auth-kv']);
