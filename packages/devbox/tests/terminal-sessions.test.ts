@@ -35,12 +35,12 @@ describe("the box's test for a program waiting on its terminal", () => {
     const host = (await runToExit(['uname', '-m'])).stdout.trim();
     const other = host === 'aarch64' ? 'x86_64' : 'aarch64';
 
-    // A cat on a pty of its own, waiting for a line; asked from its ancestor, as the box's read asks a pane's.
-    const probe = await runToExit(['bash', '-c', `${READS_TERMINAL}
+    // A shell on a pty of its own, waiting for a line in read(2), where a newer `cat` waits in splice(2). Asked as root, as
+    // the box's read asks a pane's: a kernel may keep a process's syscall from any other user program (`ptrace_scope`).
+    const probe = await runToExit(['unshare', '--user', '--map-root-user', 'bash', '-c', `${READS_TERMINAL}
 dir=$(mktemp -d)
-sleep 30 | script -qefc "echo \\$\\$ > $dir/pid; exec cat" /dev/null >/dev/null &
-until [ -s "$dir/pid" ] && pid=$(cat "$dir/pid") && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = cat ] \\
-  && [ "$(cut -d' ' -f3 "/proc/$pid/stat" 2>/dev/null)" = S ]; do :; done
+sleep 30 | script -qefc "echo \\$\\$ > $dir/pid; read -r line" /dev/null >/dev/null &
+until [ -s "$dir/pid" ] && pid=$(cat "$dir/pid") && [ "$(cut -d' ' -f3 "/proc/$pid/stat" 2>/dev/null)" = S ]; do :; done
 for machine in ${host} ${other} mips; do
   (uname() { echo "$machine"; }; if reads_terminal "$pid"; then echo "$machine waits"; else echo "$machine runs"; fi)
 done
