@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 #
-# A push to main or next-rc (the integration branch) is proved by CI's whole tier on armada for the pushed commit (L25): the verdict
-# armada stored for that exact commit if it has one, else `armada run`, and it is refused unless every row is green.
-# A stored red is not run again. A push of any other ref runs the static `local` tier on the pushed tree, a few
-# minutes; a push that hands the hook no ref (an up-to-date push) proves nothing, so it runs nothing.
+# A push to main or next-rc is of a commit kinu.run serves, which its release checked and proved (scripts/release.ts), or
+# passes that release's checks here first. A push of any other ref runs the static `local` tier; a push that hands the
+# hook no ref (an up-to-date push) proves nothing, so it runs nothing.
 #
 # NEVER --no-verify.
 set -uo pipefail
@@ -12,7 +11,6 @@ source scripts/repo-runtime.sh
 
 zero=0000000000000000000000000000000000000000
 head="$(git rev-parse HEAD)"
-armada="$PWD/node_modules/.bin/armada"
 proved=()
 local_tier=0
 while read -r _ local_sha remote_ref _; do
@@ -32,35 +30,20 @@ while read -r _ local_sha remote_ref _; do
   fi
 done
 
-for sha in $(printf '%s\n' "${proved[@]}" | sort -u); do
-  if [ ! -x "$armada" ]; then
-    printf 'pre-push: a push to main or next-rc is proved on armada, which this checkout has not installed: bun install --frozen-lockfile\n' >&2
-    exit 1
-  fi
-  stored="$("$armada" verdict "$sha" --json 2>/dev/null)"
-  case "$?" in
-    0) printf 'pre-push: armada already proved %s green\n' "$sha"; continue ;;
-    1)
-      "$armada" verdict "$sha" >&2
-      printf '\npre-push: armada proved %s red. Fix it in a new commit; a run of the same commit is not repeated here.\n' "$sha" >&2
+if [ "${#proved[@]}" -gt 0 ]; then
+  served="$(curl -fsS --max-time 20 https://kinu.run/api/health | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).build.sha)')"
+  for sha in $(printf '%s\n' "${proved[@]}" | sort -u); do
+    if [ -n "$served" ] && [ "${sha#"$served"}" != "$sha" ]; then
+      printf 'pre-push: kinu.run serves %s\n' "$sha"
+      continue
+    fi
+    if [ "$sha" != "$head" ]; then
+      printf 'pre-push: kinu.run serves %s, not %s. Push it from a checkout of it, so its checks can run.\n' "${served:-nothing readable}" "$sha" >&2
       exit 1
-      ;;
-  esac
-  if [ "$stored" != "null" ]; then
-    "$armada" verdict "$sha" --json >&2
-    printf 'pre-push: armada could not say whether %s is proved\n' "$sha" >&2
-    exit 1
-  fi
-  log="$(git rev-parse --git-dir)/push-armada-${sha:0:12}.log"
-  printf 'pre-push: proving %s on armada, about 15 minutes; follow it with: tail -f %s\n' "$sha" "$log"
-  if "$armada" run "$sha" > "$log" 2>&1; then
-    tail -n 3 "$log"
-    continue
-  fi
-  tail -n 60 "$log" >&2
-  printf '\npre-push: armada did not prove %s green; full transcript: %s\n' "$sha" "$log" >&2
-  exit 1
-done
+    fi
+    bun scripts/release.ts --check || exit 1
+  done
+fi
 
 [ "$local_tier" = 1 ] || exit 0
 # Untracked files count: the gates' corpus includes untracked, non-ignored files (scripts/sources.ts).

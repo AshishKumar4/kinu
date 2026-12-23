@@ -4,6 +4,7 @@
  *
  *   bun run release              checks, builds, publishes, and proves the site serves it; a red proof puts the site back
  *   bun run release --rollback   puts back the pair kinu.run served before
+ *   bun run release --check      runs the checks alone
  *   bun run release --prove      proves what kinu.run serves now, and changes nothing
  *
  * One release is two Workers: `kinu` holds the app and its objects, `kinu-front` answers the page and serves its files.
@@ -235,12 +236,13 @@ async function release(): Promise<void> {
 
 const [mode, ...rest] = process.argv.slice(2);
 
-if (rest.length > 0 || (mode !== undefined && mode !== '--rollback' && mode !== '--prove')) {
-  console.error('usage: bun run release [--rollback | --prove]');
+if (rest.length > 0 || (mode !== undefined && mode !== '--rollback' && mode !== '--check' && mode !== '--prove')) {
+  console.error('usage: bun run release [--rollback | --check | --prove]');
   process.exit(2);
 }
 
 if (mode === undefined) await release();
+else if (mode === '--check') check();
 else if (mode === '--prove') await prove(servedPair());
 else {
   const before = replacedBy(servedVersion(APP));
