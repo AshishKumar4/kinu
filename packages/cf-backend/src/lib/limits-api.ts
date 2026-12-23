@@ -1,4 +1,5 @@
 /** The account's limits (core limits/), as the page reads them and recognises their refusals. */
+import { Effect } from 'effect';
 import { LimitsReportSchema, refusedFor, type LimitsReport, type RefusedFor } from '@kinu.run/core';
 import { renderThrownChain, settle } from '@kinu.run/core/obs';
 import { request } from './http';
@@ -18,10 +19,10 @@ export function onLimitsChanged(listener: (report: LimitsReport) => void): () =>
 }
 
 /** The person's yes to Workers AI running on their own Cloudflare account. */
-export async function allowOwnWorkersAi(): Promise<void> {
-  const report = await settle(request(LimitsReportSchema, '/api/user/limits/workers-ai', { method: 'POST' }));
-
-  for (const listener of listeners) listener(report);
+export function allowOwnWorkersAi(): Promise<void> {
+  return settle(Effect.map(request(LimitsReportSchema, '/api/user/limits/workers-ai', { method: 'POST' }), (report) => {
+    for (const listener of listeners) listener(report);
+  }));
 }
 
 /** Spends an invite link for the signed-in account; its limits as they stand after. */
