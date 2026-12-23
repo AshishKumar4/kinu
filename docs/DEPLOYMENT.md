@@ -489,7 +489,7 @@ bun run release --prove      # proves what kinu.run serves now, and changes noth
 
 It took 10 min 46 s on 2026-12-23, most of it the unit suites. In order:
 
-1. The checks: a clean checkout, the signing key, no schema stamp moved and no class retired (`scripts/reset.ts`), the ladder's `local` tier, and the core, spine, Cloudflare and CLI suites.
+1. The checks: a clean checkout, the signing key, no schema stamp moved and no class retired (`scripts/reset.ts`), the ladder's `local` tier, the core, spine, Cloudflare and CLI suites, and the one that unpacks and runs what the release ships.
 2. The build: the CLI archives, `vite build`, the Worker's own release archive, and the signature over all of them.
 3. The buckets, before the Worker that reads them: the release archive, the computer's tools and the runtime catalog.
 4. Both Workers. Each version's message on Cloudflare names the pair it replaced, which is what a rollback reads.
