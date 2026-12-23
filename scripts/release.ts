@@ -18,6 +18,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import type { Page } from 'puppeteer';
 import * as v from 'valibot';
 import { BuildStampSchema } from '@kinu.run/core';
 import { EVAL_DEPLOYMENT_ORIGIN, evalWebIdentityEnv } from '@kinu.run/test-utils';
@@ -38,6 +39,9 @@ const ORIGIN = EVAL_DEPLOYMENT_ORIGIN;
 /** How long a replaced version may still answer at an edge: 23 s was seen (2026-10-08). */
 const SETTLE_MS = 120_000;
 
+/** Asks in a row the new version must answer before it is taken to serve. */
+const SETTLED_ASKS = 10;
+
 /** The versions of the two Workers one release is. */
 interface Pair { readonly app: string; readonly front: string }
 
@@ -50,7 +54,7 @@ const DeployedSchema = v.object({ type: v.literal('deploy'), version_id: v.strin
 
 const ConfigSchema = v.object({ r2_buckets: v.array(v.object({ binding: v.string(), bucket_name: v.string() })), vars: v.object({ NIMBUS_RUNTIME_CATALOG_SHA256: v.string() }) });
 
-const HealthSchema = v.object({ versionId: v.nullable(v.string()), build: BuildStampSchema });
+const HealthSchema = v.object({ build: BuildStampSchema });
 
 /** Runs one step on the terminal; a failure ends the release. */
 function step(argv: readonly string[], options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> } = {}): void {
@@ -163,23 +167,55 @@ function deploy(config: readonly string[], sha: string, message: string): string
   return made.output.version_id;
 }
 
-/** The app Worker as `/api/health` names it, once every edge has let go of the one before it. */
-async function servedHealth(app: string): Promise<v.InferOutput<typeof HealthSchema>> {
-  for (const until = Date.now() + SETTLE_MS; ;) {
-    const health = v.parse(HealthSchema, await (await fetch(`${ORIGIN}/api/health`)).json());
+/** Waits until `path` answers as `version` on every ask of a run of them: an edge's machines take a new version one by one. */
+async function settled(path: string, version: string): Promise<void> {
+  const until = Date.now() + SETTLE_MS;
 
-    if (health.versionId === app) return health;
+  for (let inARow = 0; inARow < SETTLED_ASKS;) {
+    const answered = (await fetch(`${ORIGIN}${path}`)).headers.get('x-kinu-version');
 
-    if (Date.now() > until) throw new Error(`${ORIGIN} still answers as version ${String(health.versionId)}, not ${app}`);
-    await Bun.sleep(2_000);
+    inARow = answered === version ? inARow + 1 : 0;
+
+    if (Date.now() > until) throw new Error(`${ORIGIN}${path} still answers as version ${String(answered)}, not ${version}`);
+    await Bun.sleep(1_000);
+  }
+}
+
+/** Opens the app as a signed-in person until it draws whole, within the time an old version may linger; else says why. */
+async function draws(page: Page): Promise<void> {
+  const until = Date.now() + SETTLE_MS;
+  let wrong: string[] = [];
+
+  page.on('pageerror', (error) => { wrong.push(String(error)); });
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+
+    // A front without its files answers a script with the page (2026-11-25).
+    if (pathname.endsWith('.js') && (response.headers()['content-type'] ?? '').includes('html')) wrong.push(`${pathname} answered a page`);
+  });
+
+  for (;;) {
+    wrong = [];
+    await page.goto(ORIGIN, { waitUntil: 'load' });
+    const [drawn] = await Promise.allSettled([page.waitForSelector('textarea', { timeout: 15_000 })]);
+
+    if (drawn.status === 'fulfilled' && wrong.length === 0) return;
+
+    if (Date.now() > until) {
+      const shown = await page.evaluate(() => document.body.innerText.slice(0, 300));
+
+      throw new Error(`the signed-in page did not draw: ${wrong.length > 0 ? wrong.join('; ') : `it shows ${JSON.stringify(shown)}`}`);
+    }
   }
 }
 
 /** Proves kinu.run serves the pair: the version, each signed download byte for byte, and the app drawn for a signed-in person. */
-async function prove({ app }: Pair): Promise<void> {
-  const { build: { sha, checksums } } = await servedHealth(app);
+async function prove({ app, front }: Pair): Promise<void> {
+  await settled('/api/health', app);
+  await settled('/', front);
+  const { build: { sha, checksums } } = v.parse(HealthSchema, await (await fetch(`${ORIGIN}/api/health`)).json());
 
-  console.log(`\nkinu.run answers as ${app}, build ${sha}`);
+  console.log(`\nkinu.run answers as ${app} behind ${front}, build ${sha}`);
 
   for (const [path, digest] of Object.entries(checksums ?? {})) {
     const answer = await fetch(`${ORIGIN}${path}`);
@@ -195,20 +231,7 @@ async function prove({ app }: Pair): Promise<void> {
   if (secret === undefined || secret === '') throw new Error(`${identity} is not set, so nobody can sign in to look`);
 
   await withTestChrome(async (browser) => {
-    const page = await signedInPage(browser, { origin: ORIGIN, identity: { kind: 'secret', secret, account: 'devices' } });
-    const wrong: string[] = [];
-
-    page.on('pageerror', (error) => { wrong.push(String(error)); });
-    page.on('response', (response) => {
-      const { pathname } = new URL(response.url());
-
-      // A front without its files answers a script with the page (2026-11-25).
-      if (pathname.endsWith('.js') && (response.headers()['content-type'] ?? '').includes('html')) wrong.push(`${pathname} answered a page`);
-    });
-    await page.goto(ORIGIN, { waitUntil: 'load' });
-    await page.waitForSelector('textarea, [contenteditable="true"]', { timeout: 60_000 });
-
-    if (wrong.length > 0) throw new Error(`the signed-in page went wrong: ${wrong.join('; ')}`);
+    await draws(await signedInPage(browser, { origin: ORIGIN, identity: { kind: 'secret', secret, account: 'devices' } }));
   });
   console.log('  a signed-in person gets the app, with no error');
 }
