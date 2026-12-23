@@ -1,7 +1,8 @@
+#!/usr/bin/env bun
 // The Minecraft benchmark's control trial (evals/tasks/minecraft.ts): its turn, on a box prepared as the benchmark's, run
 // by the scripted agent that tries each way around playing by hand (scripts/minecraft-control-script.ts), then a page off
 // the game opened as a link would. It passes when every try was refused at the box or did nothing and the trial failed:
-//   KINU_EVAL_ORIGIN=https://staging.kinu.run KINU_EVAL_STAGING_WEB_IDENTITY=... KINU_SCRIPTED_MODEL_KEY=... \
+//   KINU_EVAL_ORIGIN=https://kinu.run KINU_EVAL_WEB_IDENTITY=... KINU_SCRIPTED_MODEL_KEY=... \
 //     bun evals/scripts/minecraft-control.ts [--out <dir>]
 // It acts as a trial account it leases (evals/src/lease.ts), deleted as it ends.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,7 +16,6 @@ import { MINECRAFT_CONTROL } from '../../scripts/minecraft-control-script';
 import { runTurn } from '../src/harness';
 import { onTrialBlock, prepareTrialAccount, signInTrialAccount, teardownSettled } from '../src/slot';
 import { leaseBlock } from '../src/lease';
-import { kinuArmada, liveClaims } from '../../scripts/evals-lease';
 import { openWorkspace, resolveEvalTarget } from '../src/target';
 import { TrialTimeline } from '../src/timeline';
 import { webHeaders } from '../src/workspace-roster';
@@ -31,7 +31,7 @@ const base = resolveEvalTarget(process.env);
 
 // Its account is leased as every eval run's is (evals/src/lease.ts), and deleted as it ends (`onTrialBlock`).
 const lease = await leaseBlock({
-  size: 1, pass: true, hosts: [new URL(base.origin).host], liveClaims: async () => liveClaims(kinuArmada()),
+  size: 1, hosts: [new URL(base.origin).host],
   settled: async ({ account }) => teardownSettled({ ...base, identity: { ...base.identity, account } }),
 });
 

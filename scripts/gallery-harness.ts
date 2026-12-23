@@ -306,7 +306,7 @@ function builtGalleryDist(): Promise<string> {
         outDir,
         emptyOutDir: true,
         // The gallery is a TEST input, included only here. The production
-        // build (vite.config.ts, driven by scripts/deploy.sh) never names it,
+        // build (vite.config.ts, driven by scripts/release.ts) never names it,
         // so the signed-in component gallery cannot ship.
         rollupOptions: {
           input: {

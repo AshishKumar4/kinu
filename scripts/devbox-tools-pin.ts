@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as v from 'valibot';
 
-const BLOCK_LOWER = join(import.meta.dir, '..', 'packages/devbox/block-lower');
+export const BLOCK_LOWER = join(import.meta.dir, '..', 'packages/devbox/block-lower');
 
 export const ToolsRecord = v.object({ sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)), bytes: v.number() });
 

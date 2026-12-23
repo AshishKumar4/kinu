@@ -1,5 +1,4 @@
 // Runs the guest program at the native exec boundary, against Linux metadata rather than mocked file results.
-// The same program and call-count contract run on Cloudflare golden containers at gate:devbox-e2e (D81).
 import { afterAll, expect, test } from 'bun:test';
 import { chmodSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

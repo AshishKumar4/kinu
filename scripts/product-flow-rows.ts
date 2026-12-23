@@ -1,4 +1,4 @@
-/** Each deployed product flow is one independently graded Armada task. */
+/** Every product flow, by the id `--flow=<id>` runs it alone with. */
 import * as v from 'valibot';
 
 const ProductFlowRow = v.picklist([

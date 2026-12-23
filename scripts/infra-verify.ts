@@ -130,10 +130,9 @@ export interface Row {
  *                `exports`, a new container, a new route. Those are DEFERRED,
  *                because no command in this repository can create one and the
  *                only thing that does is the upload this phase gates. Reachable
- *                only by asking for it (`--phase=bootstrap`, or the variable
- *                `scripts/deploy.sh` exports when the operator passes
- *                `--bootstrap`), and useful only inside a deploy, which runs
- *                `post-deploy` afterwards whether anything was deferred or not.
+ *                only by asking for it (`--phase=bootstrap`), and useful only
+ *                before an upload, with `post-deploy` run after it whether
+ *                anything was deferred or not.
  *   post-deploy  after the upload, and the whole reason `bootstrap` is allowed to
  *                exist. NO tolerance at all: the deploy has run, so a resource it
  *                owns is present or the deployment failed. STRICTER than `full`,
@@ -142,9 +141,7 @@ export interface Row {
  *                truthfully make.
  *
  * A deferral is therefore never a skip: it names a row and hands it to a run that
- * cannot tolerate it, and `scripts/deploy.sh` performs that run
- * unconditionally. There is no value of anything — argv, environment, or
- * both — that reaches an upload without `post-deploy` behind it.
+ * cannot tolerate it.
  */
 export const PHASES = ['full', 'bootstrap', 'post-deploy'] as const;
 
@@ -524,8 +521,8 @@ function remedy(entry: Row, phase: Phase): string {
 
   return 'the deploy creates this one; `bun run infra:provision` neither can nor may. If THIS '
     + 'deploy is the one that declares it — a class new to `exports`, a new container or a new '
-    + 'route — say so: `bash scripts/deploy.sh --bootstrap` defers exactly this row '
-    + 'before the upload and rejects it after, when the deploy has had its chance to create it.';
+    + 'route — say so: `bun scripts/infra-verify.ts --phase=bootstrap` defers exactly this row '
+    + 'before the upload, and `--phase=post-deploy` rejects it after.';
 }
 
 /** Everything one audit judges: the manifest, what was observed of it, what the
@@ -799,8 +796,8 @@ export function supplySummary(worker: InfraWorker, fields = envFields()): string
 }
 
 /** How a phase is asked for on the command line, and the variables
- *  `scripts/deploy.sh` carries the phase and the environment in. Both spellings exist because the deploy's
- *  gate line has to stay ONE string for `scripts/ladder.ts` to parse and match against LADDER, so anything
+ *  a caller carries the phase and the environment in. Both spellings exist because the
+ *  gate line has to stay ONE string for `scripts/ladder.ts` to match against LADDER, so anything
  *  that varies per run travels beside the command rather than inside it. */
 const PHASE_FLAG = '--phase=';
 
@@ -983,8 +980,8 @@ async function main(): Promise<number> {
       + `${String(verdict.notes.length)} resource(s) the manifest says the upload creates, and `
       + 'reported everything else exactly as the gate does — every secret, bucket, index, '
       + 'namespace id and DNS record was required to exist here and now. The deferrals are owed '
-      + `to \`bun scripts/infra-verify.ts ${PHASE_FLAG}post-deploy\`, which `
-      + 'scripts/deploy.sh runs after the upload and which tolerates none of them.',
+      + `to \`bun scripts/infra-verify.ts ${PHASE_FLAG}post-deploy\`, `
+      + 'run after the upload, which tolerates none of them.',
     );
   }
 

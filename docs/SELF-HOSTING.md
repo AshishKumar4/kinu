@@ -2,7 +2,7 @@
 
 kinu.run is one deployment of this repository. A self-host runs the same Worker, containers, and search code. Hosted language runtimes are separate artifacts in `NIMBUS_RUNTIME_CACHE`, and this repository has no reproducible command yet to seed that catalog on a fresh account.
 
-There are two ways to get your own Kinu. The guided one is [kinu.run/deploy](https://kinu.run/deploy): sign in with Cloudflare, answer a few questions, and watch it deploy. [SELF-DEPLOY.md](SELF-DEPLOY.md) describes how that works. This page is the manual route, from a checkout, the way I run kinu.run itself. [DEPLOYMENT.md](DEPLOYMENT.md) is the reference.
+There are two ways to get your own Kinu. The guided one is [kinu.run/deploy](https://kinu.run/deploy): sign in with Cloudflare, answer a few questions, and watch it deploy. [SELF-DEPLOY.md](SELF-DEPLOY.md) describes how that works. This page is what a deployment from a checkout needs instead. [DEPLOYMENT.md](DEPLOYMENT.md) is the reference.
 
 ## Step one: bring the account
 
@@ -13,13 +13,13 @@ Nothing here can create these for you:
 - a wrangler login (`npx wrangler login`) with Workers, KV, R2,
   Containers and Email scopes.
 
-Then name your deployment. Every value lives in `packages/cf-backend/wrangler.jsonc`: set your `account_id`, your `routes`, your `CLI_PUBLIC_ORIGIN`, and the KV namespace id that `wrangler kv namespace create kinu-auth` prints. `scripts/deploy.sh` reads the deploy account from `CLOUDFLARE_ACCOUNT_ID`, which defaults to the kinu.run account, so export your own. Commit the configuration. The deploy refuses a dirty checkout, so the build stamp always names the exact bytes that shipped.
+Then name your deployment. Every value lives in `packages/cf-backend/wrangler.jsonc`: set your `account_id`, your `routes`, your `CLI_PUBLIC_ORIGIN`, and the KV namespace id that `wrangler kv namespace create kinu-auth` prints. Commit the configuration, so the build stamp names the exact bytes that ship.
 
-The full prerequisite table, with the reason nothing here can create each item, is in [DEPLOYMENT.md](DEPLOYMENT.md#before-you-start). `bun run infra:provision staging` prints staging's worklist; `bun run infra:provision production` prints production's.
+The full prerequisite table, with the reason nothing here can create each item, is in [DEPLOYMENT.md](DEPLOYMENT.md#before-you-start). `bun run infra:provision production` prints what is left to make by hand.
 
 ## Release signing
 
-Before the first build, I give the self-host its own release-signing key. The installer, CLI updater and device daemon refuse unsigned downloads and releases signed by a key they do not trust. The private key stays on the build machine, never in the Worker, Wrangler secrets, or the repository. One key signs the artifacts staging builds and production promotes.
+Before the first build, I give the self-host its own release-signing key. The installer, CLI updater and device daemon refuse unsigned downloads and releases signed by a key they do not trust. The private key stays on the build machine, never in the Worker, Wrangler secrets, or the repository.
 
 From the repository root:
 
@@ -45,29 +45,22 @@ For a build runner with no key file, `KINU_RELEASE_SIGNING_KEY` can supply the s
 ## Step two: provision, deploy
 
 ```bash
-bun run infra:provision staging   # staging's R2 buckets and secrets
-bun run deploy --bootstrap        # staging's Worker, DO namespaces, container, routes, cron
+bun run infra:provision production   # the R2 buckets and secrets
 ```
 
-With no Worker yet, `wrangler secret put` makes a placeholder Worker to hold the secrets, and the first deploy replaces it. That deploy passes `--bootstrap` because it creates everything only a deploy can; later deploys drop the flag. `bun run deploy` runs its required gates before it builds anything. Preflight runs first, the source gates run concurrently, and the two that need the machine or the account to themselves (`gate:hammer`, `gate:infra`) run alone at the end, in that order. A failed gate exits before Wrangler runs.
+With no Worker yet, `wrangler secret put` makes a placeholder Worker to hold the secrets, and the first deploy replaces it.
+
+`bun run release` publishes kinu.run and nothing else, so it can't deploy yours. Its steps are the ones to run by hand, in the order `scripts/release.ts` lists them: build the CLI archives, build the Worker, sign, put the release archive, the computer's tools and the runtime catalog in their buckets, then deploy the main Worker and its front. I have not run them on a fresh account. The guided route at [kinu.run/deploy](https://kinu.run/deploy) does all of it for you, and is the one I'd use.
 
 A fresh deployment has no hosted Python, Bash, Ruby, or Clang until someone supplies a Nimbus runtime catalog. The base workspace and the Cloudflare container still work. I don't promise runtime parity for a fresh self-host until a seed command and a content check exist.
 
 ## Step three: prove the account
 
 ```bash
-bun run gate:infra staging
+bun run gate:infra production
 ```
 
 The gate checks that every resource `wrangler.jsonc` declares exists and that the deployed Worker is bound to it. It gives one verdict per resource and exits non-zero on any failure. Anything no CLI can observe is declared with its manual check instead of skipped. `scripts/infra-verify.ts` carries the reasoning.
-
-Production takes the build staging verified:
-
-```bash
-bun run infra:provision production
-bun run deploy --promote --bootstrap   # production, from staging's verified build
-bun run gate:infra production
-```
 
 ## Sign-in
 

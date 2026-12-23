@@ -235,4 +235,4 @@ bun run --cwd packages/devbox check    # both TypeScript targets
 bun scripts/bench-devbox-standalone.ts # deploys the example, drives one box, deletes everything
 ```
 
-Devbox depends on `@cloudflare/sandbox`, `effect` and `valibot`, and on no workspace package (`scripts/bench-devbox-independence.test.ts`). The real-container contracts run at the staging deploy tier (`scripts/devbox-container-tier.ts`, D72).
+Devbox depends on `@cloudflare/sandbox`, `effect` and `valibot`, and on no workspace package (`scripts/bench-devbox-independence.test.ts`).

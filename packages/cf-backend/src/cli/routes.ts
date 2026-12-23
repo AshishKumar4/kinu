@@ -848,7 +848,7 @@ async function cliDownloadAssetResponse(download: CliAssetRequest): Promise<Resp
 
   if (!asset) {
     const body = `Deployment incomplete: ${pathname} was not published by this deployment.\n`
-      + 'Redeploy through scripts/deploy.sh, or retry shortly if a deploy is in flight.\n';
+      + 'Redeploy with `bun run release`, or retry shortly if a deploy is in flight.\n';
 
     return new Response(head ? null : body, {
       status: 404,

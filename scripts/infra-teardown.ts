@@ -4,7 +4,7 @@
  * Worker.
  *
  * THIS PROGRAM IS A LEAF. Nothing imports it. It is not reachable from
- * `infra-provision.ts`, from `infra-verify.ts`, or from `deploy.sh`, and it must
+ * `infra-provision.ts`, from `infra-verify.ts`, or from `release.ts`, and it must
  * stay that way: a destructive path that can be reached by a wrong flag on a
  * constructive command is a destructive path that will be.
  *

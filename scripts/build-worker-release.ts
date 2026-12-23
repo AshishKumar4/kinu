@@ -54,9 +54,9 @@ const outDir = outArg ?? join(dist, 'client/downloads');
 /** Where the tarball goes, and deliberately NOT the assets directory:
  *  this artifact is larger than Cloudflare's per-file static-asset limit, so a
  *  deploy that staged it beside the CLI tarballs would fail at asset upload.
- *  `scripts/deploy.sh` puts this file into the `kinu-releases` R2 bucket and
+ *  `scripts/release.ts` puts this file into the `kinu-releases` R2 bucket and
  *  the Worker streams it at the same public path it would have had as an
- *  asset. `scripts/deploy.test.ts` measures both halves. */
+ *  asset. */
 const artifactDir = join(dist, 'worker-release');
 
 /** Every file under `root`, depth first, as paths relative to it. */
@@ -188,7 +188,7 @@ const manifest = v.parse(ReleaseManifestSchema, buildReleaseManifest({
   // publishes one yet, and a manifest that claimed one would send every
   // deployment at a URL that answers 404.
   seed: null,
-  // The computer's tools travel through the channel's releases bucket (`deploy.sh` publishes them beside the artifact).
+  // The computer's tools travel through the channel's releases bucket (`scripts/release.ts` publishes them beside the artifact).
   tools: pinnedTools(),
 }));
 

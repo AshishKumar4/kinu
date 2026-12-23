@@ -40,9 +40,9 @@ source "$ROOT/scripts/repo-runtime.sh"
 # wrangler can pick: the user config (wrangler.jsonc, "dist/client") and the
 # vite plugin's redirect target (dist/kinu/wrangler.json, "../client").
 # dist/kinu/assets/ is NOT an asset dir — it is the worker bundle's
-# code-split chunk output, uploaded as worker modules. See scripts/deploy.sh.
+# code-split chunk output, uploaded as worker modules.
 # --unsigned stops before signing and leaves the version and sha it would have signed in
-# release-unsigned.json beside the artifacts: the deploy builds on armada and signs here, where the key is.
+# release-unsigned.json beside the artifacts: the release signs them once the Worker's own archive is beside them.
 UNSIGNED=""
 if [ "${1:-}" = "--unsigned" ]; then UNSIGNED=1; shift; fi
 OUT_DIR="${1:-$ROOT/packages/cf-backend/dist/client/downloads}"

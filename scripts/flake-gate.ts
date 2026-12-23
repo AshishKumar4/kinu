@@ -9,7 +9,7 @@
  * (`narrowedTo`: its runner and its flags, the file its only target). Suites run beside each other, a suite never
  * beside itself, and one browser and one workers pool at a time. One red run fails the commit, and the report says
  * which: red in every run is a failing test, red in some is a FLAKE, named with the tests and the runs that failed.
- * Outside a commit (at push, in CI, at a deploy) the index is HEAD and there is nothing to repeat.
+ * Outside a commit the index is HEAD and there is nothing to repeat.
  *
  * NEVER A RETRY, NEVER A QUARANTINE. A red run is the only evidence of a race or a leak, and a gate that retried
  * until green would trade it for a slower green. There is no list of known flakes: a flake is fixed at its root.
@@ -27,7 +27,7 @@ import { tolerate } from '@kinu.run/core/obs';
 import { stripGitContext } from '../packages/test-utils/src/git-env';
 import { runUnderDeadline } from './deadline';
 import { finding } from './gate-ratchet';
-import { GATE_DEADLINE_SECONDS, LADDER, TIERS, claims, narrowedTo, sharedBrowserModules, tierRun, type Gate } from './ladder';
+import { GATE_DEADLINE_SECONDS, LADDER, TIERS, claims, narrowedTo, sharedBrowserModules, gatesFor, type Gate } from './ladder';
 import { discoverArgv } from './python-suites';
 import { parseJUnit } from './skip-ratchet';
 import { parse, walk } from './syntax';
@@ -158,11 +158,11 @@ function claimsOf(run: string, tracked: readonly string[]): ReadonlySet<string> 
 export function planFor(
   file: string,
   tracked: readonly string[],
-  rows: readonly Pick<Gate, 'run' | 'label' | 'tier' | 'deadline' | 'phase'>[] = LADDER,
+  rows: readonly Pick<Gate, 'run' | 'label' | 'tier' | 'deadline'>[] = LADDER,
   browsers: ReadonlySet<string> = sharedBrowserModules(),
 ): Plan {
   if (isFirstRunSuite(file)) {
-    return { kind: 'elsewhere', file, why: 'a first-run case drives the deployment a deploy publishes, and runs in its post-publish tier' };
+    return { kind: 'elsewhere', file, why: 'a first-run case drives kinu.run, and runs by hand (`bun run gate:first-run`)' };
   }
 
   const subject = isAntiSlopRuleSuite(file) ? RULES_AGGREGATOR : file;
@@ -174,7 +174,7 @@ export function planFor(
 
   if (row.tier === 'evals') return { kind: 'elsewhere', file, why: `its only runner, "${row.label}", spends a model or a credential` };
 
-  if (row.phase === 'post-publish') return { kind: 'elsewhere', file, why: `its only runner, "${row.label}", drives the deployment a deploy publishes` };
+  if (row.tier === 'live') return { kind: 'elsewhere', file, why: `its only runner, "${row.label}", drives kinu.run` };
   const argv = narrowedTo(row.run, subject, tracked);
 
   if (argv === undefined) return { kind: 'unrunnable', file, why: `\`${row.run}\` does not narrow to ${subject} alone` };
@@ -343,8 +343,8 @@ export async function repeatAll(
 const BLIND_SPOTS = [
   'a merge repeats only the test files it changes itself: one it takes whole from a side was that side\'s own '
     + 'commits\' subject, and the sweep\'s',
-  'a flake that a changed helper or product file puts into a suite this commit does not change: the nightly sweep '
-    + '(`bun run sweep:flakes`, scripts/nightly-sweeps.ts) repeats every suite the CI tier runs',
+  'a flake that a changed helper or product file puts into a suite this commit does not change: the sweep '
+    + '(`bun run sweep:flakes`) repeats every suite the CI tier runs',
   'N runs sample N interleavings: greens raise confidence and prove nothing about absence',
   'a browser or pool suite never runs beside itself here, so a race between two copies of one is not provoked; a '
     + 'plain suite\'s runs do run beside each other',
@@ -370,7 +370,7 @@ function line(plan: Extract<Plan, { kind: 'repeat' }>, outcomes: readonly RunOut
   }
 }
 
-/* ── The nightly sweep ────────────────────────────────────────────────── */
+/* ── The sweep ────────────────────────────────────────────────── */
 
 /** Runs of each suite in the sweep: fewer than a commit's six, over every suite the CI tier runs. */
 export const SWEEP_RUNS = 3;
@@ -385,10 +385,10 @@ export interface SweepBatch {
 /**
  * Every batch the sweep runs: each test file the CI tier runs claims, planned as the commit gate plans it, then its
  * row's files put back together under one command, so every suite runs beside its row's siblings. A Python suite runs
- * its directory's discovery. The rows are exactly `--tier=ci`'s, so a nightly runner hosts all of them.
+ * its directory's discovery. The rows are exactly `--tier=ci`'s.
  */
 export function sweepBatches(tracked: readonly string[]): SweepBatch[] {
-  const rows = tierRun('ci');
+  const rows = gatesFor('ci');
   const files = [...new Set(rows.flatMap((row) => claims(row.run, tracked)))];
   const batches = new Map<string, { row: Pick<Gate, 'label' | 'deadline'>; prefix: string[]; targets: Set<string>; lane: Lane }>();
 
@@ -489,44 +489,15 @@ export async function sweepRun(batch: SweepBatch, seed: number, scratch: string,
   };
 }
 
-/** One of `count` disjoint parts of the sweep, numbered from 1: the batches whose index is `part - 1` modulo `count`.
- *  The parts together are the whole sweep, so each can run on a runner of its own. */
-export interface Shard {
-  readonly part: number;
-  readonly count: number;
-}
-
-/** `--shard=<part>/<count>` from `argv`, or undefined for the whole sweep. A malformed one throws. */
-export function shardFrom(argv: readonly string[]): Shard | undefined {
-  const word = argv.find((each) => each.startsWith('--shard='));
-
-  if (word === undefined) return undefined;
-  const [part, count] = word.slice('--shard='.length).split('/').map(Number);
-
-  if (part === undefined || count === undefined || !Number.isInteger(part) || !Number.isInteger(count) || part < 1 || part > count) {
-    throw new Error(`${word}: expected --shard=<part>/<count> with 1 <= part <= count`);
-  }
-
-  return { part, count };
-}
-
 /** The sweep: every batch, SWEEP_RUNS seeded runs each, one batch at a time so each runs on the load it would alone.
  *  `only` narrows it to the batches of one row, by label: a flake chased on demand. */
-async function sweep(only: string | undefined, shard: Shard | undefined): Promise<number> {
+async function sweep(only: string | undefined): Promise<number> {
   const tracked = trackedFiles();
-  const named = sweepBatches(tracked).filter((batch) => only === undefined || batch.row.label === only);
+  const batches = sweepBatches(tracked).filter((batch) => only === undefined || batch.row.label === only);
 
-  if (named.length === 0) throw new Error(`no CI-tier row is labelled ${JSON.stringify(only)}`);
-  const batches = named.filter((_batch, index) => shard === undefined || index % shard.count === shard.part - 1);
+  if (batches.length === 0) throw new Error(`no CI-tier row is labelled ${JSON.stringify(only)}`);
 
-  // A part of a narrowed sweep can be left with nothing: the other parts hold its row.
-  if (batches.length === 0) {
-    console.log(`flake-sweep: part ${String(shard?.part)} of ${String(shard?.count)} holds none of the ${String(named.length)} batch(es)`);
-
-    return 0;
-  }
-
-  console.log(`flake-sweep: ${String(batches.length)} batch(es) from the CI tier${shard === undefined ? '' : `, part ${String(shard.part)} of ${String(shard.count)}`}, `
+  console.log(`flake-sweep: ${String(batches.length)} batch(es) from the CI tier, `
     + `${String(SWEEP_RUNS)} seeded run(s) each`);
 
   const scratch = mkdtempSync(join(tmpdir(), 'kinu-scratch-flake-sweep-'));
@@ -667,5 +638,5 @@ async function main(): Promise<number> {
 if (import.meta.main) {
   const only = process.argv.find((word) => word.startsWith('--only='))?.slice('--only='.length);
 
-  process.exit(await (process.argv.includes('--sweep') ? sweep(only, shardFrom(process.argv)) : main()));
+  process.exit(await (process.argv.includes('--sweep') ? sweep(only) : main()));
 }

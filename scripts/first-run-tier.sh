@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# THE FIRST-RUN TIER — what a new user meets, on the build that just deployed.
+# THE FIRST-RUN TIER — what a new user meets, on the deployed build.
 #
-# It runs from `scripts/deploy.sh` AFTER the post-deploy smoke gate, and it is
+# It is run by hand, and it is
 # the only tier in this repository whose subject is the DEPLOYED product rather
 # than this tree. Every other gate runs before the upload, over inputs their
 # authors wrote; this one drives the deployment the way a person does — a fresh
@@ -36,7 +36,7 @@
 # that cannot pay, so its live cases skip and its ratchet proves the skips are
 # declared. This tier exists to answer one question about one deployment — does
 # the product a user meets work — and a run that skipped every case answers it
-# with silence while exiting 0. A deploy gate that can pass having measured
+# with silence while exiting 0. A gate that can pass having measured
 # nothing is the defect this whole tier was built to name.
 #
 #   bash scripts/first-run-tier.sh                    # against https://kinu.run
@@ -63,8 +63,7 @@ export KINU_EVAL_SPEND_FILE="$SPEND"
 # fatal — it means the credential is aimed at a deployment the allowlist refuses,
 # and continuing would run the whole tier against whatever the environment
 # happened to say.
-# The tier runs inside the deploy, against the build it just shipped, so the
-# eval-service bearer for THIS deployment may not exist yet. The web identity
+# The eval-service bearer for THIS deployment may not exist yet. The web identity
 # can approve the device flow that mints one; a persisted session is reused.
 mapfile -t TARGET <<< "$(bun scripts/eval-target.ts)"
 if [[ ${#TARGET[@]} -ne 2 ]]; then

@@ -47,7 +47,7 @@ const DECISION_MODEL = DEFAULT_DECISION_MODEL.replace(/^workers-ai\//u, '');
 const CLAUDE_HOST = 'api.anthropic.com:443';
 
 /** The file a `claude/` arm reads its plan login's access token from at each call: the machine OMP's store is on writes
- *  it (`ompGrant`, scripts/eval-plan-run.ts) as OMP renews it. The token alone: no refresh token leaves OMP, and this run
+ *  it as OMP renews it. The token alone: no refresh token leaves OMP, and this run
  *  renews nothing. */
 const CLAUDE_TOKEN_FILE_ENV = 'KINU_CLAUDE_TOKEN_FILE';
 

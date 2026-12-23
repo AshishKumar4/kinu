@@ -11,8 +11,8 @@
  *
  * So this file measures the ARTIFACT, twice over, and never our own source text.
  *
- * BUILD HALF. It runs the client build the deploy path runs — `scripts/deploy.sh`
- * step 2 is a bare `vite build` in `packages/cf-backend`, with no `CLOUDFLARE_ENV`
+ * BUILD HALF. It runs the client build the release runs — `scripts/release.ts`
+ * calls a bare `vite build` in `packages/cf-backend`, with no `CLOUDFLARE_ENV`
  * for production — through Vite's own API against the repository's own
  * `vite.config.ts`, and adds one observer plugin that records the emitted chunk
  * graph. Building is not deploying: nothing is uploaded and both output trees are
@@ -43,7 +43,7 @@
  *
  * This suite builds the whole client graph, so a half-finished edit anywhere in
  * the imported tree fails it as a build error rather than a verdict. That is the
- * same property `scripts/deploy.sh` step 2 has.
+ * same property the release's build has.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createServer, type Server } from 'node:http';

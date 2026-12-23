@@ -27,10 +27,10 @@
  * and no "known flaky" allowance: one failing run in N fails the gate, and the
  * failing block is written to an artifact whose path is printed on both paths.
  * A lane that retried until green would convert the only evidence of a race
- * into a slower green. That is also why this belongs to the DEPLOY tier and
+ * into a slower green. That is also why this belongs to the CI tier and
  * not the commit tier — it costs minutes, and a gate slow enough to tempt
  * `--no-verify` is a design failure — and why it runs ALONE there
- * (its row's `phase` and `alone`): a gate whose subject is contention cannot share a machine
+ * (its row's `alone`): a gate whose subject is contention cannot share a machine
  * with gates whose timeouts it would blow.
  *
  * THE MEASURED SET versus THE GOVERNED SET. GOVERNED: every tracked test file
@@ -54,10 +54,13 @@ import { stripVTControlCharacters } from 'node:util';
 
 import { runUnderDeadline, writeFully } from './deadline';
 import { assertMeasured, finding } from './gate-ratchet';
-import { claims, GATE_DEADLINE_SECONDS, HAMMER_REPEATS, HAMMER_ROW_LABEL, LADDER, runOverFiles } from './ladder';
+import { claims, GATE_DEADLINE_SECONDS, HAMMER_ROW_LABEL, LADDER } from './ladder';
 import { trackedFiles } from './sources';
 import { REPO_ROOT as root } from './repo-root';
 
+
+/** How many times the suite runs, unless `KINU_HAMMER_RUNS` says. */
+const REPEATS = 6;
 
 /** The ladder row the hammer runs: the cf-backend suite, found by its label
  *  so the command is the row's own spelling and cannot drift from it. */
@@ -322,15 +325,8 @@ export function completeRun(run: HammerRun, governed: readonly string[]): boolea
 /* ── The verdict ──────────────────────────────────────────────────────── */
 
 if (import.meta.main) {
-  const selected = process.argv.find((argument) => argument.startsWith('--run='))?.slice('--run='.length);
-
-  if (selected !== undefined && (!Number.isInteger(Number(selected)) || Number(selected) < 1 || Number(selected) > HAMMER_REPEATS)) {
-    console.error('hammer: --run must name one of the ' + String(HAMMER_REPEATS) + ' required CI runs');
-    process.exit(2);
-  }
-
-  const declared = selected === undefined ? (process.env.KINU_HAMMER_RUNS ?? '').trim() : '1';
-  const runs = declared === '' ? HAMMER_REPEATS : Number(declared);
+  const declared = (process.env.KINU_HAMMER_RUNS ?? '').trim();
+  const runs = declared === '' ? REPEATS : Number(declared);
 
   if (!Number.isInteger(runs) || runs < 1) {
     console.error(
@@ -341,19 +337,7 @@ if (import.meta.main) {
   }
 
   const workers = Math.max(1, Math.floor(cpus().length / 2));
-  const tracked = trackedFiles();
-  const suite = claims(HAMMER_SUITE, tracked);
-  // CI names one part of the suite's files (`ciUnits`), each on a container of its own; with none named, the whole suite.
-  const part = process.argv.slice(2).filter((argument) => !argument.startsWith('--'));
-  const outside = part.filter((file) => !suite.includes(file));
-
-  if (outside.length > 0) {
-    console.error(`hammer: ${String(outside.length)} named file(s) are not in \`${HAMMER_SUITE}\`, e.g. ${outside[0] ?? ''}`);
-    process.exit(2);
-  }
-
-  const governed = part.length === 0 ? suite : part;
-  const command = part.length === 0 ? SUITE_RUN : { ...SUITE_RUN, argv: runOverFiles(HAMMER_SUITE, part, tracked) };
+  const governed = claims(HAMMER_SUITE, trackedFiles());
 
   const measured = assertMeasured('hammer', [
     ['runs', runs],
@@ -361,11 +345,10 @@ if (import.meta.main) {
     ['governed suite files', governed.length],
   ]);
 
-  console.log(`hammer: ${String(runs)} run(s) of \`${HAMMER_SUITE}\`${part.length === 0 ? '' : `, ${String(part.length)} of its ${String(suite.length)} files`} under ${String(workers)} CPU burner(s)`);
+  console.log(`hammer: ${String(runs)} run(s) of \`${HAMMER_SUITE}\` under ${String(workers)} CPU burner(s)`);
 
-  if (selected !== undefined) console.log('hammer: independent CI run ' + selected + '/' + String(HAMMER_REPEATS));
   const started = performance.now();
-  const results = await hammer(runs, workers, command);
+  const results = await hammer(runs, workers);
   const elapsed = (performance.now() - started) / 1000;
 
   const governedSet = new Set(governed);
@@ -448,7 +431,6 @@ if (import.meta.main) {
     ranAt: new Date().toISOString(),
     suite: HAMMER_SUITE,
     runs,
-    runIndex: selected === undefined ? undefined : Number(selected),
     contentionWorkers: workers,
     cores: cpus().length,
     seconds: Number(elapsed.toFixed(1)),
@@ -482,8 +464,8 @@ if (import.meta.main) {
 
     for (const entry of findings) console.error(entry);
 
-    // The failing blocks themselves, not only the artifact's path: a CI vessel's artifact leaves with the vessel
-    // (2026-10-08: a hammer red named its test and nothing of why).
+    // The failing blocks themselves, not only the artifact's path: a hammer red once named its test and nothing
+    // of why (2026-10-08).
     for (const run of results.filter((each) => each.exit !== 0 && !each.killed)) {
       for (const block of failingBlocks(run.output).slice(0, FAILING_BLOCKS_SHOWN)) console.error(`\n── run ${String(run.index)}, a failing block ──\n${block}`);
     }

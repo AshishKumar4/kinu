@@ -13,8 +13,8 @@
  * five, THREE EXECUTE, and they are the highest-risk shape there is:
  * `esbuild/install.js` and `workerd/install.js` both contain `fetch(`,
  * `https.get`, `child_process` and `execFileSync` — fetch a binary at install
- * time and run it. That happens on every `bun install`, including CI and
- * scripts/deploy.sh. The gate prints the live counts on its green path.
+ * time and run it. That happens on every `bun install`, a release's
+ * included. The gate prints the live counts on its green path.
  *
  * This gate makes the set a decision instead of a default. Adding a package to
  * ALLOWED_INSTALL_SCRIPTS is a deliberate edit with a stated reason; a new

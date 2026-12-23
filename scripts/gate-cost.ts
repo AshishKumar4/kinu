@@ -1,5 +1,5 @@
 /**
- * WHAT A DEPLOY ROW COSTS THE BOX: the table, and the two figures the wave
+ * WHAT A ROW COSTS THE BOX: the table, and the two figures the wave
  * admits against.
  *
  * The source wave used to be admitted against a DECLARED thread figure with no
@@ -18,19 +18,15 @@
  * from a ladder row is a gate program and a gate program reads the tree through
  * `scripts/sources.ts` alone (`gate:set-equality`).
  *
- * Nothing edits the table by hand. `deployPlan()` reads it and refuses a plan
- * while any row has no measurement, so a new heavy row cannot reach the wave
- * carrying an invented cost; a row that reads the deployment, measurable only
- * against one, takes the whole box until it is measured.
+ * Nothing edits the table by hand. A row with no measurement runs alone, and
+ * `cost-table.ts` names it, so a new heavy row cannot reach the wave carrying
+ * an invented cost.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform as osPlatform } from 'node:os';
 import * as v from 'valibot';
 import { REPO_ROOT as root } from './repo-root';
-import { ladderCacheDirectory } from './cache-root';
 
 
 export const COST_TABLE = `${root}scripts/gate-cost.json`;
@@ -72,7 +68,7 @@ export function holdsCheckoutResource(process: { readonly command: string; reado
 }
 
 const RowCostSchema = v.object({
-  /** The measuring machine when it differs from the table's default, such as a deploy's local account probe. */
+  /** The measuring machine when it differs from the table's default, such as a row the default machine cannot run. */
   machine: v.optional(v.string()),
   /** Wall clock alone, seconds. Reported against the row's deadline rather than
    *  used for admission: a wall is not a measure of load. */
@@ -122,32 +118,6 @@ export function writeCosts(table: CostTable, path = COST_TABLE): number {
   writeFileSync(path, `${JSON.stringify(table, null, 2)}\n`);
 
   return Object.keys(table.rows).length;
-}
-
-/** Live rows measure their process tree on every deploy, red or green. This is resource evidence, not a verdict or
- *  a tracked-tree edit: it survives disposable deploy checkouts and never changes the SHA being verified. */
-export function resourceCostFile(run: string): string {
-  return join(ladderCacheDirectory(), 'resources', createHash('sha256').update(run).digest('hex') + '.json');
-}
-
-export function withResourceCosts(table: CostTable, runs: readonly string[]): CostTable {
-  const rows = { ...table.rows };
-
-  for (const run of runs) {
-    const path = resourceCostFile(run);
-
-    if (!existsSync(path)) continue;
-    const measured = readCosts(path).rows[run];
-
-    if (measured !== undefined && measured.samples > 0) rows[run] = measured;
-  }
-
-  return { ...table, rows };
-}
-
-export function writeResourceCost(run: string, cost: RowCost, path = resourceCostFile(run)): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeCosts({ measuredAt: new Date().toISOString().slice(0, 10), machine: machineName(), method: 'Process-tree resource use during a deployment row, including red runs; not a correctness verdict.', rows: { [run]: cost } }, path);
 }
 
 /**

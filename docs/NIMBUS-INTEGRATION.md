@@ -308,7 +308,7 @@ needs the `LOADER` Worker Loader binding. `NIMBUS_RUNTIME_CACHE` is optional in
 `Env` (`cf-backend/env.d.ts`). Without it, a hosted interpreter cannot be
 installed and the Worker reports `NIMBUS_RUNTIME_CACHE binding missing`.
 `packages/cf-backend/package.json` pins Nimbus core and worker exactly and
-fabric, SDK and platform by caret. `bun install --frozen-lockfile` in `scripts/deploy.sh`
+fabric, SDK and platform by caret. `bun install --frozen-lockfile` before a release
 stops a local `node_modules` tree from deciding which versions ship.
 
 The generic Core Nimbus factory stays reusable by another backend, which is why

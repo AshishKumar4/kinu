@@ -352,7 +352,7 @@ test('one still on the build before past the propagation bound is a gap in the c
   ]);
 });
 
-// The walk's census after a tables release against one taken before the upload (deploy.sh): the reset dropped what its
+// The walk's census after a tables release against one taken before the upload: the reset dropped what its
 // plan named and nothing else. The rehearsal of 2026-10-21 proved it on staging's 266 databases by hand; this is the
 // ladder's own check, so a row-copying reset, or one that lost a table or an activation, can never pass it.
 describe('census-diff', () => {

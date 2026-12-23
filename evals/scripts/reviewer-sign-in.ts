@@ -14,7 +14,6 @@ import * as v from 'valibot';
 import { DEV_IDENTITY_HEADER, ModelTestResultSchema } from '@kinu.run/core';
 import { evalWebIdentityEnv } from '@kinu.run/test-utils';
 import { REVIEW_LOGIN } from '../src/config';
-import { recordNotice } from '../../scripts/deploy-report';
 
 const CredentialsSchema = v.array(v.looseObject({ key: v.string() }));
 
@@ -105,13 +104,7 @@ if (import.meta.main) {
   if (tested.ok) console.log(`reviewer-sign-in: ${spec} answers at ${origin}, first token in ${String(tested.firstTokenMs)} ms`);
   else findings.push(`${spec} does not answer at ${origin}: ${tested.message}`);
 
-  const report = process.env['KINU_DEPLOY_REPORT'] ?? '';
-
-  for (const found of findings) {
-    console.error(`reviewer-sign-in: ${found}`);
-
-    if (report !== '') recordNotice(report, { phase: 'provision', what: "the eval reviewer's ChatGPT login", notice: found });
-  }
+  for (const found of findings) console.error(`reviewer-sign-in: ${found}`);
 
   process.exit(findings.length === 0 ? 0 : 1);
 }

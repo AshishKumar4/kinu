@@ -591,8 +591,8 @@ export interface TablesTarget {
   forget: (digest: string) => void;
   /** One `/ops/<path>` call; answers its status, body, and the version that answered (`x-kinu-version`). */
   ops: (pass: string, path: 'tables' | 'roots', body: OpsBody | null) => Promise<{ status: number; text: string; version: string | null }>;
-  /** The version the walk must be answered by, and how long another may still answer at an edge after the upload
-   *  (scripts/deploy-smoke.sh `ours`): null asks any. */
+  /** The version the walk must be answered by, and how long another may still answer at an edge after the upload:
+   *  null asks any. */
   candidate: { readonly version: string; readonly propagationMs: number } | null;
   /** How the walk waits between asks. */
   pause: (ms: number) => Promise<void>;

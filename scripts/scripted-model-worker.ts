@@ -11,7 +11,7 @@
  *
  * It also serves an MCP server whose sessions end on cue (scripted-mcp.ts), that server again behind OAuth with
  * expiring access tokens and rotating refresh tokens (scripted-mcp-oauth.ts). Its route is public, so it answers only a
- * request bearing `SCRIPTED_MODEL_KEY`, the secret deploy.sh uploads with it and the tiers store as the scripted
+ * request bearing `SCRIPTED_MODEL_KEY`, the secret it holds and the tiers store as the scripted
  * account's model key (scripted-tier.ts), except the OAuth routes a client reaches before and after a person
  * authorizes, each of which checks what it was handed against that key. It reads a body only up to MAX_BODY_BYTES. A
  * refresh grant's generation is its one state, held by `ScriptedOAuthGrants`.

@@ -146,23 +146,16 @@ model.
 ### Self-hosting
 
 kinu.run is one deployment of this repository. Yours runs the same Worker,
-containers and search code on your own Cloudflare account.
+containers and search code on your own Cloudflare account. The guided way is
+[kinu.run/deploy](https://kinu.run/deploy): sign in with Cloudflare, answer a
+few questions, and watch it deploy.
 
-```bash
-bun install
-bun run infra:provision      # R2 buckets
-bun run deploy               # the Worker, DO namespaces, container, routes, cron
-bun run infra:provision      # the secrets; wrangler needs the Worker to exist first
-bun run gate:infra           # every declared resource exists and is bound
-```
-
-`bun run deploy` refuses to upload until its gates pass. You need an account on
-the Workers Paid plan, a zone with a wildcard DNS record for previews, an AI
-Gateway, and OAuth applications for sign-in; provisioning prints that list on
-every run. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) lists each prerequisite and
-secret, and [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) walks an empty account
-to a running instance. I have not measured the monthly cost of a fresh
-self-host as of 2026-09-13; it depends on model use, storage and containers.
+You need an account on the Workers Paid plan. A deployment from a checkout also
+needs a zone with a wildcard DNS record for previews, an AI Gateway, and OAuth
+applications for sign-in. [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) covers
+it, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) lists each prerequisite and
+secret. I have not measured the monthly cost of a fresh self-host as of
+2026-09-13; it depends on model use, storage and containers.
 
 ## Features
 

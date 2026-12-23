@@ -15,7 +15,7 @@ import { claims, LADDER, gatesFor, testFileProofs } from './ladder';
 import type { Gate, TestProof } from './ladder';
 import { auditClosure } from './ladder-audit';
 import {
-  CACHE_BLIND_SPOTS, cacheEnabled, gateEnvironment, gateEnvNames, keyFor, planGate, recordGreen, storeAt, toolVersions,
+  CACHE_BLIND_SPOTS, gateEnvironment, gateEnvNames, keyFor, planGate, recordGreen, storeAt, toolVersions,
 } from './ladder-cache';
 import type { Plan, Store, ToolVersions } from './ladder-cache';
 import { deriveClosure, repoAt } from './ladder-closure';
@@ -134,37 +134,11 @@ describe('ladder-cache — the green path', () => {
     const ran: string[] = [];
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const enabled = cacheEnabled({ noCache: false });
-
-      if (!enabled) {
-        const run = await runToExit(['bun', 'scripts/a.ts'], { cwd: fx.root, env: childEnv() });
-
-        expect(run.exitCode).toBe(0);
-        ran.push(run.stdout.trim());
-      } else if ((await runGate(fx, 'bun scripts/a.ts')).plan.kind !== 'hit') ran.push('executed');
+      if ((await runGate(fx, 'bun scripts/a.ts')).plan.kind !== 'hit') ran.push('executed');
     }
 
     expect(ran).toEqual(['executed']);
     expect(entries(fx.store)).toHaveLength(1);
-    expect(cacheEnabled({ noCache: true })).toBe(false);
-  });
-
-  // m2081, m1912: every CI part reran its whole assigned suites, so an unchanged suite was proved again on each push.
-  test('a CI row reuses an unchanged row\'s green proof with the file walls it measured; a hammer run never does', async () => {
-    const fx = await fixture({ 'scripts/a.test.ts': GREEN });
-    const repo = fx.repo();
-    const run = 'bun scripts/a.test.ts';
-    const first = planGate({ run, inputs: DERIVED, repo, tools: fx.tools, store: fx.store });
-
-    if (first.kind !== 'miss') throw new Error(`expected a miss, got ${first.kind}`);
-    recordGreen(first, { run, inputs: DERIVED, repo, tools: fx.tools, store: fx.store }, { seconds: 4, revision: 'a'.repeat(40), timings: { 'scripts/a.test.ts': 3.5 } });
-    const again = planGate({ run, inputs: DERIVED, repo: fx.repo(), tools: fx.tools, store: fx.store });
-
-    expect({
-      row: cacheEnabled({ hammer: false, noCache: false }),
-      hammer: cacheEnabled({ hammer: true, noCache: false }),
-      reused: again.kind === 'hit' ? { revision: again.entry.revision, timings: again.entry.timings } : again.kind,
-    }).toEqual({ row: true, hammer: false, reused: { revision: 'a'.repeat(40), timings: { 'scripts/a.test.ts': 3.5 } } });
   });
 
   test('after a green run, a rerun hits every cacheable gate and names the hash, the revision and the closure size', async () => {
@@ -543,7 +517,7 @@ describe('ladder-cache — the audit sees what the walker cannot', () => {
 
 describe('ladder-cache — the live ladder declares what it never caches', () => {
   test('every row carries an inputs declaration, and every live row says why', () => {
-    for (const gate of gatesFor('deploy')) {
+    for (const gate of gatesFor('live')) {
       expect(gate.inputs, `${gate.run} declares no inputs`).toBeDefined();
 
       if (gate.inputs.kind === 'live') expect(gate.inputs.why.length, `${gate.run} is live with no reason`).toBeGreaterThan(30);

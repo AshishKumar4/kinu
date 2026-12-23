@@ -2,8 +2,7 @@
 /**
  * The verified half of the secret scan, beside `secret-scan.ts`'s reviewed patterns: TruffleHog's detectors over every
  * ref the clone holds, each candidate tried against its provider, so a finding is a credential that still works. It ran
- * on GitHub (`.github/workflows/security-scan.yml`, TruffleHog v3.97.1 with `--only-verified`) until armada took it
- * (m2184c); `scripts/armada/setup.sh` installs that release, checksum first.
+ * on GitHub (`.github/workflows/security-scan.yml`, TruffleHog v3.97.1 with `--only-verified`) before it moved here.
  *
  * A finding prints its detector, commit, file and line, never the credential. A scan that cannot see what it judges
  * is `blocked()`, not clean: a shallow clone holds no history, and a runner that cannot reach a provider verifies
@@ -116,7 +115,7 @@ async function main(): Promise<number> {
   const binary = Bun.which('trufflehog');
 
   if (binary === null) {
-    return blocked(GATE, 'trufflehog is not installed here (scripts/armada/setup.sh installs it on armada)', BLOCKED_ACK, acknowledged);
+    return blocked(GATE, 'trufflehog is not installed here (github.com/trufflesecurity/trufflehog/releases, v3.97.1)', BLOCKED_ACK, acknowledged);
   }
 
   const shallow = Bun.spawnSync(['git', 'rev-parse', '--is-shallow-repository'], { cwd: REPO_ROOT }).stdout.toString().trim();

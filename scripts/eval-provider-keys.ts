@@ -1,10 +1,8 @@
 #!/usr/bin/env bun
 /**
- * EVAL-SERVICE'S PROVIDER KEYS, ON EVERY DEPLOYMENT IT DRIVES. A reset deletes every Durable Object of a deployment,
- * eval-service's provider credentials with them, and a deploy can reach a deployment whose reset ran in another
- * run; so before the tiers and the evals, every staging and promotion deploy asks the deployment which credentials
- * eval-service holds, stores through the product's own route each key it does not hold, and asks which models it
- * can run: every model the eval pass runs must then be listed.
+ * EVAL-SERVICE'S PROVIDER KEYS, ON THE DEPLOYMENT IT DRIVES. Before an eval run (evals/scripts/run.ts), this asks the
+ * deployment which credentials eval-service holds, stores through the product's own route each key it does not hold,
+ * and asks which models it can run: every model the run measures must then be listed.
  *
  *   bun scripts/eval-provider-keys.ts <origin> [--accounts=<first>-<last>]
  *
@@ -12,16 +10,16 @@
  * (`catalogCredKey`, packages/core/src/providers/catalog.ts) and posted under that very name:
  * `POST <origin>/api/user/credentials/<provider>.bearer` with the body `{"kind":"bearer","token":"<key>"}`, carrying the
  * deployment's eval identity (`evalWebIdentityEnv`) in the dev identity header, which acts as eval-service. No key is
- * printed. Whatever is missing (the file, a key, the identity, an eval model) is a finding: printed, written into the
- * deploy's report when there is one, and the exit is 1.
+ * printed. Whatever is missing (the file, a key, the identity, an eval model) is a finding: printed, and
+ * the exit is 1.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as v from 'valibot';
 import {
-  accountOf, baseCredentialKey, CLOUDFLARE_OAUTH_CRED_KEY, profileCatalogDigest, ReasoningEffortSchema, type ReasoningEffort, DEFAULT_WORKERS_AI_MODEL_SPEC, DEV_IDENTITY_ACCOUNT_HEADER, DEV_IDENTITY_HEADER, EVAL_WORKSPACE_LEASE_MS,
-  MAIN_ACCOUNT, MY_GATEWAY_PROVIDER_ID, validateCredential, type OAuthCredential,
+  CLOUDFLARE_OAUTH_CRED_KEY, profileCatalogDigest, ReasoningEffortSchema, type ReasoningEffort, DEFAULT_WORKERS_AI_MODEL_SPEC, DEV_IDENTITY_ACCOUNT_HEADER, DEV_IDENTITY_HEADER, EVAL_WORKSPACE_LEASE_MS,
+  MY_GATEWAY_PROVIDER_ID,
   parseEvalAccount, parseGatewayTarget, type EvalAccount,
 } from '@kinu.run/core';
 import { evalWebIdentityEnv } from '@kinu.run/test-utils';
@@ -29,7 +27,6 @@ import { evalMatrix } from '../evals/src/config';
 import { listWorkspaces, settleCatalog, webHeaders, type CatalogNeed, type PublicWebIdentity } from '../evals/src/workspace-roster';
 import { deleteTrialAccount, signInTrialAccount, trialInheritedRows } from '../evals/src/slot';
 import { ARMS } from '../evals/src/target';
-import { recordStep } from './deploy-report';
 import { deployedConfig, deploymentAt } from './infra-manifest';
 
 /** Where the operator keeps eval-service's provider keys: outside every checkout, mode 600. */
@@ -55,40 +52,9 @@ export interface Provisioning {
   /** The deployment's own AI Gateway and a Cloudflare API token that may run it, which every account is given when the
    *  run measures a gateway model ({@link gatewayFor}); a run on none leaves the accounts without a Cloudflare login. */
   readonly gateway?: EvalGateway;
-  /** Plan logins (`claude.oauth`, `chatgpt.oauth@<account>`) a run signed in for itself (scripts/eval-plan-run.ts). Each
-   *  has one owner, whose renewals single-flight in its own object: the trial account its model's sequence runs in, given
-   *  those its models name ({@link plansNamed}) once. eval-service never holds one; the run deletes them at its end. */
-  readonly planGrants?: Readonly<Record<string, OAuthCredential>>;
   /** The reasoning effort the run's turns ask (`KINU_EVAL_EFFORT`), set on each trial account's default tier; absent,
    *  none is set, and one a run before left is taken away. */
   readonly effort?: ReasoningEffort;
-}
-
-/**
- * The plan grants `models` run on: a grant serves the model specs whose provider part its key names, `claude.oauth`
- * serving `claude/…` and `chatgpt.oauth@compare` serving `chatgpt@compare/…`.
- */
-function plansNamed(models: readonly string[], grants: Readonly<Record<string, OAuthCredential>>): [string, OAuthCredential][] {
-  return Object.entries(grants).filter(([key]) => {
-    const provider = baseCredentialKey(key).replace(/\.oauth$/u, '');
-    const named = accountOf(key) === MAIN_ACCOUNT ? provider : `${provider}@${accountOf(key)}`;
-
-    return models.some((model) => model.startsWith(`${named}/`));
-  });
-}
-
-/** Give one trial account the plan grants the run's models name and it does not hold: a grant it holds is its own, maybe
- *  renewed since, and the run's first copy would undo that. A finding, or null. */
-async function givePlans(input: Provisioning, headers: Record<string, string>, account: string, holds: ReadonlySet<string>): Promise<string | null> {
-  for (const [key, grant] of plansNamed(input.models, input.planGrants ?? {}).filter(([named]) => !holds.has(named))) {
-    const answer = await fetch(`${input.origin}/api/user/credentials/${encodeURIComponent(key)}`, {
-      method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(grant), signal: AbortSignal.timeout(CALL_MS),
-    });
-
-    if (!answer.ok) return `storing the run's ${key} for ${account} answered ${String(answer.status)}`;
-  }
-
-  return null;
 }
 
 /** An AI Gateway the eval accounts reach a gateway model through, billed to its Cloudflare account. */
@@ -242,9 +208,6 @@ async function readyTrialAccount(input: Provisioning & { identity: string }, acc
   const gated = input.gateway !== undefined && needsGateway(input.models) ? await giveGateway(input.origin, headers, holds, input.gateway) : null;
 
   if (gated !== null) return { given, reset, finding: `${account}: ${gated}` };
-  const planned = await givePlans(input, headers, account, holds);
-
-  if (planned !== null) return { given, reset, finding: planned };
 
   // A bare account inherits a single Workers AI model for its swarm judge. Its refusal ended every research swarm
   // in run 37880718948. Keys alone do not configure that route: keep the user's retry count, and cross providers, to
@@ -327,10 +290,8 @@ export async function provisionEvalProviderKeys(input: Provisioning): Promise<Pr
   const after = await listed(input, headers);
 
   if ('why' in after) return { stored, findings: [...findings, after.why] };
-  // A plan model runs only where its grant is owned: its trial account, checked below.
-  const planModels = new Set(input.models.filter((model) => plansNamed([model], input.planGrants ?? {}).length > 0));
 
-  for (const model of input.models.filter((each) => !planModels.has(each))) {
+  for (const model of input.models) {
     if (!after.specs.has(model)) findings.push(`eval-service at ${input.origin} lists no ${model}, so the eval pass cannot run it`);
   }
 
@@ -355,24 +316,8 @@ export async function provisionEvalProviderKeys(input: Provisioning): Promise<Pr
 }
 
 /**
- * The plan grants a run holds (scripts/eval-plan-run.ts), handed to this step in its environment alone: a JSON record of
- * credential key to OAuth login, each checked as the product checks a stored credential, whose refusal never quotes it.
- */
-function plansIn(held: string | undefined): Readonly<Record<string, OAuthCredential>> | undefined {
-  if (held === undefined || held === '') return undefined;
-
-  return Object.fromEntries(Object.entries(v.parse(v.record(v.string(), v.unknown()), JSON.parse(held))).map(([key, value]) => {
-    const credential = validateCredential({ key, value });
-
-    if (credential.kind !== 'oauth') throw new Error(`the run's ${key} is not a plan login`);
-
-    return [key, credential];
-  }));
-}
-
-/**
  * The AI Gateway the deployment at `origin` runs on (its `AI_GATEWAY_URL`, wrangler.jsonc), and the gateway token
- * (`WEBSEARCH_CF_TOKEN`, ~/.config/kinu/secrets.env and armada): AI Gateway Run, Edit and Read and Workers AI, and
+ * (`WEBSEARCH_CF_TOKEN`, ~/.config/kinu/secrets.env): AI Gateway Run, Edit and Read and Workers AI, and
  * nothing that writes the account's Workers, containers or tokens, since it is stored in deployed accounts. A gateway
  * model's trials are billed to the deployment's own account.
  */
@@ -404,22 +349,21 @@ if (import.meta.main) {
   const matrix = evalMatrix(process.env, ARMS.map((arm) => arm.id));
   const identity = process.env[identityEnv]?.trim();
 
-  // `--accounts=<first>-<last>`: the block of trial accounts one eval run leased (scripts/evals-map.ts,
-  // scripts/evals-lease.ts), and no other: the run that holds a block is the one that keys it, so no deploy's keys reset
-  // the rows another run's trial is making. Without it, eval-service alone.
+  // `--accounts=<first>-<last>`: the block of trial accounts one eval run leased (evals/scripts/run.ts),
+  // and no other: the run that holds a block is the one that keys it, so nothing resets the rows another run's trial is
+  // making. Without it, eval-service alone.
   const leased = /^--accounts=(\d+)-(\d+)$/u.exec(process.argv[3] ?? '');
 
   const accounts = leased === null ? [] : Array.from({ length: Number(leased[2]) - Number(leased[1]) + 1 },
     (_, at) => parseEvalAccount(`trial-${String(Number(leased[1]) + at)}`)).filter((account) => account !== null);
 
   const gateway = needsGateway(matrix.models) ? gatewayFor(origin) : undefined;
-  const planGrants = plansIn(process.env['KINU_EVAL_PLAN_GRANTS']);
   const namedEffort = process.env['KINU_EVAL_EFFORT']?.trim() ?? '';
   const effort = namedEffort === '' ? undefined : v.parse(ReasoningEffortSchema, namedEffort);
 
   const { stored, findings, trials, notes } = await provisionEvalProviderKeys({
     origin, keysPath: EVAL_PROVIDER_KEYS, identity, identityEnv, models: matrix.models, trialAccounts: accounts,
-    ...gateway !== undefined && { gateway }, ...planGrants !== undefined && { planGrants }, ...effort !== undefined && { effort },
+    ...gateway !== undefined && { gateway }, ...effort !== undefined && { effort },
   });
 
   for (const note of notes ?? []) console.log(`eval-provider-keys: ${note}`);
@@ -429,13 +373,7 @@ if (import.meta.main) {
       + `${trials.reset.length === 0 ? '' : `, resetting ${trials.reset.join(', ')} first for rows a trial would inherit`}`);
   }
 
-  const report = process.env['KINU_DEPLOY_REPORT'] ?? '';
-
-  for (const found of findings) {
-    console.error(`eval-provider-keys: ${found}`);
-
-    if (report !== '') recordStep(report, { phase: 'provision', what: 'eval-service\'s provider keys', finding: found });
-  }
+  for (const found of findings) console.error(`eval-provider-keys: ${found}`);
 
   console.log(`eval-provider-keys: stored ${stored.length === 0 ? 'no key, eval-service holding every one' : stored.join(', ')} at ${origin}`
     + `${findings.length === 0 ? `; it lists every eval model: ${matrix.models.join(', ')}` : ''}`);

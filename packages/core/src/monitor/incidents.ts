@@ -191,7 +191,7 @@ const IMPACT = new Map([
 ]);
 
 const SITE_ADVICE = [
-  'Usual cause for a site check: a deploy that did not go through scripts/deploy.sh, which builds the',
+  'Usual cause for a site check: a deploy that did not go through `bun run release`, which builds the',
   'CLI source archive into dist/client/downloads and re-runs these same checks before',
   'it will call a deploy good. Re-deploying through it is the first thing to try.',
   '',

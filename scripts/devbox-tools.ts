@@ -1,11 +1,10 @@
 /**
- * The devbox tools tarball (D65, D78): built on armada by the `devbox-tools` task (armada/devbox-tools.ts) from
- * cloudflare/debian-trixie, tools-setup.sh and tools-build.sh, and pinned in packages/devbox/block-lower/upstream.json,
- * the way the image is. A box reads it from its environment's store bucket in parts of at most 256 MiB,
- * `devbox-tools/<sha256>.tgz.0` first, and checks the whole against the pin.
+ * The devbox tools tarball (D65, D78): built in a Debian container on this machine from tools-setup.sh and tools-build.sh,
+ * and pinned in packages/devbox/block-lower/upstream.json. A box reads it from its environment's store bucket in parts of
+ * at most 256 MiB, `devbox-tools/<sha256>.tgz.0` first, and checks the whole against the pin.
  *
  *   bun scripts/devbox-tools.ts build [<file>]     builds it, prints the `tools` record for upstream.json, and writes it
- *                                                   to <file> (for devbox-container-tier.ts --tools)
+ *                                                   to <file>
  *   bun scripts/devbox-tools.ts publish <bucket>   uploads the pinned tarball's parts, built again, unless the bucket holds them,
  *                                                   then each of its files by sha256 and its manifest, unless it holds those
  *   bun scripts/devbox-tools.ts check <bucket>     exits 1, naming the part, when the bucket lacks one; names a missing manifest
@@ -16,7 +15,7 @@
  * (`devbox-tools/files/<sha256>.0`, against `devbox-tools/<pin>.sha256.0`: packages/devbox/src/golden.ts `refreshTools`);
  * a store without the manifest has every box install the tarball whole, which the box records as its reason.
  *
- * deploy.sh builds nothing: it runs `check` on the store bucket it deploys, and refuses by name.
+ * A release builds nothing: it runs `check` on the store bucket it deploys, and refuses by name.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,12 +23,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AwsClient } from 'aws4fetch';
-import { devboxTools } from '../armada/devbox-tools';
 import { deployedConfig } from './infra-manifest';
 import { r2ObjectSize } from './cloudflare-rest';
 import { restApiToken } from './cloudflare-token';
 import { requireCloudflareAccountId, wrangler } from './infra-cloudflare';
-import { partsOf, pinnedTools, TOOLS_PART_BYTES, toolsKey, type Tools } from './devbox-tools-pin';
+import { BLOCK_LOWER, partsOf, pinnedTools, TOOLS_PART_BYTES, toolsKey, type Tools } from './devbox-tools-pin';
 import { toolsFileKey, toolsManifestKey } from '../packages/devbox/src/tools';
 
 /** R2's S3 API with the environment's R2 credentials, and an object's URL on it. */
@@ -94,14 +92,13 @@ const manifestRows = (manifest: string): { readonly sha256: string; readonly pat
   return match?.[1] === undefined || match[2] === undefined ? [] : [{ sha256: match[1], path: match[2] }];
 });
 
-/** Seed an eval fixture from staging's distribution artifact without building any local image; or, for a release, its
- *  channel's releases bucket from the store bucket the deploy checked, inside R2 (`deploy.sh`). The pin's files and
- *  manifest come along when the source holds the manifest, the manifest last, so a bucket holding it holds each file. */
+/** The pinned tools copied into `bucket` from `source`, production's store unless named, inside R2: a release's channel, or
+ *  a bench's own box. The pin's files and manifest come along when the source holds the manifest, the manifest last, so a bucket holding it holds each file. */
 export async function copyPinnedTools(bucket: string, from?: string): Promise<void> {
   const tools = pinnedTools();
-  const source = from ?? deployedConfig('staging').r2_buckets?.find(row => row.binding === 'BACKUP_BUCKET')?.bucket_name;
+  const source = from ?? deployedConfig('production').r2_buckets?.find(row => row.binding === 'BACKUP_BUCKET')?.bucket_name;
 
-  if (source === undefined) throw new Error('copying the staging tools needs its store bucket');
+  if (source === undefined) throw new Error("copying the pinned tools needs production's store bucket");
 
   // A part held at another size is copied again: `release` comes here for exactly that (`missingPart`).
   for (const part of partsOf(tools)) if (await heldBytes(bucket, part.key) !== part.bytes) await copyObject(source, bucket, part.key);
@@ -168,14 +165,29 @@ async function missingPart(bucket: string, tools: Tools) {
   return undefined;
 }
 
-/** The tarball the `devbox-tools` task builds, with the job that built it. */
-export async function buildTools(): Promise<{ readonly bytes: Uint8Array; readonly sha256: string; readonly job: string }> {
-  const job = devboxTools.stream([null], { label: 'devbox tools' });
-  const [bytes] = await job.values();
+/** What tools-setup.sh finds installed: the archive's own packages, which it then takes to its pinned day. */
+const BUILD_BASE = 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl jq unzip xz-utils >/dev/null';
 
-  if (bytes === undefined) throw new Error('the devbox-tools job answered nothing');
+/** The tarball, built in a throwaway Debian container on this machine's Docker: tools-setup.sh as root, then
+ *  tools-build.sh as the user over this tree's block lower. squashfuse holds the path it was built at, so the work
+ *  directory's name is part of the pinned bytes. */
+function buildTools() {
+  const out = mkdtempSync(join(tmpdir(), 'kinu-devbox-tools-build-'));
 
-  return { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), job: await job.id };
+  try {
+    execFileSync('docker', ['run', '--rm', '-e', 'DEBIAN_FRONTEND=noninteractive', '-v', `${BLOCK_LOWER}:/block-lower:ro`, '-v', `${out}:/out`, 'debian:trixie', 'bash', '-euc', [
+      'useradd -m ci', BUILD_BASE, 'bash /block-lower/tools-setup.sh',
+      'install -d -o ci -g ci /home/ci/devbox-tools/block-lower', 'cp -r /block-lower/Cargo.toml /block-lower/Cargo.lock /block-lower/src /home/ci/devbox-tools/block-lower/',
+      'chown -R ci:ci /home/ci/devbox-tools', "su ci -c 'cd ~/devbox-tools && bash /block-lower/tools-build.sh'", 'install -m 0644 /home/ci/devbox-tools/tools.tgz /out/tools.tgz',
+      `chown ${String(process.getuid?.() ?? 0)}:${String(process.getgid?.() ?? 0)} /out/tools.tgz`,
+    ].join('\n')], { stdio: ['ignore', 'inherit', 'inherit'] });
+
+    const bytes = readFileSync(join(out, 'tools.tgz'));
+
+    return { bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 }
 
 /** Uploads the pinned tarball's parts from `bytes`, refusing bytes that are not the pin. */
@@ -208,10 +220,10 @@ async function main(): Promise<number> {
   const [command, bucket, into] = process.argv.slice(2);
 
   if (command === 'build') {
-    const { bytes, sha256, job } = await buildTools();
+    const { bytes, sha256 } = buildTools();
 
     if (bucket !== undefined) writeFileSync(bucket, bytes);
-    process.stdout.write(`${JSON.stringify({ tools: { sha256, bytes: bytes.byteLength }, job }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ tools: { sha256, bytes: bytes.byteLength } }, null, 2)}\n`);
 
     return 0;
   }
@@ -238,7 +250,7 @@ async function main(): Promise<number> {
 
     if (await missingPart(bucket, pinned) === undefined) process.stdout.write(`${bucket}/${toolsKey(pinned.sha256)} is already there\n`);
     else {
-      built = (await buildTools()).bytes;
+      built = buildTools().bytes;
       uploadPinnedTools(bucket, built, (key, bytes) => {
         process.stdout.write(`${bucket}/${key} uploaded, ${String(bytes)} bytes\n`);
       });

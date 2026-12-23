@@ -6,9 +6,8 @@
  * model serving the same script (`tierModel`): a flow and its script proven
  * before a deploy publishes the tiers' Worker that serves them.
  *
- * Each suite measures its own flow immediately before asserting what the page showed. Deploy runs each suite in
- * its own Armada task, so a later flow's hang cannot erase a finished flow's verdict. The runner selects a row with
- * `--flow=<id>`; Bun's native test filter selects its suite and never starts the other suites' hooks.
+ * Each suite measures its own flow immediately before asserting what the page showed. The runner selects one row
+ * with `--flow=<id>`; Bun's native test filter selects its suite and never starts the other suites' hooks.
  */
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { pictureForMode } from '@kinu.run/core';

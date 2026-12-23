@@ -1,5 +1,5 @@
-# The tools tarball (D66, D78), built as the user by armada's recipe install after tools-setup.sh, in a work
-# directory that holds this tree's block lower in block-lower/. It leaves tools.tgz there; each task reads a part.
+# The tools tarball (D66, D78), built as the user after tools-setup.sh, in a work directory that holds this
+# tree's block lower in block-lower/. It leaves tools.tgz there.
 set -eu
 umask 022
 out=/opt/devbox-tools

@@ -71,16 +71,10 @@
  *     read, with the file on disk the whole time. Nothing was measured too
  *     narrowly; no set-equality assertion reaches them.
  *   - Shell gate programs. Counted and reported below, never parsed.
- *
- * THE DENOMINATOR IS TAKEN FROM BOTH SIDES. `LADDER` and `deploy.sh` disagree by
- * design — `bun run verify:lean` is declared only by deploy.sh — so resolving
- * "every gate" from `LADDER` alone would certify 34 while governing 35 and commit
- * instance twelve inside the gate written to prevent one through eleven. This
- * reads the union and prints both counts.
  */
 
 import { readFileSync } from 'node:fs';
-import { LADDER, deployGates, packageScripts } from './ladder';
+import { LADDER, packageScripts } from './ladder';
 import { assertMeasured, finding } from './gate-ratchet';
 import { isParseable, trackedFiles } from './sources';
 import { REPO_ROOT as root } from './repo-root';
@@ -114,11 +108,6 @@ const DISCOVERY: ReadonlySet<string> = new Set([
  * Pinned by equality: a stale entry fails this gate, so the list only shrinks.
  */
 export const NON_REPOSITORY_SCANS = new Map<string, string>([
-  [
-    'scripts/evals-post.ts',
-    'reads only the per-task artifact directories armada map --artifacts extracted, as named in its JSON outcomes. '
-      + 'These are runtime evidence, not the repository population: their evals-* directories are preserved for Sol.',
-  ],
   [
     'scripts/preflight.ts',
     'reads the OS temp directory for leaked test scratch. Not a repository path, and the whole '
@@ -210,12 +199,6 @@ export const NON_REPOSITORY_SCANS = new Map<string, string>([
     + 'listed `node_modules`, and preparing against Kinu\'s copy of the DDL is the defect class '
     + 'this gate exists to catch.',
   ],
-  [
-    'scripts/promote.ts',
-    'walks the BUILD a staging run published, `dist/kinu/wrangler.json` and every file under '
-    + '`dist/client/downloads/`, to hash each one into the record promotion checks. The build '
-    + 'output is not a repository path and git has never listed it.',
-  ],
 ]);
 
 export type Kind = 'private-enumeration' | 'private-pattern' | 'unmeasured-publication'
@@ -231,7 +214,7 @@ export interface Violation {
 /* ── The denominator ───────────────────────────────────────────────────── */
 
 /**
- * Every gate command, from BOTH declarations, resolved through `bun run`.
+ * Every gate command, resolved through `bun run`.
  *
  * `bun run <key>` bodies are followed and split on `&&`, because a gate that is
  * one npm script naming six programs must contribute six, not one.
@@ -249,9 +232,7 @@ export function gateCommands(): readonly string[] {
     return body.split('&&').flatMap((part) => resolve(part, depth + 1));
   };
 
-  const declared = [...LADDER.map((gate) => gate.run), ...deployGates()];
-
-  return [...new Set(declared.flatMap((command) => resolve(command, 0)))];
+  return [...new Set(LADDER.flatMap((gate) => resolve(gate.run, 0)))];
 }
 
 /** A repo-relative file path token inside a resolved command. */
@@ -700,7 +681,6 @@ if (import.meta.main) {
   // defect it exists to refuse, one level up.
   const measured = assertMeasured('gate-set-equality', [
     ['LADDER entries', LADDER.length],
-    ['deploy.sh required gates', deployGates().length],
     ['resolved gate commands', commands.length],
     ['gate programs governed', programs.governed.length],
     ['enumerated files', tracked.length],

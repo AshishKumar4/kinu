@@ -20,7 +20,7 @@
  *   - The edge resolves by hoisting, so it survives exactly as long as the hoist
  *     does. Whoever changes a root pin, drops a root declaration or flips the
  *     linker breaks a package that never asked for anything.
- *   - `scripts/deploy.sh` installs with `--frozen-lockfile`. What ships is
+ *   - A release installs with `--frozen-lockfile`. What ships is
  *     whatever the lock happens to carry for reasons no manifest states.
  *   - The declaration is the only machine-readable record of the edge. A
  *     package with an empty `devDependencies` reads as a package with no test

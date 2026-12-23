@@ -1,7 +1,7 @@
 {
-  "measuredAt": "2026-11-11",
-  "files": 3983,
-  "functions": 105830,
+  "measuredAt": "2026-12-23",
+  "files": 3959,
+  "functions": 104714,
   "ceiling": 87,
   "line": 24,
   "inventory": [
@@ -374,10 +374,6 @@
       "complexity": 25
     },
     {
-      "key": "scripts/ladder.ts#runPending",
-      "complexity": 25
-    },
-    {
       "key": "scripts/syntax.ts#importUses>bindVariable",
       "complexity": 25
     },
@@ -420,10 +416,6 @@
     {
       "key": "packages/cf-backend/src/components/ChatColumn.tsx#ChatColumn",
       "complexity": 24
-    },
-    {
-      "key": "packages/cf-backend/src/components/Composer.tsx#Composer",
-      "complexity": 22
     },
     {
       "key": "packages/cf-backend/src/components/mail/MailMessage.tsx#MailMessage",
@@ -554,15 +546,7 @@
       "complexity": 24
     },
     {
-      "key": "scripts/deploy.test.ts#runDeploy",
-      "complexity": 24
-    },
-    {
       "key": "scripts/durability-canary-telemetry.ts#activationDisruptions",
-      "complexity": 24
-    },
-    {
-      "key": "scripts/evals-post.ts#processEvals",
       "complexity": 24
     },
     {
@@ -570,15 +554,7 @@
       "complexity": 24
     },
     {
-      "key": "scripts/ladder.ts#recordArmadaRow",
-      "complexity": 24
-    },
-    {
       "key": "scripts/prod-logs.test.ts#describe#5>read>fetch",
-      "complexity": 24
-    },
-    {
-      "key": "scripts/prod-logs.ts#versionCommand",
       "complexity": 24
     },
     {

@@ -102,7 +102,7 @@ const assetsInlineLimit = (file: string) => (/\.(?:woff2?|ttf|otf|eot)$/u.test(f
  */
 const devStateDir = process.env.KINU_DEV_STATE_DIR;
 
-/** Set by the live-app harness for boots that must run without a Cloudflare account (a CI or armada container). */
+/** Set by the live-app harness for boots that must run without a Cloudflare account (a container, or a machine with no login). */
 const offline = process.env.KINU_DEV_OFFLINE === "on";
 
 const previewPort = devPreviewPort(__dirname);
@@ -137,9 +137,7 @@ export default defineConfig(({ command }) => ({
 
           return {
             vars: jwtSecret === undefined ? vars : { ...vars, JWT_SECRET: jwtSecret },
-            // No dev server runs a container: wrangler runs one through the Docker CLI, which this machine no longer
-            // keeps (owner, 2026-10-08). A box answers that it runs on a deployment, and its contracts are proved on
-            // real containers (gate:devbox-e2e).
+            // No dev server runs a container: a box answers that it runs on a deployment.
             dev: { ...worker.dev, enable_containers: false },
             // Offline, Workers AI is unbound rather than left to hang on a remote that is never reached: memory falls back
             // to its full-text index (runtime.ts), and the turns run on the scripted model.

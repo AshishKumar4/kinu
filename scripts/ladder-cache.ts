@@ -9,10 +9,7 @@
  * A recorded entry lives outside the tree at `<cache>/kinu-ladder/<sha256>` (`ladderCacheDirectory`)
  * and names the gate, the revision it was proved on, its wall seconds, the
  * closure size and the tool versions. Nothing expires by time: an entry is
- * either the hash of the tree you have or it is not consulted. On armada,
- * where each container's store dies with it, `ladder-proofs.ts` mirrors the
- * entries to a bucket under the same keys, so a later commit's container
- * reads the proofs an earlier one recorded.
+ * either the hash of the tree you have or it is not consulted.
  *
  * The environment is an input the runner CONTROLS rather than one it
  * trusts: a derived gate runs with exactly the names its key hashes
@@ -50,12 +47,6 @@ const ToolVersionsSchema = v.object({
 });
 
 export type ToolVersions = v.InferOutput<typeof ToolVersionsSchema>;
-
-/** A CI row reuses its container's store too; a hammer run never does, since repeating the suite under contention is
- *  all it is for. */
-export function cacheEnabled(options: { readonly hammer?: boolean; readonly noCache: boolean }): boolean {
-  return !options.noCache && options.hammer !== true;
-}
 
 const PackageVersion = v.object({ version: v.string() });
 
@@ -105,8 +96,6 @@ export const EntrySchema = v.object({
   recordedAt: v.string(),
   closureSize: v.number(),
   tools: ToolVersionsSchema,
-  /** A test row's per-file walls, so a reused CI verdict still proves its split's file coverage. */
-  timings: v.optional(v.record(v.string(), v.number())),
 });
 
 export type Entry = v.InferOutput<typeof EntrySchema>;
@@ -299,7 +288,7 @@ export function planGate(gate: GateCacheRequest): Plan {
 export function recordGreen(
   plan: Extract<Plan, { kind: 'miss' }>,
   gate: GateCacheRequest,
-  result: { readonly seconds: number; readonly revision: string; readonly execution?: string; readonly timings?: Record<string, number> },
+  result: { readonly seconds: number; readonly revision: string; readonly execution?: string },
 ): string | undefined {
   const after = deriveClosure(gate.run, gate.inputs, gate.repo);
 
@@ -316,7 +305,6 @@ export function recordGreen(
     recordedAt: new Date().toISOString(),
     closureSize: after.files.length,
     tools: gate.tools,
-    ...(result.timings !== undefined && { timings: result.timings }),
   });
 
   return undefined;

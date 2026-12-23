@@ -1,36 +1,18 @@
 /**
- * The gate ladder: which gate runs at commit, at push, on a pull request, and
- * before a deploy — as data, in one place, with the cost that decided it.
+ * The gate ladder: which gate runs at each tier, as data, in one place, with the cost that decided it.
  *
- * It exists because the three lists we had disagreed and nobody could see it.
- * Measured 2026-08-17 at HEAD 5183d69d: `scripts/deploy.sh` claims 395 of the
- * 400 tracked test files, `.github/workflows/ci.yml` claims 339, and the delta
- * — agent-utils, compaction, pc-agent, 41 of 42 `cli` files, the root `tests/`
- * directory, and `bun run layergate` entirely — was invisible from a green CI
- * badge. A subset nobody declared is the same defect as a gate reporting green
- * over something it never looked at, one level up.
+ * A release runs the `local` tier and the unit suites (scripts/release.ts); a commit's hook lints what it touches. The
+ * other tiers are run by hand: `ci` is everything a checkout can prove by itself, `live` what needs kinu.run or the
+ * Cloudflare account, `evals` what spends a real model's turns.
  *
- * Two rules make that impossible rather than merely fixed today.
- *
- *   1. The ladder is MONOTONE: commit ⊆ push ⊆ ci ⊆ deploy, compared by the test
- *      files each gate claims rather than by command text, so a gate growing an
- *      argument does not read as a hole. `deploy.sh` runs each phase with
- *      `--deploy-phase=<phase>`, so this file holds the one list.
- *   2. Every deploy gate is claimed by the CI tier or carries a written reason
- *      why it cannot be. `ladder.test.ts` fails naming any gate with neither.
- *
- * Monotonicity is also what makes the standing "never `--no-verify`" rule
- * honest. A hook is a strict subset of CI, so skipping one cannot let anything
- * through — it only buys a slower failure. There is nothing to gain by
- * bypassing one, which is the only durable way to make a rule like that hold.
- *
- * Hooks are a latency optimisation over CI. They are never a unique gate, and
- * this file does not pretend a local hook is enforcement: a fresh clone has no
- * hooks installed at all.
+ * The ladder is MONOTONE: each tier runs everything before it, compared by the test files each gate claims rather than by
+ * command text, so a gate growing an argument does not read as a hole. It exists because three lists once disagreed and
+ * nobody could see it: on 2026-08-17 the deploy script claimed 395 of 400 test files, CI claimed 339, and the difference
+ * was invisible from a green badge.
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 import * as v from 'valibot';
@@ -39,14 +21,11 @@ import { assertMeasured, finding } from './gate-ratchet';
 import { plantedInputs, readCensusLock } from './census-plants';
 import { DEADLINE_BLIND_SPOTS, DEADLINE_EXIT_CODE, ROW_NOTICES_ENV, runUnderDeadline, writeFully } from './deadline';
 import { rowNotices } from './row-verdicts';
-import { deployRowsOf, recordMarkAt, recordNotice, recordRed, recordSkipped, recordStep, recordTiming } from './deploy-report';
-import { openDeployLive } from './deploy-live';
 import {
-  CACHE_BLIND_SPOTS, cacheEnabled, gateEnvironment, gateEnvNames, keyFor, planGate, recordGreen, pathNodeVersion, storeAt, toolVersions,
+  CACHE_BLIND_SPOTS, gateEnvironment, gateEnvNames, keyFor, planGate, recordGreen, pathNodeVersion, storeAt, toolVersions,
 } from './ladder-cache';
 import { ladderCacheDirectory } from './cache-root';
 import type { GateCacheRequest, Plan, Store, ToolVersions } from './ladder-cache';
-import { fromEnvironment, type RemoteProofs } from './ladder-proofs';
 import { auditClosure } from './ladder-audit';
 import { driftFinding, installDrift } from './install-parity';
 import { deriveClosure, repoAt } from './ladder-closure';
@@ -58,16 +37,9 @@ import { CLI_TEST_ROOT } from './test-cli';
 import { modulesReaching } from './import-closure';
 import type { ModuleEdges } from './module-edges';
 import { identifierCalleeName, literalString, walk, type Parsed } from './syntax';
-import { AMBIENT_CREDENTIAL_ENV, AMBIENT_DECORATION_ENV, EVAL_IDENTITY_ENV, evalWebIdentityEnv, LIVE_MODEL_ENV, SCRIPTED_MODEL_KEY_ENV } from '../packages/test-utils/src/index';
+import { AMBIENT_CREDENTIAL_ENV, AMBIENT_DECORATION_ENV, EVAL_IDENTITY_ENV, LIVE_MODEL_ENV } from '../packages/test-utils/src/index';
 import { gitIn } from '../packages/test-utils/src/git-env';
-import { DEPLOY_FIXTURE } from './fixtures/devbox-e2e/fixture';
-import { COST_TABLE, type CostTable, costRssMb, costThreads, readCosts } from './gate-cost';
-import { PRODUCT_FLOW_ROWS } from './product-flow-rows';
-import { resourceCostFile, withResourceCosts } from './gate-cost';
-import {
-  armadaVerdict, ciVerdictRow, parseRunnerTimings, readHostedCosts, readFileTimings, withRunnerCosts, writeVerdicts,
-  type CIVerdict, type CIVerdictFile, type HostedCosts,
-} from './ci-verdicts';
+import { type CostTable, costRssMb, costThreads, readCosts } from './gate-cost';
 
 /** DERIVED, because it was hardcoded as 21 while the config carried 22 — a stale count in the
  *  document that tells a reader what a rung catches. Read from the enabled rules rather than from the
@@ -89,36 +61,11 @@ export const HOOKS_DIR = '.githooks';
 
 
 /**
- * Tier order is containment order: a later tier runs everything before it.
- * `local` is a lane's commit: the whole-tree static analysis, a few minutes. The test suites wait for `commit`,
- * which runs on integration merges, where every lane's work meets (owner, 2026-10-06: full checks at merge points).
- * `evals` sits LAST, after `deploy`, and that placement is its meaning:
- * live-model behavioural evidence that no hook, push or deploy waits on. A
- * deploy that ran the evals took over an hour and spent real tokens to ship a
- * build, so the evals run deliberately — `bun run test:live` and `bun run evals` —
- * and a full evals run still runs every cheaper tier first, which is what the containment
- * order buys. gate-set-equality exempts exactly this tier from the "every
- * LADDER entry is a deploy gate" rule and prints the exemption with the tier's
- * members, so an entry cannot hide from the deploy by wearing the tier
- * silently.
+ * Tier order is containment order: a later tier runs everything before it. `local` is the whole-tree static analysis,
+ * about a minute. `live` reads kinu.run or the Cloudflare account, and `evals` spends live model turns, so neither is run
+ * by a hook or a release: each is asked for by name, and `evals` with the owner's word first (AGENTS.md, Cost).
  */
-export const TIERS = ['local', 'commit', 'push', 'ci', 'deploy', 'evals'] as const;
-
-/**
- * The deploy plan still names every required gate (L18, L25). The local machine preflight and account gate run
- * locally; CI proves its rows once on armada for the clean full SHA, including the upload scan and the six hammer
- * runs, before anything is built. After upload, deployment tiers share one measured wave with the source rows CI
- * cannot host. Every local and imported red is reported, and no verified record is written until CI and the live
- * rows are all green. The hammer phase names CI's hammer runs, not a local serial tail.
- */
-export const DEPLOY_PHASES = ['preflight', 'upload', 'post-publish', 'source', 'hammer', 'soak'] as const;
-
-export type DeployPhase = (typeof DEPLOY_PHASES)[number];
-
-/** A row whose subject is the deployment: its cost is the live run's, not a quiet box's table figure. */
-export function readsDeployment(gate: Gate): boolean {
-  return gate.phase === 'post-publish' || gate.phase === 'soak';
-}
+export const TIERS = ['local', 'commit', 'push', 'ci', 'live', 'evals'] as const;
 
 /** The shared hang bound for a gate that declares none: seconds it may write nothing (scripts/deadline.ts). A gate
  *  that prints only its verdict is silent for its whole run, so this stays at the slowest such gate's length; a
@@ -163,14 +110,9 @@ export type SharedResource = (typeof SHARED_RESOURCES)[number];
 export interface Gate {
   /** The exact command as invoked. */
   readonly run: string;
-  /** The short human name the deploy runner prints beside its verdict. */
+  /** The short human name printed beside its verdict. */
   readonly label: string;
-  /** Where in the deploy the gate runs. Every phase but `source` runs its
-   *  gates ALONE, one wave each, in {@link DEPLOY_PHASES} order; a row that
-   *  declares none runs in the concurrent source wave. A row declaring a
-   *  phase other than `source` carries `alone`: why nothing may run beside it. */
-  readonly phase?: Exclude<DeployPhase, 'source'>;
-  /** Why the gate runs alone. Required with `phase`. */
+  /** Why nothing may run beside it: a tier runs it before its wave, by itself. */
   readonly alone?: string;
   /** The machine resource the row takes WHOLE, where the derivation below
    *  cannot see it from the files the row claims. DERIVED for every row that
@@ -202,26 +144,8 @@ export interface Gate {
    *  `scripts/ladder-closure.ts`. */
   readonly inputs: Inputs;
   /** Why no measured cost stands for the gate: its work is whatever the staged index holds, nothing on one commit
-   *  and six suites' worth on the next. A tier runs it alone after its wave ({@link tierSchedule}); a deploy runs
-   *  on a clean worktree, whose index holds nothing. */
+   *  and six suites' worth on the next. A tier runs it alone after its wave ({@link tierSchedule}). */
   readonly sizedByIndex?: string;
-  /** Why a row the deploy runs, a deploy row or the preflight, runs on this machine. A deploy row without it runs on
-   *  armada, in its phase's one job at the deploy's exact SHA ({@link armadaPhaseRows}), so nothing heavy runs here
-   *  unless a row says why it must. */
-  readonly here?: string;
-  /**
-   * Why the CI tier does not run this deploy row, whose files it then does not cover. The rows that carry one are the
-   * whole CI-vs-deploy delta, so "a green CI badge means everything a deploy checks except these" is a sentence
-   * someone can check. On 2026-08-17 the undeclared delta was five packages, 41 of 42 CLI files, the root suites and
-   * both Layergate runs.
-   */
-  readonly ciExempt?: string;
-  /** Where its evidence lands under the deploy's report, for a row armada runs: the row writes it under
-   *  BENCH_ARTIFACTS in its container, its verdict carries it back, and the deploy unpacks it there. */
-  readonly evidence?: string;
-  /** The armada secrets a deploy row needs beyond its deployment's own ({@link armadaPhaseRun}), by name. Secrets are
-   *  given per armada job, so a row that names any runs in a job of its own, and no other row's container holds them. */
-  readonly secrets?: readonly string[];
 }
 
 /** The environment names the by-name projections in `packages/test-utils`
@@ -256,18 +180,6 @@ function workersPool(base: string): Inputs {
   return { ...AMBIENT_BY_NAME, env: [...AMBIENT_BY_NAME.env ?? [], ...base === 'packages/cf-backend' ? ['KINU_CLOUDFLARE_API_TOKEN'] : []], reads: [`${base}/`] };
 }
 
-/** Why no live-app row can run on a pull request: each boots the product's own dev server. */
-const LIVE_APP_AT_CI = 'boots the product\'s own dev server, workerd, Chrome and a scripted model for minutes, which '
-  + 'answers for the tree being deployed rather than a push: it runs in the deploy\'s source-phase job on armada, '
-  + 'in a container of its own. The boot is offline (KINU_DEV_OFFLINE) and mints its own keys, '
-  + 'so it needs no credential (measured 2026-10-08 with none passed: every row booted).';
-
-/** What a live-app row reads: a booted dev server, Chrome, and this box's credentials, which no tree hash stands for. */
-/** Where a live-app row's dev server output lands in the deploy's report: the harness keeps it under BENCH_ARTIFACTS
- *  when a row fails, and an armada container takes it away otherwise (live-app-turns, 2026-10-28: 300 module requests
- *  aborted after a reload, with nothing left to say why). */
-const LIVE_APP_EVIDENCE = 'live-app';
-
 const LIVE_APP_INPUTS: Inputs = { kind: 'live', why: 'boots `vite dev` — workerd with real Durable Objects — on an ephemeral port and drives Chrome against it, with this box\'s own `.dev.vars` credentials in process env; a hash over the tracked tree stands for none of the three.' };
 
 /** How every live-app row that drives the workspace page at 1440x900 opens its `catches`. */
@@ -285,18 +197,12 @@ const LIVE_APP_BLIND = 'one workspace, one viewport, one model. The rows drive 1
   + 'the right one. The deployed build\'s browser rows are the product flows\' '
   + '(`scripts/product-flows.ts`), which run against the deployment alone.';
 
-/** Gates that run before the deploy tier. The deploy tier is parsed from
- *  deploy.sh — see the header. Cheapest first inside each tier, so the first
- *  failure is also the fastest to reproduce. */
+/** Every gate, cheapest first inside each tier, so the first failure is also the fastest to reproduce. */
 export const LADDER: readonly Gate[] = [
   {
     run: 'bun scripts/preflight.ts',
     label: 'Environment preflight',
-    here: 'measures this machine: its temp inodes and project markers are the environment every row the deploy runs '
-      + 'here reports through.',
-    phase: 'preflight',
-    alone: 'runs alone and FIRST, and its red ends a deploy, as only the upload gates\' does besides. '
-      + 'Its subject is the environment every other gate reports through, so it is the precondition '
+    alone: 'runs alone and FIRST. Its subject is the environment every other gate reports through, so it is the precondition '
       + 'for any verdict: an exhausted $TMPDIR inode table surfaces later as a 5-second timeout inside '
       + 'an unrelated filesystem test, which reads as a code regression and is not one. A gate '
       + 'running beside it could report that regression before the preflight had said the '
@@ -464,12 +370,10 @@ export const LADDER: readonly Gate[] = [
   {
     run: 'bun run gate:cost-table',
     label: 'Cost table covers the wave',
-    // COMMIT: a lane that changes a row's command is the one asked to measure it. Until 2026-09-29 only
-    // deploy.test.ts (ci) reached `deployPlan()`'s refusal, and b631df84cd's widened chat-scroll row reached the
-    // ci tier unmeasured. Measured 2026-09-29 on the 24-thread box at load 1.1: 1.05 s through the ladder's runner.
+    // COMMIT: a lane that changes a row's command is the one asked to measure it. Measured 2026-09-29 on the 24-thread box at load 1.1: 1.05 s through the ladder's runner.
     tier: 'local',
     seconds: 1.05,
-    catches: 'a row the deploy\'s concurrent wave schedules with no measured cost, a figure taken from a run that '
+    catches: 'a row the concurrent wave schedules with no measured cost, a figure taken from a run that '
       + 'failed, and a figure kept for a command that is no longer a gate: the three ways the wave admits a row '
       + 'against a number nobody took for it.',
     blind: 'whether a figure still describes its row: a command whose text stays while its work grows keeps its old '
@@ -489,9 +393,7 @@ export const LADDER: readonly Gate[] = [
       + 'measurement cannot drift narrower than enforcement. It also refuses a `writeLock` or a '
       + '`report` that no `assertMeasured` precedes: a ratchet published before the corpus was '
       + 'proved non-empty states the HEALTHIEST possible number about a population nobody '
-      + 'looked at. Its own denominator is the union of LADDER and deploy.sh, because those two '
-      + 'disagree by one (`bun run verify:lean`) and reading either alone would certify 34 '
-      + 'while governing 35.',
+      + 'looked at.',
     blind: 'sets that are not repository files — temp-directory prefixes, sandbox copy '
       + 'exclusions, statistical denominators — and grounding failures, where a claim was '
       + 'relayed rather than read. Three of the fifteen were each of those and no set-equality '
@@ -647,8 +549,7 @@ export const LADDER: readonly Gate[] = [
     // day (`stepPruneBatchTokens`, `SlateSummary.port`, a lazy default export,
     // `MOVIE_ASK`) plus `PLAN_MESSAGES` here, every one authored by a lane whose
     // own acceptance was green because `bun run check` does not contain this
-    // gate. It is in the ci tier, which proves every push to next-rc
-    // on armada, so a merge cannot hand it on to main.
+    // gate.
     // 15.2s measured 2026-09-10 on this tree, against the 7s declared when two
     // knip runs were the whole cost.
     tier: 'commit',
@@ -700,7 +601,7 @@ export const LADDER: readonly Gate[] = [
       + 'AGENTS.md mandates among them — behind a manifest with NO `devDependencies` at all, and '
       + 'a human reading a lock diff is what found it. `gate:dead-code`\'s dependency census '
       + 'walks declarations and is structurally unable to see this: an undeclared edge is not a '
-      + 'declaration. The edge lives exactly as long as the hoist does, `scripts/deploy.sh` '
+      + 'declaration. The edge lives exactly as long as the hoist does, a release '
       + 'installs `--frozen-lockfile` so what ships is whatever the lock carries for reasons no '
       + 'manifest states, and an empty `devDependencies` reads to every tool as a package with '
       + 'no test dependencies. 54 such edges were locked on the tree that introduced this gate, '
@@ -963,10 +864,6 @@ export const LADDER: readonly Gate[] = [
   {
     run: 'bun scripts/secret-scan.ts',
     label: 'Secret scan',
-    phase: 'upload',
-    alone: 'holds every upload, with the account gate beside it: a credential in an asset a deploy '
-      + 'publishes cannot be withdrawn, since staging is a public origin, where every other source '
-      + 'gate\'s red is recoverable on staging and gates the promotion instead (L18).',
     tier: 'push',
     // Measured 2026-08-30: the persistent cat-file reader made the history
     // phase 16.3 s; live/index adds under 1 s on the local-ref corpus then present.
@@ -1024,7 +921,7 @@ export const LADDER: readonly Gate[] = [
     inputs: { kind: 'derived', reads: ['docs/CLI.md'] },
   },
   {
-    run: 'bun test --timeout=0 --isolate scripts/gates.test.ts scripts/decision-agreement.test.ts scripts/triage-recall.test.ts scripts/worker-bundle-reach.test.ts scripts/schema-drift.test.ts scripts/reachability.test.ts scripts/do-init-gate.test.ts scripts/platform-catalog.test.ts scripts/scratch-ownership.test.ts scripts/commit-hygiene.test.ts scripts/pre-push-hook.test.ts scripts/pre-commit-hook.test.ts scripts/lean-citations.test.ts scripts/nightly-sweeps.test.ts scripts/infra.test.ts scripts/patch-parity.test.ts scripts/silent-drop.test.ts scripts/test-clocks.test.ts scripts/analytics-datasets.test.ts scripts/release-config.test.ts scripts/release-manifest.test.ts scripts/complexity.test.ts scripts/ast-duplication.test.ts scripts/dead-code.test.ts scripts/undeclared-imports.test.ts scripts/core-layering.test.ts scripts/vendor-schema.test.ts scripts/refuse-linked-install.test.ts scripts/eval-session-mint.test.ts scripts/scanner-bundle-gate.test.ts scripts/coverage-merge.test.ts scripts/test-census.test.ts scripts/capability-parity.test.ts scripts/client-graph.test.ts scripts/model-text.test.ts scripts/install-scripts-gate.test.ts scripts/tracing-gate.test.ts scripts/comment-only.test.ts scripts/error-model.test.ts scripts/tui-capture.test.ts',
+    run: 'bun test --timeout=0 --isolate scripts/gates.test.ts scripts/decision-agreement.test.ts scripts/triage-recall.test.ts scripts/worker-bundle-reach.test.ts scripts/schema-drift.test.ts scripts/reachability.test.ts scripts/do-init-gate.test.ts scripts/platform-catalog.test.ts scripts/scratch-ownership.test.ts scripts/commit-hygiene.test.ts scripts/pre-push-hook.test.ts scripts/pre-commit-hook.test.ts scripts/lean-citations.test.ts scripts/infra.test.ts scripts/patch-parity.test.ts scripts/silent-drop.test.ts scripts/test-clocks.test.ts scripts/analytics-datasets.test.ts scripts/release-config.test.ts scripts/release-manifest.test.ts scripts/complexity.test.ts scripts/ast-duplication.test.ts scripts/dead-code.test.ts scripts/undeclared-imports.test.ts scripts/core-layering.test.ts scripts/vendor-schema.test.ts scripts/refuse-linked-install.test.ts scripts/eval-session-mint.test.ts scripts/scanner-bundle-gate.test.ts scripts/coverage-merge.test.ts scripts/test-census.test.ts scripts/capability-parity.test.ts scripts/client-graph.test.ts scripts/model-text.test.ts scripts/install-scripts-gate.test.ts scripts/tracing-gate.test.ts scripts/comment-only.test.ts scripts/error-model.test.ts scripts/tui-capture.test.ts',
     label: 'Gate self-tests',
     tier: 'push',
     // Measured 2026-08-24 after analytics dataset parity joined: 11.08s; release
@@ -1119,14 +1016,14 @@ export const LADDER: readonly Gate[] = [
     inputs: AMBIENT_BY_NAME,
   },
   {
-    run: 'bun test --timeout=0 --isolate scripts/ladder.test.ts scripts/ladder-closure.test.ts scripts/ladder-cache.test.ts scripts/ladder-proofs.test.ts scripts/deadline.test.ts scripts/gate-cost.test.ts scripts/install-parity.test.ts',
+    run: 'bun test --timeout=0 --isolate scripts/ladder.test.ts scripts/ladder-closure.test.ts scripts/ladder-cache.test.ts scripts/deadline.test.ts scripts/gate-cost.test.ts scripts/install-parity.test.ts',
     label: 'Gate ladder wiring and cache soundness',
     tier: 'push',
     // Measured 2026-09-16 on the 24-thread workstation (load 8.1): 1.25/1.20 s
     // for the three files together. Replaces 1 s for the single file.
     seconds: 1.3,
-    catches: 'a gate that runs at only one tier by accident, a deploy gate CI silently '
-      + 'skips, and a test file no tier claims. The defect this whole file addresses. Beside '
+    catches: 'a gate that runs at only one tier by accident, and a test file no tier '
+      + 'claims. The defect this whole file addresses. Beside '
       + 'it, the two proofs the cache stands on: a closure that errs narrow (a computed import, '
       + 'an environment read whole, an undeclared path read or an untracked file each refuse '
       + 'rather than shrink), and a store that never hits across a touched closure file, a red '
@@ -1157,36 +1054,14 @@ export const LADDER: readonly Gate[] = [
     inputs: AMBIENT_BY_NAME,
   },
   {
-    run: 'bun test --timeout=0 --isolate scripts/deploy.test.ts scripts/promote.test.ts scripts/deploy-report.test.ts scripts/eval-provider-keys.test.ts scripts/evals-dispatch.test.ts scripts/evals-lease.test.ts scripts/evals-post.test.ts scripts/eval-plan-run.test.ts scripts/armada-progress.test.ts scripts/credential-checkpoint.test.ts scripts/reset.test.ts scripts/tables-reset.test.ts scripts/upgrade-fixtures.test.ts scripts/prod-logs.test.ts scripts/telemetry-windows.test.ts scripts/staging-loop.test.ts scripts/deploy-live.test.ts scripts/runtime-catalog.test.ts',
-    label: 'Production deploy contract',
+    run: 'bun test --timeout=0 --isolate scripts/eval-provider-keys.test.ts scripts/credential-checkpoint.test.ts scripts/reset.test.ts scripts/tables-reset.test.ts scripts/prod-logs.test.ts scripts/telemetry-windows.test.ts scripts/runtime-catalog.test.ts',
+    label: 'What touches production by hand',
     tier: 'push',
-    // Measured 2026-09-05 on the 24-thread box: 86.8/86.5s (33 tests). The 1s
-    // predates the archive unpack-and-install tests; the suite really installs.
-    // Replaces 1s. promote.test.ts joined 2026-09-26 at 0.4 s (13 tests); the
-    // report and provider-key suites joined 2026-09-30 at about 3 s (6 tests), and
-    // the evals dispatch suite at 0.2 s (3 tests); the reset suite joined
-    // 2026-10-01 at 0.1 s (4 tests), the version telemetry suite at 0.1 s
-    // (2 tests), the continuous staging and promotion suite at 2 s (7 tests), and
-    // the deploy's live status suite at 0.5 s (4 tests). deploy.test.ts gained the
-    // smoke's version reads 2026-10-08: three routes against a local server, the
-    // slowest held to its 6 s bound (3 tests). The Worker startup measure's suite
-    // joined 2026-10-13 at under 0.1 s (2 tests). The eval run's settle suite joined
-    // 2026-10-21 at under 0.1 s (5 tests).
-    seconds: 100,
-    catches: 'a deploy gate deleted, reordered, or made skippable, and a deploy from a '
-      + 'dirty checkout. Cut-the-wire proven: remove one gate line and it fails. And a promotion '
-      + 'that ships bytes staging never verified or that production cannot return from: each '
-      + 'promote guard removed in turn fails its own test. And a deploy report that marks a red new '
-      + 'or carried over against the wrong previous deploy, and a provider key printed by the step '
-      + 'that stores it, or one stored under a name no provider reads, evals started where the commit '
-      + 'is missing, and a reset that stops partway with no record, no barrier, or no way to finish it. '
-      + 'And a version\'s uncaught exception, platform kill, failed or owed effect, wake loop or idle wake '
-      + 'left out of the deploy\'s findings. '
-      + 'And two deploys of one environment at once, or continuous staging deploying a tip a newer one '
-      + 'passed, or one tip twice, or on another revision\'s install, and a promotion of an unverified build '
-      + 'or a red one retried.',
-    blind: 'whether the gates it enumerates pass, and whether Cloudflare serves what a '
-      + 'promotion uploaded: that is its smoke test\'s, against the deployment.',
+    seconds: 5,
+    catches: 'a reset or a table repair that drops more than its plan names, stops partway with no record, or runs with no '
+      + 'confirmation; a credential checkpoint that loses a login; a runtime catalog that is not the pinned one; and a '
+      + 'telemetry read that leaves out a version\'s uncaught exception, platform kill, failed effect or wake loop.',
+    blind: 'what Cloudflare answers: each runs against fixtures, never the account.',
     inputs: AMBIENT_BY_NAME,
   },
   {
@@ -1342,7 +1217,6 @@ export const LADDER: readonly Gate[] = [
     label: 'Devbox durability decisions',
     tier: 'push',
     // Hosted 70464f439: 547 s, the largest multi-file row; split its 37 files across four CI jobs.
-    ciShards: 4,
     // Measured 2026-09-05 on the 24-thread box: 75.2/73.2s (961 tests). The 0.3s
     // predates the durability suite; the pins retry against unreachable hosts with
     // real backoff, which is structural. Replaces 0.3s.
@@ -1466,7 +1340,7 @@ export const LADDER: readonly Gate[] = [
       + 'detects: each candidate is tried against its provider, so a finding is a live key, named by detector, file, '
       + 'line and commit and never printed. `Secret scan` is the reviewed list of shapes this repository has held; '
       + 'this is the broad, verified half, which ran on GitHub (security-scan.yml, TruffleHog v3.97.1, '
-      + '`--only-verified`) until armada took it. It is at `ci` because it needs the network.',
+      + '`--only-verified`) before it moved here. It is at `ci` because it needs the network.',
     blind: 'a credential its provider answers as revoked or does not answer for (only verified ones are '
       + 'reported, as on GitHub); a shape TruffleHog has no detector for; unreachable objects. A shallow clone, a '
       + 'runner that cannot reach api.github.com, or a missing binary is BLOCKED via `blocked()`, never a clean '
@@ -1496,7 +1370,6 @@ export const LADDER: readonly Gate[] = [
     tier: 'ci',
     // Armada 2026-10-13/14, 209 CI runs: 257 s median, 494 s p95. Its stages on armada 2026-10-14: the eight isolated
     // files 83 s, the subprocess-heavy four 47 s, the other 66 at parallel=4 127 s; so two CI tasks of about 130 s.
-    ciParts: ['bun scripts/test-cli.ts --part=serial', 'bun scripts/test-cli.ts --part=parallel'],
     seconds: 41,
     catches: 'the production CLI end to end, including the PTY and subprocess paths. Every '
       + 'file it claims runs in no other tier. The runner derives all files in the directory, '
@@ -1599,7 +1472,7 @@ export const LADDER: readonly Gate[] = [
     run: 'bun run evals',
     label: 'Eval suite',
     tier: 'evals',
-    deadline: { seconds: EVAL_RUN_SILENCE_SECONDS, why: 'follows one armada map, speaking as each trial ends; a trial ends on its own, '
+    deadline: { seconds: EVAL_RUN_SILENCE_SECONDS, why: 'speaks as each trial ends; a trial ends on its own, '
       + 'its harness bounding its silence, and an eval run has no elapsed limit (EVAL_RUN_SILENCE_SECONDS).' },
     // MEASURED 2026-09-30 on kinu.run serving 2f660875cc: the four tasks' 40 trials, all
     // at once on Muse Spark, took 717s (kinu-logs/evals-fast/prod-muse-40), with no
@@ -1616,10 +1489,9 @@ export const LADDER: readonly Gate[] = [
       + 'RPC and compares every answer with its own reference implementation of the contract, so '
       + 'any correct build passes, and reads what a person would: the files, the task board, each '
       + 'subagent\'s runs, and each preview address fetched with no credential. Five trials per '
-      + 'task, each trial its own armada map task, the candidate on staging and the '
-      + 'promoted build on kinu.run measured at once under the candidate\'s definitions, compared by a '
-      + 'two-sided Fisher exact test (evals/src/comparison.ts), with infrastructure failures and '
-      + '429 waits reported apart from the agent\'s results; its verdict file is what a promote reads.',
+      + 'task unless a run names fewer, on this machine (evals/scripts/run.ts); `bun run evals:compare` holds two '
+      + 'runs against each other by a two-sided Fisher exact test (evals/src/comparison.ts), with infrastructure '
+      + 'failures and 429 waits reported apart from the agent\'s results.',
     blind: 'anything the tasks do not exercise, and a change smaller than ten trials can tell '
       + 'apart from noise. Its subject is the build the origin serves, not this checkout: '
       + '`bun run deploy:preflight` is what says whether the two are the same.',
@@ -1646,19 +1518,9 @@ export const LADDER: readonly Gate[] = [
     inputs: AMBIENT_BY_NAME,
   },
   {
-    // The COMMAND deploy.sh runs, spelled identically. Stopping at the
-    // `scripts/bench*` glob while deploy.sh also passes the core bench units leaves
-    // the wider command matching no LADDER entry, `gatesFor('deploy')` synthesizes
-    // it at a declared cost of ZERO, and the four core bench suites end up governed
-    // by an entry that does not name them.
-    //
-    // The three rig self-tests after it are explicit for the same reason, and they
-    // are on THIS row because each one guards a `scripts/bench-*.ts` rig or the
-    // fixtures it runs on — the shared devbox fixture and the ephemeral
-    // deployment plumbing. Not one of their names starts with
-    // `bench`, so all of them shipped tracked, passing by hand, and claimed by NO
-    // tier: 89 tests that ran in no pipeline.
-    run: 'bun test --timeout=0 --isolate scripts/bench*.test.ts scripts/bench-teardown.test.ts scripts/ephemeral-deployment.test.ts scripts/devbox-container-tier.test.ts',
+    // The two rig self-tests after the glob are explicit because each guards a `scripts/bench-*.ts` rig or the ephemeral
+    // deployment plumbing, and neither is named `bench*`.
+    run: 'bun test --timeout=0 --isolate scripts/bench*.test.ts scripts/bench-teardown.test.ts scripts/ephemeral-deployment.test.ts',
     label: 'Benchmark harness guarantees',
     tier: 'ci',
     // 7.00s: 221 tests over 15 files, median of 7.00 / 7.71 / 6.86 on the
@@ -1751,7 +1613,6 @@ export const LADDER: readonly Gate[] = [
     tier: 'ci',
     // Measured alone 2026-09-27: 144.69 s wall, 51.17 s CPU, 2525 MiB peak Pss, start load 1.98. Armada 2026-11-05, 50
     // green tiers: 264 s median, 430 s at most, so its four files run as two timed shards.
-    ciShards: 2,
     seconds: 144.69,
     catches: 'account setup, provider settings, onboarding and deletion; Drive uploads, folders and files; '
       + 'slate isolation and inline previews; shared libraries, blueprints and share dialogs. '
@@ -1773,7 +1634,6 @@ export const LADDER: readonly Gate[] = [
     // Armada 2026-10-13/14, 127 green CI runs: 605 s median, 752 s p90, the longest row of the tier in most of them;
     // its 28 files' timings sum to 700 s, so four timed shards of about 175 s each. Armada 2026-11-05, 50 green tiers:
     // each of the four took 296-308 s median, the tier's longest rows, so six.
-    ciShards: 6,
     seconds: 131.47,
     catches: 'the UI gates\' own decisions (computed style against the theme tokens, design-system scan), and each '
       + 'browser suite\'s behaviour on the gallery: the plan document\'s layout and rail, the models section\'s accessible '
@@ -2241,20 +2101,16 @@ export const LADDER: readonly Gate[] = [
   {
     run: 'bun run gate:hammer',
     label: 'Contended reruns of the Cloudflare suite',
-    phase: 'hammer',
     alone: 'runs alone, and its SUBJECT is why. It saturates nproc/2 threads with CPU burners on '
       + 'purpose, so every gate beside it would be measured on a machine this one is '
       + 'deliberately starving: the five-suite UI batch is 198.5s solo against a 480s '
       + 'per-gate deadline, and a browser gate that times out under someone else\'s load '
-      + 'fails for a reason unrelated to the change under test. CI on armada splits each of its six runs '
-      + 'into timed parts of the suite (`HAMMER_PARTS`), each part on a container of its own beside its own '
-      + 'burners and the source rows; its exact-SHA verdict is part of what a '
-      + 'deploy and a promotion need (L25).',
+      + 'fails for a reason unrelated to the change under test.',
     tier: 'ci',
     // 403.96 s measured 2026-09-30 (24 threads, 12 burners): six runs of 61.9 to
     // 77.5 s, each 3,624 pass and 0 fail. The 1-minute load was 8.4 at the start,
     // from other work on the box, so this wall is a loaded one. Alone by
-    // construction — see its `phase` and `alone` below.
+    // construction: see its `alone`.
     seconds: 404,
     catches: 'a test that passes once on an idle box and fails when the machine is busy or '
       + 'when the suite runs again. Every other tier runs each suite ONCE and reads the exit '
@@ -2276,27 +2132,8 @@ export const LADDER: readonly Gate[] = [
       + 'Which four files bun schedules together is bun\'s decision, so an interleaving it '
       + 'never picks is unmeasured — measured, a deliberately race-prone fixture PAIR passed '
       + 'because the two files were never co-scheduled, while an intermittently failing '
-      + 'single file was caught on run 2 of 2. In CI two files in different parts of a run are never '
-      + 'co-scheduled at all; `bun run gate:hammer` contends the whole suite in one process.',
+      + 'single file was caught on run 2 of 2.',
     inputs: { kind: 'live', why: 'measures the Cloudflare suite under deliberate CPU contention; its subject is the box\'s load at the moment it runs.' },
-  },
-  {
-    run: 'bun test --timeout=0 scripts/deadline-capability.test.ts',
-    label: 'The runner beside a process holding a capability',
-    tier: 'ci',
-    seconds: 0.4,
-    catches: 'a runner that crashes on a process it may not read. The leftover scan reads the environment of every '
-      + 'process this user started after the run began, and the kernel refuses that read (EACCES) for one that '
-      + 'holds any capability its reader lacks; a commit tier crashed on one. Prepare gives a sleep binary a file '
-      + 'capability, and the suite asserts its process holds it before anything else, then requires a run beside it '
-      + 'to end 0 with the subject left running.',
-    blind: 'any capability tests the kernel\'s permission check, not every capability or another user\'s process, '
-      + 'which the uid check excludes. A missing subject capability fails this suite rather than proving nothing.',
-    inputs: {
-      kind: 'live',
-      why: 'the kernel\'s permission check for a same-uid process holding any capability its reader lacks; '
-        + 'prepare grants the file capability, whose effective bit and refused environ read the suite asserts.',
-    },
   },
   {
     run: 'bun run verify:lean',
@@ -2308,13 +2145,7 @@ export const LADDER: readonly Gate[] = [
     // warm, `lake build` a no-op) is the refinement fixtures regenerated and
     // diffed and 824 refinement cases under bun test (2.4 s of it).
     //
-    // COLD IT IS ~15 MINUTES, which a GitHub runner paid on every push. On armada the
-    // environment builds lean/ once (scripts/armada/install.sh) and each checkout keeps
-    // `.lake`, so a CI run rebuilds only what its commit changed: that is why it is a
-    // ci row, run on every commit, and why lean-verify.yml is gone.
-    //
-    // Declared at ZERO until 2026-08-21, which made the deploy tier's cost line
-    // fiction and its budget unenforceable.
+    // COLD IT IS ~15 MINUTES: a fresh checkout has no `.lake`.
     seconds: 10,
     catches: 'a Lean module that stops compiling, an axiom set that makes the model '
       + 'inconsistent, a requirement in lean/traceability.yaml with no theorem behind it, '
@@ -2339,16 +2170,15 @@ export const LADDER: readonly Gate[] = [
     seconds: 145,
     catches: 'a root turn that cannot run under the product\'s own dev stack — `vite dev` in cf-backend, workerd with real '
       + 'Durable Objects behind the real client in Chrome — which no other CI row boots: every other browser row serves a '
-      + 'frozen gallery bundle, and the deploy\'s live-app rows are the only others that load the root\'s isolate from the '
+      + 'frozen gallery bundle, and the other live-app rows are the only others that load the root\'s isolate from the '
       + 'agent bundle. The 2026-10-10 staging deploy of 26244c765 found its bundle refused by the dev server\'s host guard '
       + '(a 403 for `assets.invalid`) on every live-app row, after CI had passed the commit. One workspace is made, its '
       + 'own first turn and a sent turn are answered, and the answer stands as streamed after a reload.',
-    blind: 'everything the deploy\'s live-app rows measure beyond one answered turn: the live indicator, a socket dropped '
+    blind: 'everything the other live-app rows measure beyond one answered turn: the live indicator, a socket dropped '
       + 'mid-turn, a page opened mid-turn, plans, layout and the own-server rows. One viewport and a local scripted model; '
       + 'a LOCAL dev server whose workerd and Durable Objects are not production\'s, so the edge, the deployed assets and '
       + 'the real identity belong to `gate:first-run` after the publish.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-alerts.test.ts',
@@ -2368,13 +2198,11 @@ export const LADDER: readonly Gate[] = [
     blind: 'a hidden tab is emulated (headless Chrome never hides one), and a real browser\'s autoplay and notification '
       + 'prompts are not shown: the sound is counted as played, the permission granted up front. One local scripted model.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-turns.test.ts',
     label: 'Live app in a browser: a running turn',
-    ciExempt: LIVE_APP_AT_CI,
-    tier: 'deploy',
+    tier: 'ci',
     // Measured 2026-09-26 alone in a quiet window: 133.0 s at load 2.9, its five scenarios 11-34 s each beside the dev server's boot.
     // 2026-10-01, interleaved twice at load 9-29: 204 s median without the #30 rows, 289 s with them as two rows of
     // their own, 220 s with the watched turn run in the answered row's workspace (as now), all 14 green.
@@ -2392,7 +2220,6 @@ export const LADDER: readonly Gate[] = [
       + 'handed back returning to the draft; and a new chat\'s opening offers Stop while its first call waits.',
     blind: LIVE_APP_BLIND,
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-connect.test.ts',
@@ -2411,7 +2238,6 @@ export const LADDER: readonly Gate[] = [
       + 'half in providers-ux); a provider that answers its consent slowly. One viewport, and a LOCAL dev server whose '
       + 'workerd is not production\'s.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-provider-wait.test.ts',
@@ -2429,13 +2255,11 @@ export const LADDER: readonly Gate[] = [
       + 'a real provider\'s limits, a header-stated wait, and a refusal that outlasts every retry are the unit rows\' '
       + '(`packages/core/tests/unit-model-retry.test.ts`). A LOCAL dev server, not production.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-sleep.test.ts',
     label: 'Live app in a browser: a page that loses the turn',
-    ciExempt: LIVE_APP_AT_CI,
-    tier: 'deploy',
+    tier: 'ci',
     // Measured 2026-09-26 alone in a quiet window: 133.1 s at load 3.7, its four scenarios 20-33 s each beside the dev server's boot.
     // One of the four files the live-app rows split into when one file outran its 480 s deadline alone.
     seconds: 133,
@@ -2446,7 +2270,6 @@ export const LADDER: readonly Gate[] = [
       + 'it whole.',
     blind: LIVE_APP_BLIND,
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-plans.test.ts',
@@ -2463,7 +2286,6 @@ export const LADDER: readonly Gate[] = [
       + 'and reach the agent as their author, are drawn again after a reload, and a block a browser forges is not.',
     blind: LIVE_APP_BLIND,
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-own-server.test.ts',
@@ -2480,13 +2302,11 @@ export const LADDER: readonly Gate[] = [
       + 'LOCAL dev server: `vite dev`\'s workerd is not the production isolate, and the deployed build is the '
       + 'product flows\' subject. No pixel is compared: the row reads heights and computed colours.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-page-data.test.ts',
     label: 'Live app in a browser: an answer\'s page keeps its data, hears its server, and is saved once',
-    ciExempt: LIVE_APP_AT_CI,
-    tier: 'deploy',
+    tier: 'ci',
     // Measured 2026-10-24 on armada: the row 55 s, with the dev server's boot.
     seconds: 150,
     catches: 'the shipped workspace page as it runs, on `vite dev` in cf-backend (workerd with real Durable Objects '
@@ -2497,13 +2317,11 @@ export const LADDER: readonly Gate[] = [
     blind: 'one page, one model: a scripted SSE server, so a real model writing the page is unmeasured. A LOCAL dev '
       + 'server: `vite dev`\'s workerd is not the production isolate.',
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun test --timeout=0 tests/browser/live-app-layout.test.ts',
     label: 'Live app in a browser: the inspector column\'s layout',
-    ciExempt: LIVE_APP_AT_CI,
-    tier: 'deploy',
+    tier: 'ci',
     // Measured 2026-09-26 alone in a quiet window: 120.3 s at load 3.1, its three scenarios 14-38 s each beside the dev server's boot.
     // One of the four files the live-app rows split into when one file outran its 480 s deadline alone.
     seconds: 120,
@@ -2515,23 +2333,11 @@ export const LADDER: readonly Gate[] = [
       + 'that tab\'s pane needs its agent facet, which `vite dev` never loads.',
     blind: LIVE_APP_BLIND,
     inputs: LIVE_APP_INPUTS,
-    evidence: LIVE_APP_EVIDENCE,
   },
   {
     run: 'bun run gate:infra',
     label: 'Declared infrastructure exists and is bound',
-    ciExempt: 'needs a Cloudflare session. CI has none, and giving it one would put an account credential '
-      + 'with write scope on every pull request. Without a session the gate reports BLOCKED and '
-      + 'non-zero rather than skipping, so it cannot be run there and read as a pass — which is '
-      + 'why it lives at the deploy tier, immediately after `wrangler whoami` has proved there is '
-      + 'a session to use.',
-    here: 'until it moves: it reads the account through this machine\'s wrangler session, which no armada run carries yet.',
-    phase: 'upload',
-    alone: 'holds every upload, with the secret scan beside it: an account that cannot be proved never '
-      + 'reaches `wrangler deploy`, and a wrong account is damage the next deploy cannot undo, where a '
-      + 'red source gate on staging is recoverable and gates the promotion instead (L18). It is the '
-      + 'cheapest gate that talks to Cloudflare, and `npx wrangler whoami` is its precondition.',
-    tier: 'deploy',
+    tier: 'live',
     seconds: 43,
     catches: 'a resource the binding manifest declares and the account does not hold, and a '
       + 'resource that exists while the deployed Worker is not bound to it. Nobody could show '
@@ -2575,37 +2381,17 @@ export const LADDER: readonly Gate[] = [
   {
     run: 'bun run gate:first-run',
     label: 'First-run tier',
-    ciExempt: 'has nothing to run against at CI. Its subject is the deployment that just went up, so it '
-      + 'runs AFTER the upload and the smoke gate, on a build that exists — at CI there is no such '
-      + 'build, and pointing it at the previous one would report the last deploy\'s product under '
-      + "this pull request's name. It also creates workspaces, links real machines and spends "
-      + 'model calls on a shared account, none of which belongs on a pull request.',
-    evidence: 'first-run',
-    // sign-in-advertised signs in through a login page that offers a password as the upgrade fixture's built-in account
-    // (m1922a); the scripted tier signs its gateway account in to Cloudflare with the gateway token on its account.
-    secrets: ['KINU_UPGRADE_FIXTURE_PASSWORD', 'WEBSEARCH_CF_ACCOUNT', 'WEBSEARCH_CF_TOKEN'],
-    phase: 'post-publish',
     deadline: {
       seconds: 720,
-      why: 'must end a hang before armada does. Armada kills a task at 1800 s (`.armada.json`), so a silence bound '
-        + 'of 1800 s never fired: in 10 of the 21 deploy waves from 2026-10-08 to 2026-10-14 armada killed this row '
-        + 'at about 1805 s, "exited 124 and reported no row", the tier\'s `stopped` trap never ran, and nothing named '
-        + 'the case that hung. Every deployed run that ended took 243 to 644 s in all (green 276 to 321 s), so none '
-        + 'was silent for 720 s; a hang is now ended about 16 minutes in, with the case files that never reported.',
+      why: 'every run that ended took 243 to 644 s in all (2026-10-08 to 2026-10-14), so none was silent for 720 s; a hang is '
+        + 'ended with the case files that never reported.',
     },
-    alone: 'runs AFTER the upload, in the wave of the deployment\'s tiers and the local source gates '
-      + '(L18): its subject is the DEPLOYED build rather than this tree. It attaches real machines to '
-      + 'the account, opens a real browser session and creates workspaces as the same identity '
-      + '`gate:infra` authenticates with, and no other row of that wave attaches a machine to that '
-      + 'account: the two-machines case asserts that exactly two machines are live, and a '
-      + "sibling's daemon would make that three.",
-    tier: 'deploy',
+    tier: 'live',
     // On 2026-09-05, credential-free collection skipped six files and six tests.
     // `bun --bun vitest run --config vitest.first-run.config.ts` reported
     // 3.84s and took 4.07s wall time on the 24-thread box.
     // `bun test tests/first-run/wiring.test.ts` passed 14 tests in 253ms
     // and took 0.33s wall time. These runs measure collection and predicates.
-    // Deployed on armada 2026-10-08 to 2026-10-14: 276 to 321 s green; the declared cost below is unchanged.
     seconds: 197,
     catches: 'a product defect a USER meets on the build that just deployed, which every other '
       + 'gate in this ladder is structurally unable to see: they all run BEFORE the upload, on '
@@ -2637,31 +2423,9 @@ export const LADDER: readonly Gate[] = [
     inputs: { kind: 'live', why: 'drives the DEPLOYED build with real machines, a real browser and the scripted model\'s Worker.' },
   },
   {
-    run: 'bun run gate:devbox-e2e',
-    label: 'Devbox contracts on real golden containers',
-    ciExempt: 'needs staging eval authority and a Cloudflare session to create and remove throwaway real containers, R2 and snapshots; no pull request holds those credentials.',
-    evidence: 'devbox',
-    // Its Worker, bucket and containers through the deploy's REST token, never a wrangler login; its desktop client in
-    // the container's own Chrome. The staging identity whatever the deployment: production is never its authority.
-    secrets: ['DEVBOX_REGISTRY_TOKEN', 'KINU_CLOUDFLARE_API_TOKEN', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'KINU_EVAL_STAGING_WEB_IDENTITY'],
-    shared: 'browser',
-    // A source row: it drives no deployment, the staging eval identity's own lasting fixture Worker and its run's own
-    // bucket and boxes instead, so the deploy's traffic, and the telemetry window that ends with it, does not wait for it, and a
-    // promotion does not run it again on the sha staging proved. The browser lane owns its desktop client.
-    tier: 'deploy',
-    // 2026-10-06, dc20261006045352da6d8: 17 contracts and verified cleanup, 370 s whole run (D72).
-    seconds: 370,
-    catches: 'tools and FUSE missing from the real golden; per-entry remote metadata calls, incorrect file metadata; lost exec bytes, unsafe process kills or trust; a desktop that opens empty or cannot launch; '
-      + 'snapshot and R2 recovery data loss, whole-file deltas, failed compaction, serial mounts and disk-pressure failures.',
-    blind: 'long snapshot lifetime, account saturation, the model path, and a product adapter no contract drives. No Docker image is built or started.',
-    inputs: { kind: 'live', why: 'deploys eval-owned Cloudflare fixtures from this tree, copies staging tools, runs real containers and R2, and verifies complete cleanup.' },
-  },
-  {
     run: 'bun scripts/deploy-oauth-client.ts check',
     label: 'Deploy OAuth client registered as the door asks',
-    ciExempt: 'reads the deploy OAuth client on Cloudflare with an account token for OAuth clients, which no pull request holds.',
-    secrets: ['KINU_OAUTH_CLIENT_TOKEN'],
-    tier: 'deploy',
+    tier: 'live',
     // 2026-10-21 on the 24-thread workstation: one GET, 1.1 s.
     seconds: 1.1,
     catches: 'a deploy OAuth client whose registered scopes differ from what every consent asks (core deploy/pkce.ts): '
@@ -2672,69 +2436,9 @@ export const LADDER: readonly Gate[] = [
     inputs: { kind: 'live', why: 'reads the client\'s registration on Cloudflare, which no hash over the tree stands for.' },
   },
   {
-    run: 'bun scripts/upgrade-fixtures.ts',
-    label: 'Upgrade fixtures, on the deployment',
-    ciExempt: 'has nothing to read at CI: its subject is data the previous staging deploy wrote, read by the build that just '
-      + 'went up, as two builtin accounts whose passwords no pull request holds.',
-    phase: 'post-publish',
-    alone: 'runs after the upload and the tables walk, in the wave of the tiers whose subject is the build that just shipped '
-      + '(L18): what it reads is the previous deploy\'s seed, and what it writes is the next one\'s. It acts as two builtin '
-      + 'accounts no other row touches, and as eval-service on a workspace of its own, whose one machine it removes as it '
-      + 'joins, so no first-run case counts it.',
-    tier: 'deploy',
-    // The two accounts' passwords, and the REST token the releases bucket's anchor is read and written with.
-    secrets: ['KINU_UPGRADE_FIXTURE_PASSWORD', 'KINU_UPGRADE_SENDER_PASSWORD', 'KINU_CLOUDFLARE_API_TOKEN'],
-    // Not yet measured on a deployment: three chat turns, two shares and two joins, each one short.
-    seconds: 90,
-    catches: 'a build that cannot read what the build before it wrote. Every other tier and the evals make each workspace '
-      + 'they read on the build under test, so none of them ever upgrades data: a repair that loses a table\'s rows, a '
-      + 'reshaped table the new code cannot read, a sign-in an account no longer passes, a received share or a joined '
-      + 'machine gone. It checks, on the builtin fixture account, the roster, the chat\'s history, a file\'s bytes, the '
-      + 'share the sender\'s account gave it and the machine joined to its workspace, then makes the eval account a fresh '
-      + 'start and seeds the next deploy\'s fixtures.',
-    blind: 'data no fixture holds: a table the seed never writes, a workspace with years of history, an agent other than '
-      + 'Main, rows that break a constraint only production\'s data breaks. It reads the build before this one on '
-      + 'staging, not production\'s: a release production skips builds of is upgraded once over the gap, which the repair '
-      + 'treats as any other, since it compares each table with this build\'s init and never with the build that made it.',
-    inputs: { kind: 'live', why: 'reads and writes the DEPLOYED staging build\'s fixture accounts, as their own sign-in.' },
-  },
-  {
-    run: 'bun scripts/staging-mail-inbound.ts',
-    label: 'Mail sent to the deployment arrives',
-    ciExempt: 'has nothing to send to at CI: its subject is the deployment that just went up, its routing rules and its '
-      + 'sending domain, as the eval identity, whose secret no pull request holds.',
-    phase: 'post-publish',
-    alone: 'runs after the upload, in the wave of the tiers whose subject is the build that just shipped (L18). Where it '
-      + 'may hold a box (staging) it acts as eval-service in its own, which no other row reads, and writes one message '
-      + 'there per run; where it may not (production) it only reads.',
-    tier: 'deploy',
-    secrets: ['KINU_MAIL_ONBOARD_TOKEN'],
-    // staging 2026-10-22: a message to the eval box's own alias was filed 3 s after it was sent.
-    seconds: 10,
-    catches: 'mail that no longer reaches the deployment: a routing rule that sends its address elsewhere or nowhere, an '
-      + 'address Email Sending suppressed after a bounce (refused at the send, in its own words), and a mail handler '
-      + 'that drops what arrives. Staging\'s inbound went unexercised from 2026-10-16 to 10-22, so none of these would '
-      + 'have shown. On production, where it sends nothing: an MX that is not Email Routing\'s, a rule that hands an own '
-      + 'address (MAIL_ALIASES) to another Worker, an own address whose username has no box (privacy@ refusing its mail, '
-      + '2026-10-23), and a suppressed own address.',
-    blind: 'mail from outside Cloudflare (another provider\'s MX path, SPF and DKIM as a stranger\'s mail meets them), '
-      + 'every address but the eval box\'s, and what the box\'s agent does with a message once it is filed. On '
-      + 'production, the mail handler itself: nothing is sent there, and staging\'s round trip runs the same build.',
-    inputs: { kind: 'live', why: 'sends through the DEPLOYED build\'s Email Sending and reads what its mail handler filed, or reads its routing and boxes.' },
-  },
-  {
     run: 'bash scripts/product-flows-tier.sh',
     label: 'Product flows in a browser, on the deployment',
-    ciExempt: 'has nothing to run against at CI: its subject is the deployment that just went up, as the '
-      + 'eval identity, whose secret no pull request holds.',
-    phase: 'post-publish',
-    alone: 'runs after the upload and the smoke gate, in the wave of the tiers whose subject is the '
-      + 'build that just shipped and the local source gates (L18), its Chrome in the browser lane '
-      + 'with the local browser rows\'. It acts as the `scripted` '
-      + 'eval account, as the first-run cases do; its workspaces carry the eval prefix and are '
-      + 'torn down by the row that made them, and it attaches no machine, so it stands outside '
-      + 'the device fleet the first-run tier counts.',
-    tier: 'deploy',
+    tier: 'live',
     // 47s to 51s against staging 7dd73e1ac9 on 2026-09-27, three runs, 18/18 each, before the panel and
     // stamped rows moved here from the live-app files (2026-09-30), which took 14-38 s each there.
     seconds: 51,
@@ -2745,165 +2449,19 @@ export const LADDER: readonly Gate[] = [
       + 'and each pane keeps its own transcript. This is the one run of the product flows: only a real Worker '
       + 'deployment runs the whole product. Under `vite dev` the plugin\'s ASSETS serves only '
       + 'HTML, so no agent facet loads (found 2026-09-30), and a Worker that implements Durable '
-      + 'Objects gets no version preview URL, so staging is that deployment. A red here '
-      + 'fails the deploy before staging\'s record is written, so production can never take '
-      + 'the build. The first-run tier reads the deployment over its API and socket and the '
+      + 'Objects gets no version preview URL. The first-run tier reads the deployment over its API and socket and the '
       + 'eval suite drives the model, so neither loads the page a person loads; #13 was an '
       + 'API-green workspace whose reloaded page showed no agents.',
     blind: 'a flow no row drives, and the look of the page: rows read presence and text, never '
-      + 'pixels. It reports on a build already serving on staging, so a red is found after the '
+      + 'pixels. It reports on a build already serving, so a red is found after the '
       + 'upload, not before it. The model is scripted, so whether a real model makes the calls a '
       + 'row names is the evals\' question, not this tier\'s.',
     inputs: { kind: 'live', why: 'drives the DEPLOYED build in real Chrome as the `scripted` eval account and the scripted model\'s Worker.' },
   },
-  {
-    run: 'bash scripts/eval-pass-tier.sh',
-    label: 'One trial of every eval task, on the deployment',
-    ciExempt: 'has nothing to run against at CI: its subject is the deployment that just went up, as eval-service, '
-      + 'whose secret no pull request holds.',
-    evidence: 'evals',
-    phase: 'soak',
-    deadline: { seconds: EVAL_RUN_SILENCE_SECONDS, why: 'the local command follows one armada map, speaking as each trial ends; '
-      + 'the trial harness on the deployment, not an idle orchestrator, bounds a trial\'s silence, and nothing bounds its time.' },
-    here: 'orchestrates the same native armada per-trial map as the statistics, with Kinu\'s explicit connection; '
-      + 'no model work happens on this machine.',
-    alone: 'is the deploy\'s soak (L24): started once the deployment serves, never awaited, so a real model\'s minutes '
-      + 'are outside the deploy\'s 20-minute wall and its red outside the deploy\'s verdict. Its subject is the DEPLOYED '
-      + 'build, driven as eval-service on its own eval workspaces and seeded data, on the models the evals measure. No '
-      + 'other row acts as eval-service, so none shares its workspaces or its model account.',
-    tier: 'deploy',
-    // The eval lane's measurement on production, 2026-09-30: one trial of each task, all at once, took 4 to
-    // 7 minutes. Between two lines of a run the longest gap was 13 s, and inside one trial 67 s (a model
-    // step and its checks), well inside the shared silence bound.
-    seconds: 420,
-    catches: 'an eval task that fails outright on the build that just shipped: a trial whose workspace, turn or '
-      + 'checks break on the deployment, reported in that deploy\'s report as a soak red with the trial\'s evidence '
-      + 'beside it, and a trial that stops advancing, which its silence bound ends.',
-    blind: 'a pass rate. One trial says nothing about a task that fails one time in three: the statistics are '
-      + 'scripts/evals-map.ts\u2019s, which the deploy starts against the same deployment and whose '
-      + 'verdict a promotion waits for.',
-    inputs: { kind: 'live', why: 'drives the DEPLOYED build as eval-service on the models the evals measure.' },
-  },
 ];
 
 
-/**
- * Every deploy-tier gate in the order the runner walks it: phases in
- * {@link DEPLOY_PHASES} order, ladder order inside a phase. The plan and the
- * command list are both projections of this, so the order lives once.
- */
-export function deployOrder(): Gate[] {
-  const gates = gatesFor('deploy').filter((gate) => gate.tier !== 'evals');
-
-  return DEPLOY_PHASES.flatMap((phase) => gates.filter((gate) => (gate.phase ?? 'source') === phase));
-}
-
-/**
- * The deploy tier's commands, in the order the runner walks them. Until
- * 2026-09-15 this PARSED deploy.sh's `run_required_gate` lines, and deploy.sh
- * carried a second copy of every row's weight, deadline and phase in bash
- * tables `deploy.test.ts` held equal to this file. Now deploy.sh consumes
- * `--plan` and there is one copy: this one.
- *
- * Reads no cost, because its callers — `gate:set-equality` and the test
- * census — ask which gates exist and not what they take. A commit-tier gate
- * that needed the cost table would make an unmeasured row block a commit
- * rather than a deploy.
- */
-export function deployGates(): string[] {
-  return deployOrder().map((gate) => gate.run);
-}
-
-/** One row of the deploy plan, as the runner reads it. `threads` and `rssMb`
- *  are MEASURED (scripts/gate-cost.json), never declared: a row that says what
- *  it costs is the defect this replaced. */
-export interface PlanRow {
-  readonly phase: DeployPhase;
-  readonly label: string;
-  readonly threads: number;
-  readonly rssMb: number;
-  /** The resource the row holds whole, or `none`. The wave admits one row
-   *  holding a resource at a time; see {@link SHARED_RESOURCES}. */
-  readonly shared: SharedResource | 'none';
-  readonly run: string;
-  /** Its measured wall alone, in seconds: the wave launches the longest first. */
-  readonly wall: number;
-}
-
-/**
- * The deploy plan: every deploy-tier gate with its phase, label, measured cost
- * and deadline, in phase order. Each phase `bash scripts/deploy.sh` runs is
- * this plan's rows of it ({@link phaseWave}), so it is the single source of
- * what blocks a publish. Ladder order inside each phase: the order a phase
- * launches in is the wave's ({@link tierWave}).
- *
- * REFUSES rather than defaults. Every row is admitted by its measured cost:
- * the source rows and the rows that read the deployment share one concurrent
- * wave (L18), and the upload phase's two rows run beside each other. So a row
- * with no measurement is a row the wave would schedule against a number
- * nobody took: exactly the 2026-09-16 failure. A figure taken from a run that
- * failed is no measurement either: the row stopped early, so its cost is short
- * by whatever it never ran.
- *
- * Except a row that reads the deployment, which can be measured only against a
- * deployment of the build it was written for (`gate-cost-measure.ts
- * --deployment=<origin>`): with no figure it takes the whole box, as
- * {@link waveRow} gives any unmeasured gate, so it runs alone, and the deploy's
- * report names the command that measures it.
- */
-export function deployPlan(costs: CostTable = readCosts()): PlanRow[] {
-  const tracked = trackedTestFiles();
-  const browsers = sharedBrowserModules();
-
-  return deployOrder().map((gate) => planRow(gate, costs, tracked, browsers));
-}
-
-/** One gate's row of the deploy plan; see {@link deployPlan} for why an unmeasured row is refused. */
-function planRow(gate: Gate, costs: CostTable, tracked: readonly string[], browsers: ReadonlySet<string>): PlanRow {
-  const phase = gate.phase ?? 'source';
-  const recorded = costs.rows[gate.run];
-  const cost = readsDeployment(gate) || recorded?.exit === 0 ? recorded : undefined;
-
-  if (cost === undefined && !readsDeployment(gate)) {
-    throw new Error(
-      `${gate.run} is a row of the deploy plan with no measured cost in `
-      + `${COST_TABLE}${recorded === undefined ? '' : `: its figure is of a run that exited ${String(recorded.exit)}`}. `
-      + `Measure it alone from a green run — bun scripts/gate-cost-measure.ts --only="${gate.run}" — and commit the `
-      + 'figures. A row admitted against a number nobody took is how five rows died on their deadline on 2026-09-16.',
-    );
-  }
-
-  return {
-    phase,
-    label: gate.label,
-    threads: cost === undefined ? Number.POSITIVE_INFINITY : costThreads(cost, gate.seconds),
-    rssMb: cost === undefined ? Number.POSITIVE_INFINITY : costRssMb(cost),
-    shared: sharedOf(gate, tracked, browsers) ?? 'none',
-    run: gate.run,
-    wall: cost?.wallSeconds ?? 0,
-  };
-}
-
-/** The command that measures a row of the deploy plan that reads the deployment, against `origin`. */
-function measuringCommand(run: string, origin: string): string {
-  return `bun scripts/gate-cost-measure.ts --deployment=${origin} --only="${run}"`;
-}
-
-/** The gates of one or more deploy phases as ONE wave admits them, with the plan's figures, each started in order of
- *  its measured wall, longest first: the wave launches the first row that fits, and a long row listed late makes the
- *  wave wait on its tail. */
-export function phaseWave(phases: readonly DeployPhase[], costs: CostTable = readCosts()): { readonly gate: Gate; readonly row: WaveRow }[] {
-  const tracked = trackedTestFiles();
-  const browsers = sharedBrowserModules();
-
-  return deployOrder().filter((gate) => phases.includes(gate.phase ?? 'source')).map((gate) => {
-    const { threads, rssMb, wall, shared } = planRow(gate, costs, tracked, browsers);
-
-    return { gate, row: { threads, rssMb, wall, shared } };
-  });
-}
-
-/** What the tier wave admits one gate against: its measured cost, as {@link deployPlan} reads it, and its lane. A
+/** What the tier wave admits one gate against: its measured cost and its lane. A
  *  gate with no green measurement takes the whole box, so it runs with nothing beside it. */
 export interface WaveRow {
   readonly threads: number;
@@ -2929,30 +2487,28 @@ export function waveRow(gate: Gate, tracked: readonly string[], costs: CostTable
 const WAVE_MEMORY_PERCENT = 75;
 
 /** The caps a wave admits under: the box's CPU count and its share of MemAvailable, or the figures an operator names
- *  in KINU_DEPLOY_THREADS and KINU_DEPLOY_RSS_MB. A memory cap nobody can read is refused, not defaulted: a wave with
- *  no memory dimension is the defect this scheduling came from. */
+ *  in KINU_WAVE_THREADS and KINU_WAVE_RSS_MB. A memory cap nobody can read is refused, not defaulted. */
 export function waveCaps() {
   const available = /^MemAvailable:\s+(\d+)/mu.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1];
-  const threads = Number(process.env['KINU_DEPLOY_THREADS'] ?? cpus().length);
-  const rssMb = Number(process.env['KINU_DEPLOY_RSS_MB'] ?? Math.floor(Number(available ?? 0) / 1024 * WAVE_MEMORY_PERCENT / 100));
+  const threads = Number(process.env['KINU_WAVE_THREADS'] ?? cpus().length);
+  const rssMb = Number(process.env['KINU_WAVE_RSS_MB'] ?? Math.floor(Number(available ?? 0) / 1024 * WAVE_MEMORY_PERCENT / 100));
 
-  if (!(rssMb > 0)) throw new Error('cannot read MemAvailable from /proc/meminfo, so the wave has no memory cap; set KINU_DEPLOY_RSS_MB');
+  if (!(rssMb > 0)) throw new Error('cannot read MemAvailable from /proc/meminfo, so the wave has no memory cap; set KINU_WAVE_RSS_MB');
 
   return { threads, rssMb };
 }
 
-/** How a tier runs its gates: the ones that declare a phase alone first, as the deploy's preflight does, then the
- *  wave, then each gate whose work is the staged index alone. */
+/** How a tier runs its gates: the ones that run alone first, then the wave, then each whose work is the staged index. */
 export function tierSchedule<G extends Gate>(gates: readonly G[]) {
   return {
-    first: gates.filter((gate) => gate.phase !== undefined),
-    wave: gates.filter((gate) => gate.phase === undefined && gate.sizedByIndex === undefined),
-    last: gates.filter((gate) => gate.phase === undefined && gate.sizedByIndex !== undefined),
+    first: gates.filter((gate) => gate.alone !== undefined),
+    wave: gates.filter((gate) => gate.alone === undefined && gate.sizedByIndex === undefined),
+    last: gates.filter((gate) => gate.alone === undefined && gate.sizedByIndex !== undefined),
   };
 }
 
 /**
- * The one wave runner, for a tier and for every deploy phase: runs `work` for each row, longest measured wall first,
+ * The one wave runner: runs `work` for each row, longest measured wall first,
  * launching the first row whose cost fits what is left of both caps and whose shared resource is free, or the first
  * row at all when nothing runs (an oversized row runs alone, so the caps can never wedge). The resource check has no
  * such bypass: with nothing running nothing is held. Once `stopped` says so, nothing more launches and the running
@@ -3020,7 +2576,7 @@ export async function tierWave<T>(
  * set ({@link costThreads}, {@link costRssMb} over scripts/gate-cost.json),
  * and the wave admits rows while the sum of both stays under a cap derived
  * from the box ({@link waveCaps}): the CPU count, and a share of
- * `MemAvailable`, read when a tier or a deploy phase starts. MemAvailable, not
+ * `MemAvailable`, read when a tier starts. MemAvailable, not
  * MemTotal: MemTotal includes memory nothing can have, and a cap taken from it
  * admits rows onto swap. Measured 2026-09-17: the source wave's summed
  * admitted peaks ran 5.9 GiB under the machine's own MemAvailable floor at the
@@ -3139,19 +2695,18 @@ export const LIVE_TIER_SCRIPT = 'scripts/live-tier.sh';
 /** The eval suite's vitest config, as `bun run evals` names it. */
 export const EVALS_CONFIG = 'evals/vitest.config.ts';
 
-/** The deployment's product-flows tier, as its gate spells it. */
+/** kinu.run's product-flows tier, as its gate spells it. */
 export const PRODUCT_FLOWS_TIER_SCRIPT = 'scripts/product-flows-tier.sh';
 
 /** `bun --bun vitest run --config evals/vitest.config.ts …`: the eval suite's runner, as `bun run evals` spells it. */
 function runsEvalSuite(words: readonly string[]): boolean {
-  return (words.length === 2 && words[0] === 'bun' && words[1] === 'scripts/evals-map.ts')
+  return (words.length === 2 && words[0] === 'bun' && words[1] === 'evals/scripts/run.ts')
     || (words.slice(0, 4).join(' ') === 'bun --bun vitest run' && words[words.indexOf('--config') + 1] === EVALS_CONFIG);
 }
 
 /**
  * The live tier's `bun test` argv for the default backend, read out of
- * `scripts/live-tier.sh`: a parse of the authoritative script, never a copy, for
- * the reason {@link deployGates} is one. The FIRST `TARGETS=(…)` only: the second
+ * `scripts/live-tier.sh`: a parse of the authoritative script, never a copy. The FIRST `TARGETS=(…)` only: the second
  * sits inside the `--backend cloud` branch, and a resolver that took the last one
  * would credit the default invocation with the cloud run's single file.
  */
@@ -3173,18 +2728,6 @@ export function productFlowsTierCommand(source = readFileSync(resolve(root, PROD
   return line === undefined ? '' : line.slice('exec '.length);
 }
 
-/** Whether armada runs `gate` at deploy: every deploy row that does not say why it runs here ({@link Gate.here}). On
- *  this box they lost to its load: on 2026-10-07 the staging deploy of 8505a3ce6 killed live-app-plans and
- *  live-app-sleep at the 480 s silence bound, at load 28 on 24 threads with 25 of 30 GB swap in use. */
-export function onArmada(gate: Gate): boolean {
-  return gate.tier === 'deploy' && gate.here === undefined;
-}
-
-/** The rows of `phases` that armada runs, one job per phase at the deploy's exact SHA (`armadaPhase`). */
-export function armadaPhaseRows(phases: readonly DeployPhase[]): Gate[] {
-  return LADDER.filter((gate) => phases.some((phase) => phase === (gate.phase ?? 'source')) && onArmada(gate));
-}
-
 /** Every gate at or below `tier`. */
 export function gatesFor(tier: Tier): Gate[] {
   const upto = TIERS.indexOf(tier);
@@ -3192,231 +2735,8 @@ export function gatesFor(tier: Tier): Gate[] {
   return LADDER.filter((gate) => TIERS.indexOf(gate.tier) <= upto);
 }
 
-/** The gates `--tier=<tier>` runs: every gate at or below it, and below the deploy tier none of the written CI
- *  exemptions, which CI cannot host. */
-export function tierRun(tier: Tier): Gate[] {
-  return gatesFor(tier).filter((gate) => tier === 'deploy' || gate.ciExempt === undefined);
-}
-
-/** Six independent contended runs: each runner keeps the same suite and its own burners. */
-export const HAMMER_REPEATS = 6;
-
-/** The parts each contended run is split into, each on a container of its own beside its own burners. Armada
- *  2026-10-13/14, 209 CI runs: the slowest of the six whole runs took 384 s median and 620 s p90, past the tier's
- *  8-minute wall in a quarter of them. */
-export const HAMMER_PARTS = 2;
-
 /** The suite the hammer contends, by its row's label. */
 export const HAMMER_ROW_LABEL = 'Cloudflare backend and conformance suite';
-
-/** A Bun row's files dealt into `count` bins, heaviest file first into the lightest bin, by their measured timings. */
-function timedBins(files: readonly string[], timings: Readonly<Record<string, number>>, count: number): string[][] {
-  const bins: { files: string[]; weight: number }[] = Array.from({ length: count }, () => ({ files: [], weight: 0 }));
-
-  for (const file of [...files].sort((left, right) => (timings[right] ?? 1) - (timings[left] ?? 1) || left.localeCompare(right))) {
-    const bin = bins.reduce((least, candidate) => candidate.weight < least.weight ? candidate : least);
-
-    bin.files.push(file);
-    bin.weight += timings[file] ?? 1;
-  }
-
-  return bins.filter((bin) => bin.files.length > 0).map((bin) => bin.files);
-}
-
-/** A Bun row's own command over `files` in place of its selectors: its flags kept, the files named. */
-export function runOverFiles(run: string, files: readonly string[], tracked: readonly string[]): string[] {
-  const first = files[0];
-  const narrowed = first === undefined ? undefined : narrowedTo(run, first, tracked);
-
-  if (narrowed === undefined || narrowed[0] !== 'bun' || narrowed[1] !== 'test') throw new Error('CI file splitting requires a populated Bun row: ' + run);
-
-  return [...narrowed.slice(0, -1), ...files];
-}
-
-/** A broad slow Bun row can be distributed by its declared files, with one source of targets for proof and execution. */
-export function splitCIGate(gate: Gate, tracked: readonly string[], timings: Readonly<Record<string, number>>): Gate[] {
-  if (gate.ciShards === undefined) return [gate];
-  const bins = timedBins(claims(gate.run, tracked), timings, gate.ciShards);
-
-  return bins.map((files, index) => ({
-    ...gate, run: runOverFiles(gate.run, files, tracked).join(' '), label: gate.label + ' (' + String(index + 1) + '/' + String(bins.length) + ')',
-  }));
-}
-
-/** The contended runs as CI units: each of the six runs split into timed parts of the suite, each part naming its
- *  files, so the parts of one run cover the suite once. */
-function hammerUnits(gate: Gate, seconds: number, tracked: readonly string[], costs: HostedCosts): { readonly gate: Gate; readonly seconds: number }[] {
-  const suite = LADDER.find((row) => row.label === HAMMER_ROW_LABEL);
-
-  if (suite === undefined) throw new Error('hammer: no ladder row is labelled ' + JSON.stringify(HAMMER_ROW_LABEL));
-  const parts = timedBins(claims(suite.run, tracked), costs.files, HAMMER_PARTS);
-  const weights = parts.map((files) => files.reduce((sum, file) => sum + (costs.files[file] ?? 1), 0));
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-
-  return Array.from({ length: HAMMER_REPEATS }, (_, index) => parts.map((files, part) => {
-    const label = gate.label + ' run ' + String(index + 1) + ' (' + String(part + 1) + '/' + String(parts.length) + ')';
-
-    return {
-      gate: { ...gate, run: ['bun', 'scripts/hammer.ts', '--run=' + String(index + 1), ...files].join(' '), label },
-      seconds: costs.seconds[label] ?? seconds / HAMMER_REPEATS * ((weights[part] ?? 0) / total),
-    };
-  })).flat();
-}
-
-/** The executable CI population: split file suites and the parts of all six independent hammer runs. */
-export function ciUnits(costs: HostedCosts = readHostedCosts()): { readonly gate: Gate; readonly seconds: number }[] {
-  const tracked = trackedTestFiles();
-
-  return tierRun('ci').flatMap((gate) => {
-    const seconds = costs.seconds[gate.label] ?? gate.seconds;
-
-    if (gate.phase === 'hammer') return hammerUnits(gate, seconds, tracked, costs);
-
-    if (gate.ciParts !== undefined) {
-      const parts = gate.ciParts;
-
-      return parts.map((run, index) => {
-        const label = gate.label + ' (' + String(index + 1) + '/' + String(parts.length) + ')';
-
-        return { gate: { ...gate, run, label }, seconds: costs.seconds[label] ?? seconds / parts.length };
-      });
-    }
-
-    const split = splitCIGate(gate, tracked, costs.files);
-    const files = split.map((part) => claims(part.run, tracked));
-    const weights = files.map((each) => each.reduce((sum, file) => sum + (costs.files[file] ?? 1), 0));
-    const total = weights.reduce((sum, weight) => sum + weight, 0);
-
-    // A shard no run has measured yet, as when a suite gains a bin, is weighed by its files' own times (Bun's timings,
-    // in ms); the row's share of its seconds is the last resort.
-    return split.map((part, index) => ({
-      gate: part,
-      seconds: costs.seconds[part.label]
-        ?? (split.length > 1 ? timedSeconds(files[index] ?? [], costs.files) : undefined)
-        ?? seconds * (split.length === 1 ? 1 : (weights[index] ?? 0) / total),
-    }));
-  });
-}
-
-/** The seconds a sequential run of `files` takes by their measured timings, or undefined while any is unmeasured. */
-function timedSeconds(files: readonly string[], timings: Readonly<Record<string, number>>): number | undefined {
-  return files.every((file) => timings[file] !== undefined) ? files.reduce((sum, file) => sum + (timings[file] ?? 0), 0) / 1000 : undefined;
-}
-
-/** A row a task must report, with the files a split suite must time, which armada holds each task to. */
-type PlannedRow = string | { readonly name: string; readonly files: string[] };
-
-/** One task of a CI or deploy-phase matrix; `origin` is the deployment a deploy row drives (`adoptDeployEntry`). */
-interface CIMatrixEntry {
-  readonly name: string;
-  readonly row: string;
-  readonly weight: number;
-  readonly rows: PlannedRow[];
-  origin?: string;
-  /** The deploy's job (`--deploy-fixture`): its golden row deploys the deploy's lasting contract fixture. */
-  fixture?: string;
-}
-
-interface CIMatrix {
-  readonly include: CIMatrixEntry[];
-}
-
-/** CI's matrix on armada (`.armada.json`): one task per CI unit, each weighed by its measured seconds so the longest
- *  start first, naming the row it must report by the unit's label: its command names files that change with every
- *  change, and armada keeps a row's timing under its name for as long as the project lives. */
-function ciPlan(costs: HostedCosts): CIMatrix {
-  const tracked = trackedTestFiles();
-
-  return {
-    include: ciUnits(costs).map((unit) => ({
-      name: unit.gate.label.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '').slice(0, 80),
-      row: unit.gate.run,
-      weight: Math.round(unit.seconds),
-      rows: [unit.gate.ciShards === undefined ? unit.gate.label : { name: unit.gate.label, files: claims(unit.gate.run, tracked) }],
-    })),
-  };
-}
-
-/** The task a deploy row runs as in its phase's armada job, as armada names it in its report. */
-function armadaTaskName(gate: Gate): string {
-  return gate.label.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '').slice(0, 80);
-}
-
-/** Product flows share a tier command, not a task: each finished flow owns its verdict even if another is killed. */
-export function armadaUnits(gate: Gate): Gate[] {
-  return gate.run === `bash ${PRODUCT_FLOWS_TIER_SCRIPT}`
-    ? PRODUCT_FLOW_ROWS.map((row) => ({ ...gate, run: `${gate.run} --flow=${row}`, label: `${gate.label}: ${row}` }))
-    : [gate];
-}
-
-/** The rows of `only` no unit of `phases` runs: a rerun that names one would run less than it was asked and pass on it. */
-export function unrunRows(phases: readonly DeployPhase[], only: readonly string[]): string[] {
-  const runs = new Set(phaseWave(phases).flatMap(({ gate }) => armadaUnits(gate)).map((unit) => unit.run));
-
-  return only.filter((run) => !runs.has(run));
-}
-
-/** A row's own secrets as one name (`--deploy-secrets=`): the armada job it runs in. Empty for a row that names none. */
-export function secretGroup(gate: Gate): string {
-  return [...gate.secrets ?? []].sort((left, right) => left.localeCompare(right)).join(',');
-}
-
-/** The matrix of a deploy phase's armada rows whose own secrets are `group` (`armada run <sha> -- --deploy-phase=<phase>
- *  --deploy-secrets=<group>`), weighed by their declared seconds so the longest start first; `only`, the rows a deploy
- *  runs again (`--deploy-rows`), when it names some. */
-export function armadaPlan(phases: readonly DeployPhase[], { origin, group, fixture, only }: {
-  readonly origin?: string; readonly group: string; readonly fixture?: string; readonly only?: readonly string[];
-}): CIMatrix {
-  return {
-    include: armadaPhaseRows(phases).filter((gate) => secretGroup(gate) === group).flatMap(armadaUnits).filter((unit) => only === undefined || only.includes(unit.run)).map((gate) => {
-      const entry: CIMatrixEntry = { name: armadaTaskName(gate), row: gate.run, weight: Math.round(gate.seconds), rows: [gate.label] };
-
-      if (readsDeployment(gate) && origin !== undefined) entry.origin = origin;
-
-      if (fixture !== undefined) entry.fixture = fixture;
-
-      return entry;
-    }),
-  };
-}
-
-/** In a deploy row's container: the deployment it drives, from its matrix entry (armada gives each task its entry as
- *  ARMADA_ITEM), as the variables the rows read; and where its declared evidence goes. */
-function adoptDeployEntry(gate: Gate): string | undefined {
-  const entry = v.safeParse(v.looseObject({ origin: v.optional(v.string()), fixture: v.optional(v.string()) }), JSON.parse(process.env['ARMADA_ITEM'] ?? '{}'));
-
-  if (entry.success && entry.output.origin !== undefined) {
-    process.env['KINU_EVAL_ORIGIN'] = entry.output.origin;
-    process.env['KINU_ORIGIN'] = entry.output.origin;
-  }
-
-  // The deploy's own golden run deploys the deploy's lasting fixture; any other run, the lanes' (fixtures/devbox-e2e).
-  if (entry.success && entry.output.fixture !== undefined) process.env['KINU_CONTRACTS_FIXTURE'] = entry.output.fixture;
-
-  if (gate.evidence === undefined) return undefined;
-  // In the checkout, as bench-retention's default root is: it refuses a root under the swept temp directory.
-  const dir = join(root, 'bench-artifacts', 'deploy-evidence', gate.evidence);
-
-  mkdirSync(dir, { recursive: true });
-  process.env['BENCH_ARTIFACTS'] = dir;
-
-  return dir;
-}
-
-/** `--deploy-phase=<phase>[,<phase>…]` as phases, or undefined when it names none or one that is not a phase. */
-function phasesNamed(asked: string | undefined): DeployPhase[] | undefined {
-  const names = asked?.split(',') ?? [];
-  const phases = DEPLOY_PHASES.filter((candidate) => names.includes(candidate));
-
-  return asked === undefined || phases.length !== names.length ? undefined : phases;
-}
-
-/** A deploy runs only what CI cannot, and the preflight of this machine, not CI's inode/temp check. */
-export function localDeployGates(gates: readonly Gate[]): Gate[] {
-  const ci = new Set(tierRun('ci').map((gate) => gate.run));
-
-  return gates.filter((gate) => gate.phase === 'preflight' || !ci.has(gate.run));
-}
 
 /** Native selection follows product imports, not merely changed test filenames.
  * Bun 1.4.0 and Vitest 4.1.11, measured 2026-10-01, selected an unchanged failing consumer
@@ -3595,7 +2915,7 @@ export function claims(command: string, tracked: readonly string[]): string[] {
   }
 
   // The LIVE TIER: the bun argv its script runs by default, parsed rather than
-  // assumed for the reason `deployGates` is.
+  // assumed.
   if (words[0] === 'bash' && words[1] === LIVE_TIER_SCRIPT) {
     return claims(['bun', 'test', ...liveTierTargets()].join(' '), tracked);
   }
@@ -3644,9 +2964,7 @@ export function claims(command: string, tracked: readonly string[]): string[] {
   // which is how the UI self-tests are two rows: the family claims every
   // `*-ux` suite and this subtracts the one heavy enough to be a row of its
   // own. Matched with `Bun.Glob`, the matcher bun applies to the flag itself,
-  // so the set credited here and the set bun runs are one set whether the row
-  // reaches bun as resolved argv (this runner) or as bash-expanded words
-  // (deploy.sh). A file is then in exactly one of the two rows.
+  // so the set credited here and the set bun runs are one set. A file is then in exactly one of the two rows.
   const ignored = words
     .filter((word) => word.startsWith(`${PATH_IGNORE_FLAG}=`))
     .map((word) => new Bun.Glob(word.slice(PATH_IGNORE_FLAG.length + 1)));
@@ -3748,8 +3066,7 @@ function ranRed(leftovers: readonly string[]): string {
 
 /**
  * The argv to spawn for a gate. `Bun.spawnSync` runs no shell, so a
- * glob-spelled gate reaches `bun test` as a literal FILTER and matches nothing
- * — deploy.sh's globs are expanded by bash and this runner's never were, so
+ * glob-spelled gate reaches `bun test` as a literal FILTER and matches nothing:
  * `bun test scripts/bench*.test.ts` at the ci tier could not run at all while
  * `claims()` credited it with three files. A gate that cannot run is worse than
  * a gate that cannot fail, because the second at least reports something.
@@ -3794,32 +3111,26 @@ export function runnableArgv(run: string, tracked: readonly string[]): string[] 
 }
 
 function printMatrix(): void {
-  const all = gatesFor('deploy');
   const tracked = trackedTestFiles();
-  const width = Math.max(...all.map((gate) => gate.run.length));
+  const width = Math.max(...LADDER.map((gate) => gate.run.length));
+
   console.log(`${'gate'.padEnd(width)}  ${TIERS.map((tier) => tier.padEnd(7)).join('')}cost    files`);
 
-  for (const gate of all) {
+  for (const gate of LADDER) {
     const at = TIERS.indexOf(gate.tier);
     const cells = TIERS.map((_, index) => (index >= at ? 'yes    ' : '-      ')).join('');
-    const note = gate.ciExempt === undefined ? '' : '  ci-exempt';
-    const files = claims(gate.run, tracked).length;
-    console.log(
-      `${gate.run.padEnd(width)}  ${cells}${gate.seconds.toFixed(1)}s`.padEnd(width + 39)
-      + `${String(files).padStart(4)}${note}`,
-    );
+
+    console.log(`${gate.run.padEnd(width)}  ${cells}${gate.seconds.toFixed(1)}s`.padEnd(width + 47) + String(claims(gate.run, tracked).length).padStart(4));
   }
 
   console.log('');
 
   for (const tier of TIERS) {
-    const gates = tierRun(tier);
+    const gates = gatesFor(tier);
     const cost = gates.reduce((sum, gate) => sum + gate.seconds, 0);
     const files = new Set(gates.flatMap((gate) => claims(gate.run, tracked)));
-    console.log(
-      `${tier.padEnd(7)} ${String(gates.length).padStart(2)} gates  ${cost.toFixed(0).padStart(3)}s declared  `
-      + `${String(files.size).padStart(3)}/${String(tracked.length)} test files`,
-    );
+
+    console.log(`${tier.padEnd(7)} ${String(gates.length).padStart(3)} gates  ${cost.toFixed(0).padStart(5)}s declared  ${String(files.size).padStart(3)}/${String(tracked.length)} test files`);
   }
 }
 
@@ -3827,7 +3138,7 @@ function printMatrix(): void {
 function recordProof(
   plan: Extract<Plan, { kind: 'miss' }>,
   gate: GateCacheRequest,
-  result: { readonly seconds: number; readonly revision: string; readonly execution?: string; readonly timings?: Record<string, number> },
+  result: { readonly seconds: number; readonly revision: string; readonly execution?: string },
 ): boolean {
   const refused = recordGreen(plan, gate, result);
 
@@ -3847,13 +3158,6 @@ function recordTestFiles(
   });
 
   return recorded.every(Boolean);
-}
-
-/** A recorded proof, uploaded so a later commit's container can carry it; a lost upload is a note, never a red. */
-async function carryProof(remote: RemoteProofs | undefined, proof: { readonly run: string; readonly key: string; readonly store: Store; readonly notes: Set<string> }): Promise<void> {
-  if (remote === undefined) return;
-
-  for (const lost of await remote.push([proof.key], proof.store)) proof.notes.add(`${proof.run}: its proof did not reach the bucket (${lost})`);
 }
 
 function cacheRunEnvironment(closure: Closure, argv: readonly string[]): ReturnType<typeof gateEnvironment> | undefined {
@@ -3876,278 +3180,10 @@ function fullRevision(): string {
   return gitIn(root, 'rev-parse', 'HEAD');
 }
 
-function rowArgv(gate: Gate, tracked: readonly string[], deploying: boolean, timingPath?: string): string[] {
-  if (deploying && gate.phase === 'post-publish') {
-    return ['bun', 'scripts/gate-cost-measure.ts', '--capture=' + gate.run, '--cost-file=' + resourceCostFile(gate.run)];
-  }
-
-  const argv = runnableArgv(gate.run, tracked);
-
-  if (timingPath !== undefined) rmSync(timingPath, { force: true });
-
-  if (timingPath !== undefined && argv[0] === 'bun' && argv[1] === 'test') {
-    // A native one-of-one shard writes timings only for this invocation, not every file in its timing input.
-    argv.splice(2, 0, '--shard=1/1', '--timings=' + timingPath, '--timings=' + resolve(root, 'scripts/ci-cost.json'), '--update-timings');
-  }
-
-  return argv;
-}
-
-export const ArmadaReportSchema = v.object({
-  // Null when no task job started (staging e8837b133, 2026-10-22: a secret the job named was not set), the run's
-  // `problems` then saying why.
-  job: v.nullable(v.string()),
-  graded: v.picklist(['pass', 'fail', 'not graded']),
-  verdicts: v.optional(v.object({
-    rows: v.array(v.object({
-      run: v.optional(v.string()), name: v.optional(v.string()), exitCode: v.number(), seconds: v.number(), output: v.optional(v.string(), ''),
-      /** Files in its task's artifacts directory the row names as its evidence. */
-      artifacts: v.optional(v.array(v.string())),
-      problem: v.optional(v.string()),
-      /** Known blind spots the row met (`rowNotice`), said in the report as notices beside its exit. */
-      notices: v.optional(v.array(v.string())),
-    })),
-  })),
-  problems: v.optional(v.array(v.string()), []),
-  /** Each task's artifacts, extracted on this machine, by task name. */
-  artifacts: v.optional(v.record(v.string(), v.string()), {}),
-  /** When the job's last task ended, in ms. */
-  status: v.optional(v.object({ finishedAt: v.optional(v.number()) })),
-});
-
-/** What `armada run --json` prints as it ends; its report holds the rest. */
-const ArmadaRunSchema = v.object({ report: v.nullable(v.string()) });
-
-/** The `armada run` of a deploy phase's rows at this exact SHA, all of one {@link secretGroup}. A row that drives the
- *  deployment gets its origin through its matrix entry, and the stable secrets it needs by name: the scripted model's
- *  bearer and that deployment's own identity (evalWebIdentityEnv); the group's own secrets join them. */
-export function armadaPhaseRun(phase: string, rows: readonly Gate[], sha: string, origin = process.env['KINU_EVAL_ORIGIN']): string[] {
-  const group = rows[0] === undefined ? '' : secretGroup(rows[0]);
-
-  if (rows.some((gate) => secretGroup(gate) !== group)) throw new Error(`the ${phase} rows of one armada job name different secrets`);
-  const driven = rows.some(readsDeployment) ? origin : undefined;
-
-  if (rows.some(readsDeployment) && driven === undefined) throw new Error(`the ${phase} rows drive the deployment, and KINU_EVAL_ORIGIN names none`);
-  const names = [...new Set([...driven === undefined ? [] : [SCRIPTED_MODEL_KEY_ENV, evalWebIdentityEnv(driven)], ...group === '' ? [] : group.split(',')])];
-  // `--deploy-fixture`: a deploy's job, whose golden row holds the deploy's own lasting fixture, never a lane's.
-  const planArgs = [`--deploy-phase=${phase}`, ...driven === undefined ? [] : [`--deploy-origin=${driven}`], ...group === '' ? [] : [`--deploy-secrets=${group}`], `--deploy-fixture=${DEPLOY_FIXTURE}`];
-
-  return [
-    resolve(root, 'node_modules/.bin/armada'), 'run', sha, `--label=deploy ${phase}${group === '' ? '' : ` (${String(rows.length)} row with its own secrets)`}`,
-    ...names.length === 0 ? [] : [`--secrets=${names.join(',')}`], '--json', '--', ...planArgs,
-  ];
-}
-
-/** The command that runs a row's job again from the repository: the job's own argv, its secrets with it, without the
- *  machine-readable output and the label, which a reader neither needs nor can paste unquoted. A line that kept only the
- *  plan's arguments ran without the row's secrets and was refused ("409 no secret"). */
-export function armadaReproduce(argv: readonly string[]): string {
-  return ['node_modules/.bin/armada', ...argv.slice(1).filter((arg) => arg !== '--json' && !arg.startsWith('--label='))].join(' ');
-}
-
-/** `argv` run here: what it answered on stdout, and its progress, which `--json` puts on stderr and which
- *  is printed as it comes. */
-async function echoed(argv: readonly string[]): Promise<{ readonly answered: string; readonly said: string }> {
-  const run = Bun.spawn([...argv], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
-  const answered = new Response(run.stdout).text();
-  let said = '';
-
-  for await (const chunk of run.stderr) {
-    const text = new TextDecoder().decode(chunk);
-
-    said += text;
-    await writeFully(process.stdout, text);
-  }
-
-  await run.exited;
-
-  return { answered: await answered, said };
-}
-
-export type ArmadaReport = v.InferOutput<typeof ArmadaReportSchema>;
-
-/** The report `armada run --json` named in what it `answered`, or none: a run that failed before its tasks ran, or that
- *  an error or signal ended, names no report or prints nothing. */
-export function armadaReport(answered: string): ArmadaReport | undefined {
-  const last = answered.trim().split('\n').at(-1) ?? '';
-  const ran = v.safeParse(v.pipe(v.string(), v.parseJson(), ArmadaRunSchema), last);
-  const path = ran.success ? ran.output.report : null;
-
-  if (path === null || !existsSync(path)) return undefined;
-  const read = v.safeParse(v.pipe(v.string(), v.parseJson(), ArmadaReportSchema), readFileSync(path, 'utf8'));
-
-  // A report this ladder cannot read grades nothing, and says why on each of its rows, never ending the phase unreported.
-  return read.success ? read.output : {
-    job: null, graded: 'not graded', artifacts: {},
-    problems: [`armada's report ${path} does not read as this ladder expects: ${v.summarize(read.issues).replaceAll('\n', ' ')}`],
-  };
-}
-
-type ArmadaRow = NonNullable<ArmadaReport['verdicts']>['rows'][number];
-
-/** One armada row's verdict into the deploy's report, the evidence its task `kept` copied beside it; whether it is green:
- *  armada's own grade (`armadaRowVerdicts`), never its exit code alone. */
-/** A row's notices (`rowNotice`), each a notice of its own in the report. */
-function recordRowNotices(report: string, phase: string, what: string, notices: readonly string[] | undefined): void {
-  if (report !== '') for (const notice of notices ?? []) recordNotice(report, { phase, what, notice });
-}
-
-export function recordArmadaRow(report: string, gate: Gate, verdict: ArmadaRow | undefined, why: { readonly green: boolean; readonly found: string; readonly reproduce: string; readonly said: string; readonly kept?: string }): boolean {
-  if (report !== '' && gate.evidence !== undefined && why.kept !== undefined && verdict?.problem === undefined && (verdict?.artifacts?.length ?? 0) > 0) {
-    cpSync(join(why.kept, gate.evidence), join(report, gate.evidence), { recursive: true });
-  }
-
-  if (report !== '' && verdict !== undefined) recordTiming(report, { phase: gate.phase ?? 'source', what: gate.label, command: gate.run, seconds: verdict.seconds });
-
-  if (why.green && verdict !== undefined) {
-    console.log(`ok  ${gate.run}  (${verdict.seconds.toFixed(1)}s on armada, ${why.found})`);
-
-    recordRowNotices(report, gate.phase ?? 'source', gate.label, verdict.notices);
-
-    return true;
-  }
-
-  const ungraded = verdict === undefined || verdict.exitCode === 0 || verdict.problem !== undefined;
-  const found = ungraded ? `armada did not grade it: ${why.found}` : `red on armada, ${why.found}`;
-
-  console.error(`\nFAILED  ${gate.run}  ${found}`);
-
-  if (report !== '') {
-    recordRed(report, {
-      phase: gate.phase ?? 'source', what: gate.label, command: gate.run, verdict: ungraded ? 'not graded' : `exit ${String(verdict.exitCode)}`,
-      reproduce: why.reproduce, finding: found, output: verdict?.output ?? why.said.slice(-4000),
-    });
-  }
-
-  return false;
-}
-
-/**
- * A deploy wave's armada rows, one armada job at this exact SHA (`armadaPlan`) per phase and secret group, each row's
- * verdict into the deploy's report as one run here would put it. The rows that drive the deployment are a job apart from
- * the source rows, so the job's end is when the deployment's traffic ended. Answers the rows that are not green: red,
- * or never graded because the run could not grade them.
- */
-async function armadaPhase(rows: readonly Gate[], report: string, only?: string): Promise<PhaseJob> {
-  const groups = new Map<string, Gate[]>();
-
-  for (const gate of rows) {
-    const key = `${gate.phase ?? 'source'} ${secretGroup(gate)}`;
-
-    groups.set(key, [...groups.get(key) ?? [], gate]);
-  }
-
-  const jobs = await Promise.all([...groups.values()].map(async (group) => armadaPhaseJob([group[0]?.phase ?? 'source'], group, report, only)));
-  const drove = jobs.flatMap((job) => (job.drove === undefined ? [] : [job.drove]));
-
-  return { failed: jobs.flatMap((job) => job.failed), drove: drove.length === 0 ? undefined : Math.max(...drove) };
-}
-
-/** A phase's armada rows that went red, and when the last of its jobs that drove the deployment ended (ms). */
-interface PhaseJob {
-  readonly failed: readonly string[];
-  readonly drove: number | undefined;
-}
-
-/** One armada job of a phase's rows that share their own secrets; `only`, a `--deploy-rows` its plan narrows to. */
-async function armadaPhaseJob(phases: readonly DeployPhase[], rows: readonly Gate[], report: string, only?: string): Promise<PhaseJob> {
-  const sha = fullRevision();
-  const phase = phases.join(',');
-  const argv = [...armadaPhaseRun(phase, rows, sha), ...only === undefined ? [] : [`--deploy-rows=${only}`]];
-
-  console.log(`\n── armada: ${String(rows.length)} row(s) of ${phase} at ${sha.slice(0, 12)}, as one job: ${argv.slice(1).join(' ')}`);
-  const { answered, said } = await echoed(argv);
-  const returned = Date.now();
-  const graded = armadaReport(answered);
-  const reproduce = armadaReproduce(argv);
-
-  if (report !== '' && graded !== undefined && graded.job !== null) recordNotice(report, { phase: phases[0] ?? 'source', what: `armada job ${graded.job}`, notice: `the ${phase} rows armada ran, at ${sha}: their logs and outputs are in that job` });
-
-  // A narrowed job's plan named those units alone, so only they are graded.
-  const named = only === undefined ? undefined : deployRowsOf(only);
-
-  const failed = armadaRowVerdicts(rows, graded).filter(({ gate }) => named === undefined || named.includes(gate.run))
-    .filter(({ gate, verdict, green, found }) => !recordArmadaRow(report, gate, verdict, { green, found, reproduce, said, kept: graded?.artifacts[armadaTaskName(gate)] }))
-    .map(({ gate }) => gate.run);
-
-  return { failed, drove: jobDrove(rows, graded, returned) };
-}
-
-/** When a job of `rows` stopped driving the deployment (ms): its report's end, or with none the instant its run
- *  `returned`; undefined for a job none of whose rows drives it, such as the devbox contracts on their own Worker. */
-export function jobDrove(rows: readonly Gate[], graded: ArmadaReport | undefined, returned: number): number | undefined {
-  return rows.some(readsDeployment) ? graded?.status?.finishedAt ?? returned : undefined;
-}
-
-/** The runner grades the run and its rows; a row's problem belongs to that row, without parsing prose to find it. */
-export function armadaRowVerdicts(rows: readonly Gate[], graded: ArmadaReport | undefined): { readonly gate: Gate; readonly verdict: ArmadaRow | undefined; readonly green: boolean; readonly found: string }[] {
-  const reported = graded?.verdicts?.rows ?? [];
-
-  return rows.flatMap(armadaUnits).map((gate) => {
-    const verdict = reported.find((row) => row.name === gate.label);
-    const problem = verdict?.problem ?? (graded?.graded === 'not graded' ? graded.problems.join('; ') : undefined);
-
-    const found = graded === undefined ? '`armada run` wrote no report'
-      : [...graded.job === null ? [] : [`job ${graded.job}`], ...problem === undefined ? [] : [problem]].join('; ');
-
-    return { gate, verdict, green: graded !== undefined && graded.graded !== 'not graded' && verdict?.exitCode === 0, found };
-  });
-}
-
-/** CI's exact-SHA rows stay visible in the deploy's report, each by the name armada graded it by; a red is imported as
- *  red and never run until green. A row armada wrote for a task that ended before its verdict names no command, and
- *  its CI run is what reproduces it. */
-export function reportCIVerdicts(file: CIVerdictFile, url: string, report: string): boolean {
-  let green = true;
-
-  for (const row of file.rows) {
-    if (report !== '') recordTiming(report, { phase: 'ci', what: row.name, command: row.run, seconds: row.seconds });
-
-    recordRowNotices(report, 'ci', row.name, row.notices);
-
-    if (row.exitCode === 0) {
-      console.log('CI proved ' + row.name + ' on ' + file.sha + ' (' + url + ')');
-      continue;
-    }
-
-    green = false;
-    console.error('CI RED ' + row.name + ' — ' + url);
-
-    if (report !== '') recordRed(report, {
-      phase: 'ci', what: row.name, command: row.run, verdict: 'CI exit ' + String(row.exitCode),
-      finding: 'CI proved this row red on ' + file.sha + ': ' + url, reproduce: row.run ?? 'node_modules/.bin/armada run ' + file.sha, output: row.output,
-    });
-  }
-
-  if (report !== '') recordNotice(report, {
-    phase: 'ci', what: 'Source and push-tier rows',
-    notice: String(file.rows.length) + ' row verdicts taken from ' + url + ' for ' + file.sha + '; push-tier rows are proved by CI too, not repeated in this deploy checkout.',
-  });
-
-  return green;
-}
-
-/** The deploy's CI gate: the verdict armada stored for this exact revision, every row of it into the deploy's report.
- *  No verdict is a refusal, never a local rerun. */
-function ciVerdict(asked: string, sha: string, report: string): number {
-  if (asked !== sha) throw new Error('the deployed revision is not HEAD');
-  const file = armadaVerdict(root, sha);
-
-  if (file === null) throw new Error(`armada has no verdict for ${sha}; a push to next-rc or main proves it, or run \`bunx armada run ${sha}\``);
-
-  if (file.sha !== sha) throw new Error(`armada's verdict names ${file.sha}, not ${sha}`);
-
-  return reportCIVerdicts(file, 'armada verdict ' + sha.slice(0, 12), report) ? 0 : 1;
-}
-
 /** This program's options. `--run` is not one: everything after it is the command it wraps, split off unread. */
 const LADDER_OPTIONS = {
-  'ci-plan': { type: 'boolean' }, 'ci-verdict': { type: 'string' }, 'ci-costs': { type: 'string' }, 'ci-row': { type: 'string' },
-  'deploy-phase': { type: 'string' }, 'deploy-origin': { type: 'string' }, 'deploy-secrets': { type: 'string' }, 'deploy-fixture': { type: 'string' },
-  'deploy-rows': { type: 'string' },
-  tier: { type: 'string' }, gate: { type: 'string' }, changed: { type: 'string' }, verdicts: { type: 'string' },
-  artifacts: { type: 'string' }, skip: { type: 'string' }, 'no-cache': { type: 'boolean' }, serial: { type: 'boolean' },
-  matrix: { type: 'boolean' }, costs: { type: 'boolean' }, 'install-hooks': { type: 'boolean' }, 'audit-closure': { type: 'boolean' },
+  tier: { type: 'string' }, gate: { type: 'string' }, changed: { type: 'string' }, 'no-cache': { type: 'boolean' }, serial: { type: 'boolean' },
+  matrix: { type: 'boolean' }, 'install-hooks': { type: 'boolean' }, 'audit-closure': { type: 'boolean' },
 } as const;
 
 /** The command line, read once: this program's options, and `--run`'s command when it wraps one. */
@@ -4158,57 +3194,12 @@ function ladderArgs(argv: readonly string[]) {
   return { ...values, run: runAt === -1 ? undefined : argv.slice(runAt + 1) };
 }
 
-type LadderArgs = ReturnType<typeof ladderArgs>;
-
-/** What CI units are cut and weighed from: `ci-cost.json`, with the container runner's own measurements over it
- *  (`--ci-costs`, armada's timings). The plan and every task of one run are given the same file, so all cut the same
- *  units. */
-function ciPlanCosts(measured: string | undefined): HostedCosts {
-  const hosted = readHostedCosts();
-
-  return measured === undefined ? hosted : withRunnerCosts(hosted, parseRunnerTimings(readFileSync(measured, 'utf8')));
-}
-
-async function ciCommand(cli: LadderArgs): Promise<number | undefined> {
-  if (cli['ci-plan'] === true) {
-    const phases = phasesNamed(cli['deploy-phase']);
-
-    const only = cli['deploy-rows'] === undefined ? undefined : deployRowsOf(cli['deploy-rows']);
-
-    console.log(JSON.stringify(phases === undefined ? ciPlan(ciPlanCosts(cli['ci-costs'])) : armadaPlan(phases, { origin: cli['deploy-origin'], group: cli['deploy-secrets'] ?? '', fixture: cli['deploy-fixture'], only })));
-
-    return 0;
-  }
-
-  const asked = cli['ci-verdict'];
-
-  if (asked === undefined) return undefined;
-  const report = process.env['KINU_DEPLOY_REPORT'] ?? '';
-
-  try {
-    return ciVerdict(asked, fullRevision(), report);
-  } catch (cause) {
-    const found = cause instanceof Error ? cause.message : String(cause);
-
-    console.error('CI refused: ' + found);
-
-    if (report !== '') recordStep(report, { phase: 'ci', what: 'CI proof', finding: found });
-
-    return 1;
-  }
-}
 
 if (import.meta.main) {
   // Before any gate spawns: TMPDIR is a base name of every gate's environment (ladder-cache.ts), so each inherits it.
   if (process.env.TMPDIR === undefined && existsSync(SCRATCH_TMPDIR)) process.env.TMPDIR = SCRATCH_TMPDIR;
 
-  // Read, and deleted from the environment, before this process spawns anything: no row sees the bucket's credentials.
-  const remoteStore = fromEnvironment(process.env);
-
   const cli = ladderArgs(process.argv.slice(2));
-  const ciStatus = await ciCommand(cli);
-
-  if (ciStatus !== undefined) process.exit(ciStatus);
 
   // A CLOSED REPORTING CHANNEL IS NOT A FAILED TIER.
   //
@@ -4248,39 +3239,6 @@ if (import.meta.main) {
 
   if (cli.matrix === true) {
     printMatrix();
-    process.exit(0);
-  }
-
-  // The measured table as a reader sees it, heaviest first, with the two
-  // figures the wave admits against.
-  if (cli.costs === true) {
-    const plan = deployPlan();
-    const costs = readCosts();
-    const width = Math.max(...plan.map((row) => row.label.length));
-    console.log(`${costs.measuredAt}  ${costs.machine}`);
-    console.log(`${'row'.padEnd(width)}  thr   MiB      wall      cpu`);
-
-    for (const row of [...plan].sort((left, right) => right.rssMb - left.rssMb)) {
-      const cost = costs.rows[row.run];
-
-      if (cost === undefined) {
-        console.log(`${row.label.padEnd(width)}    -     -         -        -  unmeasured, runs alone`);
-        continue;
-      }
-
-      console.log(
-        `${row.label.padEnd(width)}  ${String(row.threads).padStart(3)}  ${String(row.rssMb).padStart(5)}  `
-        + `${cost.wallSeconds.toFixed(1).padStart(8)}s ${cost.cpuSeconds.toFixed(1).padStart(8)}s`,
-      );
-    }
-
-    const source = plan.filter((row) => row.phase === 'source');
-    console.log(
-      `\nsource wave: ${String(source.length)} rows, `
-      + `${String(source.reduce((sum, row) => sum + row.threads, 0))} threads and `
-      + `${String(source.reduce((sum, row) => sum + row.rssMb, 0))} MiB if every row ran at once; `
-      + `this box offers ${String(cpus().length)} threads`,
-    );
     process.exit(0);
   }
 
@@ -4324,7 +3282,7 @@ if (import.meta.main) {
     const tracked = trackedTestFiles();
 
     const gates = named === undefined
-      ? tierRun(tier)
+      ? gatesFor(tier)
       : LADDER.filter((gate) => gate.run === named);
 
     if (gates.length === 0) {
@@ -4376,138 +3334,53 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  // A changed run proves the native selection only; CI still runs every complete row.
+  // A changed run proves the native selection only; the `ci` tier runs every complete row.
   const changedFrom = cli.changed;
-  // `--deploy-phase=<phase>[,<phase>…]`: phases of the deploy, their plan rows through ONE wave, the way deploy.sh
-  // runs them. Every row runs to its end whatever goes red, so one run reports every red (L18).
-  const phaseAsked = cli['deploy-phase'];
-  const phasesAsked = phaseAsked?.split(',') ?? [];
-  const deployPhases = DEPLOY_PHASES.filter((candidate) => phasesAsked.includes(candidate));
-  const deployPhase = phaseAsked === undefined || deployPhases.length !== phasesAsked.length ? undefined : deployPhases;
-
-  const asked = (selectedGate === undefined || changedFrom !== undefined) && phaseAsked === undefined
-    ? cli.tier ?? (changedFrom === undefined ? undefined : 'commit')
-    : 'deploy';
-
+  const asked = selectedGate === undefined || changedFrom !== undefined ? cli.tier ?? (changedFrom === undefined ? undefined : 'commit') : selectedGate.tier;
   const tier = TIERS.find((candidate) => candidate === asked);
 
-  if (tier === undefined || changedFrom === '' || (changedFrom !== undefined && tier !== 'commit' && tier !== 'push') || (phaseAsked !== undefined && deployPhase === undefined)) {
+  if (tier === undefined || changedFrom === '' || (changedFrom !== undefined && tier !== 'commit' && tier !== 'push')) {
     console.error(
-      `usage: bun scripts/ladder.ts --tier=${TIERS.join('|')} [--no-cache] [--serial] | --gate <declared-command> | --deploy-phase=<${DEPLOY_PHASES.join('|')}>[,<phase>…] | --changed=<ref> [--tier=commit|push] | --audit-closure [--tier=<tier> | --gate <declared-command>] | --matrix | --costs | --install-hooks`,
+      `usage: bun scripts/ladder.ts --tier=${TIERS.join('|')} [--no-cache] [--serial] | --gate <declared-command> | --changed=<ref> [--tier=commit|push] | --audit-closure [--tier=<tier> | --gate <declared-command>] | --matrix | --install-hooks`,
     );
     process.exit(2);
   }
 
   const repo = repoAt(root, (run, files) => claims(run, files));
-  // `--deploy-rows`: a deploy runs those rows of the phase again, once (the owner: "Flakes: rerun, don't chase").
-  const onlyRows = cli['deploy-rows'] === undefined ? undefined : deployRowsOf(cli['deploy-rows']);
-  const unrun = deployPhase === undefined || onlyRows === undefined ? [] : unrunRows(deployPhase, onlyRows);
-
-  if (unrun.length > 0) {
-    console.error(`ladder --deploy-rows: ${deployPhase?.join(',') ?? ''} runs no row ${unrun.join('; ')}, so none is run again`);
-    process.exit(2);
-  }
-
-  const phaseRows = deployPhase === undefined ? undefined : phaseWave(deployPhase, withResourceCosts(readCosts(), deployOrder().filter(readsDeployment).map((gate) => gate.run)))
-    .filter(({ gate }) => onlyRows === undefined || armadaUnits(gate).some((unit) => onlyRows.includes(unit.run)));
-
-  const phaseGates = phaseRows === undefined ? tierRun(tier) : localDeployGates(phaseRows.map(({ gate }) => gate));
-  // A deploy phase's armada rows run there, as one job at this exact SHA; only what measures this machine runs here.
-  const armadaRows = deployPhase === undefined || selectedGate !== undefined ? [] : phaseGates.filter(onArmada);
-  const declared = selectedGate === undefined ? phaseGates.filter((gate) => !armadaRows.includes(gate)) : [selectedGate];
-
-  const verdictPath = cli.verdicts;
-
-  if (verdictPath !== undefined && Bun.spawnSync(['git', 'status', '--porcelain'], { cwd: root, stdout: 'pipe' }).stdout.toString().trim() !== '') {
-    throw new Error('CI row verdicts require a clean full SHA; commit the tree first');
-  }
-
-  const costs = ciPlanCosts(cli['ci-costs']);
-  // `--ci-row`: one CI unit, as the container runner runs them, each in its own task.
-  const ciRow = cli['ci-row'];
-
-  // A deploy phase's armada job runs its rows the same way (`armadaPlan`).
-  const rowGate = ciRow === undefined ? undefined
-    : ciUnits(costs).find((unit) => unit.gate.run === ciRow)?.gate ?? LADDER.filter(onArmada).flatMap(armadaUnits).find((gate) => gate.run === ciRow);
-
-  if (ciRow !== undefined && (tier !== 'ci' || rowGate === undefined)) throw new Error('unknown CI row or a non-CI tier: ' + ciRow);
-
-  const evidenceDir = rowGate !== undefined && onArmada(rowGate) ? adoptDeployEntry(rowGate) : undefined;
-  // The task's own artifacts directory (`.armada.json`'s `{artifacts}`), which armada keeps and hands the run back.
-  const artifactsDir = cli.artifacts;
-  const evidence = evidenceDir === undefined || artifactsDir === undefined ? undefined : { dir: evidenceDir, artifacts: artifactsDir };
-
-  const chosen = rowGate === undefined ? declared : [rowGate];
+  const declared = selectedGate === undefined ? gatesFor(tier) : [selectedGate];
   const tracked = trackedTestFiles();
   const changedByRun = new Map<string, Gate>();
 
   if (changedFrom !== undefined) {
-    for (const gate of tierRun('ci').filter((row) => (row.phase ?? 'source') === 'source' && (selectedGate === undefined || row.run === selectedGate.run))) {
+    for (const gate of gatesFor('ci').filter((row) => selectedGate === undefined || row.run === selectedGate.run)) {
       const selected = changedTestGate(gate, changedFrom, tracked);
 
       if (selected !== undefined) changedByRun.set(gate.run, selected);
     }
   }
 
-  const gates = changedFrom === undefined ? chosen : [...chosen.filter((gate) => !changedByRun.has(gate.run)), ...changedByRun.values()];
-
-  const sourceRow = rowGate !== undefined && !['preflight', 'upload'].includes(rowGate.phase ?? 'source');
-
-  if (sourceRow) {
-    // This runner's prerequisite, not another source verdict or another row in the collected proof.
-    const ready = await runUnderDeadline({ argv: ['bun', 'scripts/preflight.ts'], cwd: root, seconds: GATE_DEADLINE_SECONDS, label: 'Runner preflight', stdio: 'inherit' });
-
-    if (ready.exitCode !== 0) process.exit(ready.exitCode);
-  }
-
-  let name = `--tier=${tier}`;
-
-  if (deployPhase !== undefined) name = `--deploy-phase=${deployPhase.join(',')}`;
-
-  if (changedFrom !== undefined) name = `--changed=${changedFrom}`;
+  const gates = changedFrom === undefined ? declared : [...declared.filter((gate) => !changedByRun.has(gate.run)), ...changedByRun.values()];
+  const name = changedFrom === undefined ? `--tier=${tier}` : `--changed=${changedFrom}`;
 
   const measured = assertMeasured(`ladder ${name}`, [
-    ['gates in this tier', gates.length + armadaRows.length],
-    ['gates in the deploy plan', deployOrder().length],
+    ['gates in this tier', gates.length],
+    ['gates in the ladder', LADDER.length],
   ]);
-
-  // A deploy's one failure report (scripts/deploy-report.ts), which deploy.sh opens and names: every red of a deploy
-  // phase goes into it. Only a deploy phase writes there, never a tier some row of the deploy runs inside it.
-  const report = deployPhase === undefined ? '' : process.env['KINU_DEPLOY_REPORT'] ?? '';
-
-  // `--skip=<why>` with `--deploy-phase`: the deploy cannot run these rows (after a failed upload, nothing that reads
-  // the deployment can test this build), so each is named, not run, and why, in its report.
-  const skipWhy = cli.skip;
-
-  if (skipWhy !== undefined && deployPhase !== undefined) {
-    for (const gate of [...gates, ...armadaRows]) {
-      console.log(`not run  ${gate.run}  — ${skipWhy}`);
-
-      if (report !== '') recordSkipped(report, { phase: gate.phase ?? 'source', command: gate.run, why: skipWhy });
-    }
-
-    process.exit(0);
-  }
 
   // THE INSTALLED TREE. Every row runs on `node_modules` and the cache below stands `bun.lock` in for it, so a tree
   // that drifted from the lock makes every verdict here, fresh or recorded, one about packages the lock does not
-  // name. The deploy runs each gate through this path, its preflight first, so it stops there.
+  // name.
   const drifted = installDrift(root);
 
   if (drifted.length > 0) {
-    const found = driftFinding(drifted);
-
-    console.error(found);
-
-    if (report !== '') recordStep(report, { phase: deployPhase?.join(',') ?? '', what: 'the installed tree', finding: found });
-
+    console.error(driftFinding(drifted));
     process.exit(1);
   }
 
   // A ladder is a description; something has to make it true. This repo has
   // shipped seven gates that existed and were not wired, so the ladder states
   // whether its own two cheapest tiers actually execute rather than leaving
-  // that green by absence. It is a report, not a verdict: a CI or deploy
+  // that green by absence. It is a report, not a verdict: a release
   // checkout never commits, so an uninstalled hook there is not a fault, and a
   // gate that fails for a non-fault is a gate that gets weakened.
   const configured = Bun.spawnSync(['git', 'config', '--get', 'core.hooksPath'], {
@@ -4533,14 +3406,10 @@ if (import.meta.main) {
   // quiet one. A derived gate runs under exactly the environment its key
   // hashes, cache or `--no-cache`, so a recorded verdict and a fresh one are
   // taken in one environment.
-  const caching = cacheEnabled({ hammer: rowGate?.phase === 'hammer', noCache: cli['no-cache'] === true });
-  const remote = caching ? remoteStore : undefined;
+  const caching = cli['no-cache'] !== true;
   const tools = toolVersions(root, await pathNodeVersion());
   const store = storeAt(ladderCacheDirectory());
   const revision = fullRevision();
-  const ciRows: CIVerdict[] = [];
-
-  if (verdictPath !== undefined) writeVerdicts(verdictPath, { sha: revision, part: 'all', rows: [] });
   const skipped: string[] = [];
   const uncached: string[] = [];
   const recorded: string[] = [];
@@ -4563,24 +3432,9 @@ if (import.meta.main) {
     }
 
     const argv = missing === undefined ? undefined : [...(missing[0]?.argv.slice(0, -1) ?? []), ...missing.flatMap((proof) => proof.argv.slice(-1))];
-    let plan = caching && !nativeChanged ? planGate({ run: gate.run, inputs: gate.inputs, repo, tools, store }) : undefined;
-
-    // A proof an earlier container recorded, under the same closure key, copied in only when its HMAC checks.
-    if (plan?.kind === 'miss' && remote !== undefined) {
-      const pulled = await remote.pull(plan.key, store);
-      const stored = store.lookup(plan.key);
-
-      if (stored.kind === 'entry') plan = { kind: 'hit', key: plan.key, entry: stored.entry, closure: plan.closure };
-      else if (pulled.kind !== 'absent') notes.add(`${gate.run}: the bucket's proof under ${plan.key.slice(0, 12)} is ${'why' in pulled ? `unreachable (${pulled.why})` : pulled.kind}, so it runs`);
-    }
+    const plan = caching && !nativeChanged ? planGate({ run: gate.run, inputs: gate.inputs, repo, tools, store }) : undefined;
 
     if (plan?.kind === 'hit') {
-      // A reused CI verdict names the revision that proved it, and carries the file walls that proof measured.
-      if (verdictPath !== undefined) {
-        ciRows.push({ name: gate.label, run: gate.run, exitCode: 0, seconds: plan.entry.seconds, output: '', timings: plan.entry.timings, cached: plan.entry.revision });
-        writeVerdicts(verdictPath, { sha: revision, part: 'all', rows: ciRows });
-      }
-
       console.log(`\n── ${tier} ${String(index + 1)}/${String(gates.length)}: ${gate.run}`);
       console.log(
         `skip  ${gate.run}  hit ${plan.key.slice(0, 12)}, proved green on ${plan.entry.revision} `
@@ -4594,20 +3448,13 @@ if (import.meta.main) {
       closure: plan?.closure ?? deriveClosure(gate.run, gate.inputs, repo) });
   }
 
-  // THE WAVE. With more than one gate to run, a tier or a deploy phase admits them through `tierWave` (the measured
-  // costs, the box's caps and the one-at-a-time browser lane), each gate's output printed whole when it ends; in a
-  // tier, a gate that declares a phase runs alone first, as the deploy's preflight does. One gate, or `--serial`, runs
-  // in order with its output live, which is how `--gate` reads it.
+  // THE WAVE. With more than one gate to run, a tier admits them through `tierWave` (the measured costs, the box's caps
+  // and the one-at-a-time browser lane), each gate's output printed whole when it ends; a gate that runs alone goes
+  // first. One gate, or `--serial`, runs in order with its output live, which is how `--gate` reads it.
   const concurrent = pending.length > 1 && cli.serial !== true;
-  let stdio: 'inherit' | 'pipe' | 'tee' = 'inherit';
-  // A CI row reports its output and each file's seconds in its verdict file.
-  const verdictRows = rowGate !== undefined;
-
-  if (concurrent) stdio = 'pipe';
-  else if (deployPhase !== undefined || verdictRows) stdio = 'tee';
   const failed: string[] = [];
-  // A tier stops launching at its first red: the fastest path to a finding. A deploy phase never does (L18).
-  const stopped = (): boolean => deployPhase === undefined && failed.length > 0;
+  // A tier stops launching at its first red: the fastest path to a finding.
+  const stopped = (): boolean => failed.length > 0;
 
   // A red run ends here, naming every gate that failed: the reds of a wave are spread over its output.
   const finish = (): void => {
@@ -4616,14 +3463,9 @@ if (import.meta.main) {
     process.exit(1);
   };
 
-  // What each row of a deploy phase is doing while it runs, beside the report (scripts/deploy-live.ts).
-  const live = deployPhase === undefined || report === '' ? undefined : openDeployLive(report, deployPhase.join(','));
-
-  /** One row outcome: its wall for the report, its verdict for the terminal, and every red's evidence. */
-  const reportOutcome = (gate: (typeof pending)[number]['gate'], outcome: Awaited<ReturnType<typeof runUnderDeadline>>, notices: readonly string[]): boolean => {
-    if (report !== '') recordTiming(report, { phase: gate.phase ?? 'source', what: gate.label, command: gate.run, seconds: outcome.seconds, silence: outcome.longestSilence });
-
-    recordRowNotices(report, gate.phase ?? 'source', gate.label, notices);
+  /** One row's outcome on the terminal, its notices beside its verdict; whether it is green. */
+  const reportOutcome = (gate: Gate, outcome: Awaited<ReturnType<typeof runUnderDeadline>>, notices: readonly string[]): boolean => {
+    for (const notice of notices) console.log(`notice: ${gate.label}: ${notice}`);
 
     if (outcome.exitCode === 0) {
       console.log(`ok  ${gate.run}  (${outcome.seconds.toFixed(1)}s, silent at most ${outcome.longestSilence.toFixed(1)}s)`);
@@ -4633,8 +3475,6 @@ if (import.meta.main) {
 
     const hung = outcome.exitCode === DEADLINE_EXIT_CODE;
 
-    // What went wrong, said once for the terminal, where the row's output is just above, and once for the report,
-    // which quotes the output's tail below the finding and keeps the whole of it in a log.
     const found = hung
       ? `the run hung: it wrote nothing for the row's ${String(gate.deadline?.seconds ?? GATE_DEADLINE_SECONDS)}s bound and was killed`
       : ranRed(outcome.leftovers);
@@ -4649,20 +3489,8 @@ if (import.meta.main) {
     }));
     failed.push(gate.run);
 
-    // Under a deploy, into its one failure report, with the row's whole output.
-    if (report !== '') {
-      recordRed(report, {
-        phase: gate.phase ?? 'source', what: gate.label, command: gate.run,
-        verdict: outcome.exitCode === DEADLINE_EXIT_CODE ? 'killed: silent for its bound' : `exit ${String(outcome.exitCode)}`,
-        reproduce: gate.run, finding: found, output: `${outcome.stdout}${outcome.stderr}`,
-      });
-    }
-
     return false;
   };
-
-  /** A CI row's file walls, which its recorded proof keeps for a later hit's coverage. */
-  const ciTimings = (path: string) => (verdictRows ? readFileTimings(path) : undefined);
 
   const runPending = async (entry: (typeof pending)[number]): Promise<void> => {
     const { index, gate, plan, closure, proofs } = entry;
@@ -4693,9 +3521,8 @@ if (import.meta.main) {
 
     if (!concurrent) console.log([header, ...lines].join('\n'));
 
-    const timingPath = resolve(root, 'bench-artifacts/ci/file-' + String(index) + '.json');
-    const noticesPath = resolve(root, 'bench-artifacts/ci/notices-' + String(index) + '.txt');
-    const argv = entry.argv === undefined ? rowArgv(gate, tracked, deployPhase !== undefined, verdictRows ? timingPath : undefined) : [...entry.argv];
+    const noticesPath = resolve(root, 'bench-artifacts/ladder/notices-' + String(index) + '.txt');
+    const argv = entry.argv === undefined ? runnableArgv(gate.run, tracked) : [...entry.argv];
 
     rmSync(noticesPath, { force: true });
     mkdirSync(dirname(noticesPath), { recursive: true });
@@ -4709,19 +3536,13 @@ if (import.meta.main) {
       argv, cwd: root,
       seconds: gate.deadline?.seconds ?? GATE_DEADLINE_SECONDS, label: gate.label,
       env,
-      stdio,
-      status: live?.started(gate.label),
+      stdio: concurrent ? 'pipe' : 'inherit',
     });
 
     if (concurrent) await writeFully(process.stdout, `${[header, ...lines, `${outcome.stdout}${outcome.stderr}`.trimEnd()].join('\n')}\n`);
     const { seconds } = outcome;
 
     const notices = rowNotices(noticesPath);
-
-    if (verdictPath !== undefined) {
-      ciRows.push(ciVerdictRow(gate, { ...outcome, seconds, notices }, readFileTimings(timingPath), evidence));
-      writeVerdicts(verdictPath, { sha: revision, part: 'all', rows: ciRows });
-    }
 
     if (reportOutcome(gate, outcome, notices)) {
       if (proofs !== undefined) {
@@ -4737,57 +3558,14 @@ if (import.meta.main) {
       const proofRecorded = plan?.kind === 'miss' && recordProof(
         plan,
         { run: gate.run, inputs: gate.inputs, repo: repoAt(root, (run, files) => claims(run, files)), tools, store },
-        { seconds, revision, timings: ciTimings(timingPath) },
+        { seconds, revision },
       );
 
-      if (proofRecorded) {
-        recorded.push(gate.run);
-        await carryProof(remote, { run: gate.run, key: plan.key, store, notes });
-      }
-
-      return;
+      if (proofRecorded) recorded.push(gate.run);
     }
   };
 
-  // The phase's armada job runs beside the rows here, and its reds join theirs before the phase ends.
-  const armadaJob = armadaRows.length === 0 ? undefined : armadaPhase(armadaRows, report, cli['deploy-rows']);
-
-  if (phaseRows !== undefined) {
-    // A deploy phase is one wave of its plan rows: the phase's barrier is this process ending.
-    const caps = waveCaps();
-    const lanes = phaseRows.filter(({ row }) => row.shared !== 'none').length;
-
-    console.log(
-      `\nladder ${name}: ${String(pending.length)} gate(s) to run within ${String(caps.threads)} threads and `
-      + `${String(caps.rssMb)} MiB of measured cost, `
-      + 'every gate to its end whatever goes red',
-    );
-
-    if (lanes > 0) console.log(`  ${String(lanes)} of the phase's gates hold a shared resource and run one at a time`);
-
-    // A row that reads the deployment with no figure yet takes the whole box ({@link deployPlan}): this deploy is
-    // where it can be measured, and its report says how.
-    for (const { gate, row } of phaseRows) {
-      if (row.threads !== Number.POSITIVE_INFINITY) continue;
-      const measure = measuringCommand(gate.run, process.env['KINU_ORIGIN'] ?? '<origin>');
-
-      console.log(`  ${gate.label} has no measured cost, so it runs alone; measure it: ${measure}`);
-
-      if (report !== '') {
-        recordNotice(report, {
-          phase: gate.phase ?? 'source', what: gate.label,
-          notice: `no measured cost, so it ran alone with the whole box. Measure it against this deployment and commit scripts/gate-cost.json: ${measure}`,
-        });
-      }
-    }
-
-    // One gate, or `--serial`, runs with its output live, so nothing may run beside it: under caps of nothing the
-    // wave admits a row only when none runs.
-    await tierWave(
-      pending.flatMap((entry) => phaseRows.filter(({ gate }) => gate === entry.gate).map(({ row }) => ({ entry, row }))),
-      runPending, stopped, concurrent ? caps : { threads: 0, rssMb: 0 },
-    );
-  } else if (concurrent) {
+  if (concurrent) {
     const schedule = tierSchedule(pending.map((entry) => entry.gate));
     const entriesOf = (section: readonly Gate[]) => pending.filter((entry) => section.includes(entry.gate));
 
@@ -4809,22 +3587,6 @@ if (import.meta.main) {
       finish();
     }
   }
-
-  // The wave's traffic to the deployment ended when the last row that drove it did: its telemetry window ends there,
-  // and so does the clock its settling reads keep (`prod-logs.ts version --until`).
-  const droveHere = deployPhase?.includes('post-publish') === true && pending.some(({ gate }) => readsDeployment(gate)) ? Date.now() : undefined;
-  const phaseJob = armadaJob === undefined ? undefined : await armadaJob;
-
-  failed.push(...phaseJob?.failed ?? []);
-  const drove = [droveHere, deployPhase?.includes('post-publish') === true ? phaseJob?.drove : undefined].flatMap((at) => (at === undefined ? [] : [at]));
-
-  if (report !== '' && drove.length > 0) recordMarkAt(report, 'traffic', Math.max(...drove));
-
-  // The phase ran to its verdict, green or red: a runner that ends without this mark (a signal, a crash) may have left a
-  // row unreported, whatever it recorded before (deploy.sh `phase_ended`).
-  if (report !== '' && deployPhase !== undefined) recordMarkAt(report, `${deployPhase.join(',')}-ended`, Date.now());
-
-  finish();
 
   if (caching) {
     console.log(

@@ -77,8 +77,7 @@
  *
  * NOT A GATE, and deliberately not wired into any tier: it mutates the working
  * tree, it costs minutes, and its output is a reading list rather than a
- * verdict. `scripts/nightly-sweeps.ts` runs it each night on armada, a shard of the sample per part, each part in a
- * worktree of its own inside its container.
+ * verdict.
  *
  *   bun scripts/mutation-pilot.ts --list        # the pool and the sample, running nothing
  *   bun scripts/mutation-pilot.ts               # the budget, killed/survived

@@ -1,7 +1,4 @@
-// The eval run's first step (`bun run evals`), once per run before any task file loads: every `eval-` workspace on the
-// run's account that no run still marks live is deleted (`evals/src/sweep.ts`). Every task file
-// runs at once, so a sweep in each file's `beforeAll` swept one account nine times at once: on 2026-10-01 eight of them
-// were refused the same first delete, threw, and skipped every trial of their tasks. A delete the deployment fails is
+// By hand: every `eval-` workspace on the eval account that no run still marks live is deleted (`evals/src/sweep.ts`). A delete the deployment fails is
 // printed with its reason and the run goes on; an account that cannot be listed fails the run here, loudly.
 //   bun evals/scripts/sweep.ts
 import { deleteWorkspace, listWorkspaces } from '../src/workspace-roster';

@@ -16,8 +16,8 @@
   "files": {
     "Cargo.toml": "e1a269141da13953785f1fbaa6a18edb10cf644fdc9a710858ac02f31e426f83",
     "Cargo.lock": "42b0f84a3a09ad9cca1e51c35fb750d6fff123ce5c27f99996ced24c98d22109",
-    "tools-setup.sh": "9e62cad1e3445a6e18d3edf00d553fff8eb2036b4df980463d2ccfef3d52817b",
-    "tools-build.sh": "3c301a53661845a20b5f8492b177c99b0ec8616855163bb676db55eb2794448f",
+    "tools-setup.sh": "0ee3b1519607bec371053b306e541e413228d60c0a2a479d1b0213357260bcc7",
+    "tools-build.sh": "7a25bcf9ae2f197a1158554a0caf3eaa9dda332d9cc4b52521a3fb4503aef793",
     "src/index.rs": "e26e54ebcc3893d7ba84470512bde960e239aec9ea7c89b05dd66992417961d7",
     "src/main.rs": "33f3e577afdc3e4d498c6a3e14e0c3e157059413c0df7f5c0ac596da117cd240",
     "src/model.rs": "e9b63e77435ea4060ecaad9684a98b5a72fb7c9187747331243d9d3f111daea6",
@@ -33,9 +33,8 @@
     "components": "rustc, cargo and rust-std for x86_64-unknown-linux-gnu and x86_64-unknown-linux-musl from static.rust-lang.org, each pinned by sha256 in tools-setup.sh"
   },
   "build": {
-    "base": "cloudflare/debian-trixie",
+    "base": "debian:trixie",
     "debian": "snapshot.debian.org 20261002T000000Z",
-    "where": "armada recipe: tools-setup.sh as root, tools-build.sh as the user",
-    "job": "20261102075539-4c9cfb21"
+    "where": "a container on the machine that builds it: tools-setup.sh as root, tools-build.sh as the user"
   }
 }

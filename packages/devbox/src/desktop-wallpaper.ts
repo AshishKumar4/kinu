@@ -1,4 +1,13 @@
 /**
+ * The desktop's look (D88): its ground falls from `background` at the top to `foot` and glows in `glow` from below the
+ * panel; the panel and the windows' frames are the same warm darks, and the open window carries `glow` under its task.
+ */
+export const DESKTOP_COLOURS = { background: '#0F0D0B', foot: '#141110', glow: '#E0A458', panel: '#141110' } as const;
+
+/** The panel's height, which the glow rises over. */
+export const DESKTOP_PANEL_HEIGHT = 36;
+
+/**
  * The desktop's wallpaper (D88, D96): a Python program the desktop's start writes into the box and runs once per X
  * server. Pillow composes the picture at the screen's own size, rsvg-convert draws the mark from the SVG the box's
  * class passes, and xwallpaper sets it on the root, where the server keeps it. KasmVNC has RandR and no Xinerama:

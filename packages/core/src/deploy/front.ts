@@ -4,7 +4,7 @@
  * self-hosted deploy (steps.ts) alike; it holds no secret.
  */
 
-/** The front of kinu.run's and staging's own main Worker (scripts/promote.ts), deployed by wrangler. */
+/** The front of kinu.run's own main Worker (scripts/release.ts), deployed by wrangler. */
 export function frontWorkerName(main: string): string {
   return `${main}-front`;
 }

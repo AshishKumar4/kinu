@@ -22,7 +22,8 @@ for the records' paths.
 Build: `cargo build --release --locked`. Test: `cargo test --locked`.
 The tools stage uses the pinned Rust Alpine builder to produce a static musl
 binary for the official trixie base. It also builds the deterministic offline
-tools tarball pinned in `upstream.json` (D66). No local runtime image is built:
+tools tarball pinned in `upstream.json` (D66), in a container on this machine's
+Docker. The same tree gives the same bytes (2026-12-23):
 
 ```sh
 bun scripts/devbox-tools.ts build

@@ -93,8 +93,7 @@ export type Reset = v.InferOutput<typeof ResetSchema>;
 /** The newest reset, beside `resets/<tag>.json`: what a rollback must not cross. */
 export const LATEST_RESET_KEY = 'resets/latest.json';
 
-/** What staging's upgrade fixtures expect to find (scripts/upgrade-fixtures.ts). A full reset deletes it with the
- *  accounts that held them, so the deploy after it seeds them anew, on purpose. */
+/** What a deployment's upgrade fixtures expect to find. A full reset deletes it with the accounts that held them. */
 export const UPGRADE_ANCHOR_KEY = 'upgrade-fixtures/manifest.json';
 
 /** The words a production reset is confirmed with. */
@@ -151,7 +150,7 @@ export const BuiltClassesSchema = v.looseObject({
 });
 
 /**
- * The build as a version can be uploaded before the reset (deploy.sh step 2a), and the classes left out of it: each
+ * The build as a version can be uploaded before the reset, and the classes left out of it: each
  * Durable Object class the target does not bind yet, with every binding, export and container that names it. Wrangler
  * provisions a declared class when a version is deployed, and refuses an upload that binds one before ("the namespace
  * must exist before a binding can reference it", rc28's MailNameDO and MailboxDO, 2026-10-20). What the upload reads is
@@ -701,8 +700,8 @@ async function schemaChangeOf(environment: InfraEnvironment): Promise<number> {
 const PASS_TTL_SECONDS = 6 * 60 * 60;
 
 /** The deployment as the walk reaches it: Cloudflare's object lists, its AUTH_KV, and its `/ops` routes. The version
- *  the deploy uploaded, and how long an older one may still answer, come from deploy.sh (`KINU_VERSION`,
- *  `KINU_PROPAGATION_SECONDS`), so the walk waits on the version as its smoke test does; run by hand, any answers. */
+ *  the deploy uploaded, and how long an older one may still answer, come from `KINU_VERSION` and
+ *  `KINU_PROPAGATION_SECONDS`; with neither, any answers. */
 function tablesTarget(environment: InfraEnvironment, config: DeployedConfig): TablesTarget {
   const site = origin(config);
   const account = requireCloudflareAccountId();
@@ -889,7 +888,7 @@ function tablesRecordPut(config: DeployedConfig): ResetTarget['putRecord'] {
   return (key, file) => { run(['r2', 'object', 'put', `${releases}/${key}`, '--file', file, '--content-type', 'application/json', '--remote']); };
 }
 
-/** The build's version for deploy.sh's pre-reset validation, written to `out`, and the classes it leaves out, said. */
+/** The build's version for a validation before a reset, written to `out`, and the classes it leaves out, said. */
 function validationCommand(environment: InfraEnvironment, [built, out, ...extra]: readonly string[], scratch: string): number {
   if (built === undefined || out === undefined || extra.length > 0) {
     console.error('usage: bun scripts/reset.ts validation <environment> <built-config> <out>');

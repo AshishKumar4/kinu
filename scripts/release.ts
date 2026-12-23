@@ -22,6 +22,7 @@ import type { Page } from 'puppeteer';
 import * as v from 'valibot';
 import { BuildStampSchema } from '@kinu.run/core';
 import { EVAL_DEPLOYMENT_ORIGIN, evalWebIdentityEnv } from '@kinu.run/test-utils';
+import { frontWorkerName } from '../packages/core/src/deploy/front';
 import { signedInPage } from '../evals/src/browser';
 import { REPO_ROOT as ROOT } from './repo-root';
 import { withTestChrome } from './test-chrome';
@@ -32,7 +33,7 @@ const DOWNLOADS = join(BACKEND, 'dist', 'client', 'downloads');
 
 const APP = 'kinu';
 
-const FRONT = 'kinu-front';
+const FRONT = frontWorkerName(APP);
 
 const ORIGIN = EVAL_DEPLOYMENT_ORIGIN;
 

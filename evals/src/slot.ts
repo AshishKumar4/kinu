@@ -3,7 +3,7 @@
 // 2026-10-01 trials sharing eval-service listed each other as peers and messaged each other.
 //
 // A trial's slot is its place in the run's whole matrix: every runner file, sorted, then model, arm and
-// trial, from the first account of the block its run leased (scripts/evals-lease.ts). Each worker process works it out
+// trial, from the first account of the block its run leased (lease.ts). Each worker process works it out
 // alone, two trials of a run never share one, and two open runs never hold one block. Before a trial opens, its
 // account is checked: a workspace another run marks live means the slot is taken, one a stopped run left is deleted,
 // and a row the trial could inherit stops it, named.
@@ -16,13 +16,13 @@ import { evalWorkspaceStem } from '@kinu.run/test-utils';
 import { deleteWorkspace, listWorkspaces, webHeaders } from './workspace-roster';
 import type { EvalMatrix } from './config';
 import type { EvalTarget } from './workspace-roster';
-import { halfOf, type TrialLease } from './lease';
+import type { TrialLease } from './lease';
 
 /** A trial's place in its run. */
 export type TrialPlace = {
   readonly taskFiles: readonly string[];
   readonly task: string;
-  readonly matrix: Pick<EvalMatrix, 'models' | 'arms' | 'trials' | 'firstSlot' | 'sequence'>;
+  readonly matrix: Pick<EvalMatrix, 'models' | 'arms' | 'trials' | 'firstSlot'>;
   readonly model: string;
   readonly arm: string;
   readonly trial: number;
@@ -31,40 +31,18 @@ export type TrialPlace = {
 /** The trial's own account, `trial-<n>`. */
 export function trialSlot(place: TrialPlace): EvalAccount {
   const files = [...place.taskFiles].sort();
-  const { models, arms, trials, firstSlot, sequence } = place.matrix;
-  // A sequence's tasks share their model, arm and trial's account; otherwise each task has its own.
-  const taskAt = sequence ? 0 : files.indexOf(place.task);
-  const tasks = sequence ? 1 : files.length;
+  const { models, arms, trials, firstSlot } = place.matrix;
 
   if (!files.includes(place.task)) throw new Error(`runner ${place.task} has no place in the run's matrix`);
-  const needed = tasks * models.length * arms.length * trials;
-  const [low, high] = halfOf(firstSlot > EVAL_TRIAL_ACCOUNTS / 2);
-  const slot = firstSlot - 1 + ((taskAt * models.length + models.indexOf(place.model)) * arms.length + arms.indexOf(place.arm)) * trials + place.trial;
+  const needed = files.length * models.length * arms.length * trials;
+  const slot = firstSlot - 1 + ((files.indexOf(place.task) * models.length + models.indexOf(place.model)) * arms.length + arms.indexOf(place.arm)) * trials + place.trial;
   const account = parseEvalAccount(`trial-${String(slot)}`);
 
-  if (firstSlot - 1 + needed > high || account === null) {
-    throw new Error(`the run's matrix needs ${String(needed)} trial accounts from trial-${String(firstSlot)}, and its half of a deployment's has trial-${String(low)} to trial-${String(high)}`);
+  if (firstSlot - 1 + needed > EVAL_TRIAL_ACCOUNTS || account === null) {
+    throw new Error(`the run's matrix needs ${String(needed)} trial accounts from trial-${String(firstSlot)}, and a deployment has trial-1 to trial-${String(EVAL_TRIAL_ACCOUNTS)}`);
   }
 
   return account;
-}
-
-/** A run's block of trial accounts on the deployments it drives, as its armada job's label claims it: with the run's
- *  lease (evals/src/lease.ts), one of the two facts that keep a block from every other run. */
-export type SlotClaim = { readonly first: number; readonly last: number; readonly hosts: readonly string[] };
-
-/** The label an eval run's armada job carries: its definitions and the block it runs on, read back by {@link claimOf}. */
-export function claimLabel(sha: string, claim: SlotClaim): string {
-  return `evals ${sha.slice(0, 12)} slots ${String(claim.first)}-${String(claim.last)} on ${claim.hosts.join(',')}`;
-}
-
-const CLAIM = /\bslots (\d+)-(\d+) on (\S+)$/u;
-
-/** The block a job's label claims, or null for a job that claims none. */
-export function claimOf(label: string): SlotClaim | null {
-  const [, first, last, hosts] = CLAIM.exec(label) ?? [];
-
-  return first === undefined || last === undefined || hosts === undefined ? null : { first: Number(first), last: Number(last), hosts: hosts.split(',') };
 }
 
 /** Every trial account a matrix uses: the ones a deploy gives the eval provider keys. */
@@ -129,12 +107,10 @@ export async function deletionsLanded(target: EvalTarget, deleted: boolean): Pro
 
 /**
  * Make `target`'s trial account its trial's own before the trial opens on it. A live workspace named for this trial
- * (`subject`) is its own earlier attempt, which armada ran again once it lost it: the account is the trial's alone in
- * its run's leased block, so the retry takes it back as it does a stopped run's. Any other live workspace is another
- * run's, and stops it. A task of a sequence opens on the rows its sequence's earlier tasks left; the sequence's account
- * was checked once, before its first task (scripts/evals-map.ts).
+ * (`subject`) is its own earlier attempt: the account is the trial's alone in its run's leased block, so the retry takes
+ * it back as it does a stopped run's. Any other live workspace is another run's, and stops it.
  */
-export async function prepareTrialAccount(target: EvalTarget, now: number, trial: { readonly subject?: string; readonly sequence: boolean } = { sequence: false }): Promise<void> {
+export async function prepareTrialAccount(target: EvalTarget, now: number, trial: { readonly subject?: string } = {}): Promise<void> {
   const workspaces = await listWorkspaces(target.origin, target.identity);
   const own = trial.subject === undefined ? null : evalWorkspaceStem(trial.subject);
   const live = workspaces.find((workspace) => now - workspace.lastVisited < EVAL_WORKSPACE_LEASE_MS && (own === null || !workspace.name.startsWith(own)));
@@ -146,7 +122,6 @@ export async function prepareTrialAccount(target: EvalTarget, now: number, trial
 
   for (const { name } of workspaces) await deleteWorkspace(target.origin, target.identity, name);
 
-  if (trial.sequence) return;
   const read = await deletionsLanded(target, workspaces.length > 0);
 
   if ('why' in read) throw new Error(`${accountOf(target)}: ${read.why}`);
@@ -154,7 +129,7 @@ export async function prepareTrialAccount(target: EvalTarget, now: number, trial
 
   if (inherited.length > 0) {
     throw new Error(`${accountOf(target)} holds rows a trial would inherit: ${inherited.map(([table, rows]) => `${table} ${String(rows)}`).join(', ')}; `
-      + `the next deploy's eval provisioning resets it (bun scripts/eval-provider-keys.ts ${target.origin})`);
+      + `provisioning resets it (bun scripts/eval-provider-keys.ts ${target.origin})`);
   }
 }
 
@@ -274,16 +249,6 @@ export interface TrialBlock {
   readonly targets: readonly EvalTarget[];
 }
 
-/** The file a run writes in its output once it leased its block: which accounts it holds, for its plan run's holder to
- *  renew into (scripts/eval-plan-run.ts). A description, never a lease. */
-export const LEASED_FILE = 'lease.json';
-
-/** The file a run writes in its output as its teardown begins: what renews into its accounts stops (scripts/eval-plan-run.ts). */
-export const TEARDOWN_MARK = 'tearing-down';
-
-/** The file a plan run's holder keeps in a run's output while it renews into the run's accounts; the teardown waits it out. */
-export const RENEWING_MARK = 'renewing';
-
 /**
  * Each account of `block` deleted, eight at a time, each answering before the next eight: what that came to, in words.
  * Each is marked owed on `lease` before its delete is asked, and the mark cleared only once it reads deleted, so one whose
@@ -319,20 +284,17 @@ async function deleteBlock(lease: TrialLease, block: TrialBlock, pause?: Pause):
  * is let go: trial accounts pile up otherwise (the owner, 2026-11-09: 64 left on production, 256 on staging). An account
  * whose deletion it could not see finish stays owed on the lease, so no run takes the block before it has settled.
  * The lease is held from before anything touches the block, so its teardown deletes nothing another run holds. The next
- * run's provisioning makes each account again before any trial opens on it (scripts/eval-provider-keys.ts). `before`
- * runs first: it waits for the run's remote trials to have ended, and for anything writing to the block to stop; where
- * it throws, the accounts are left as they are and the lease still goes. What a delete refused is said, never thrown
- * over `run`'s end.
+ * run's provisioning makes each account again before any trial opens on it (scripts/eval-provider-keys.ts). What a
+ * delete refused is said, never thrown over `run`'s end.
  */
 export async function onTrialBlock<T>(
   lease: TrialLease, block: TrialBlock, run: () => Promise<T>,
-  options: { readonly say?: (line: string) => void; readonly before?: () => Promise<void>; readonly pause?: Pause } = {},
+  options: { readonly say?: (line: string) => void; readonly pause?: Pause } = {},
 ): Promise<T> {
   try {
     return await run();
   } finally {
     try {
-      await options.before?.();
       (options.say ?? console.log)(await deleteBlock(lease, block, options.pause));
     } finally {
       await lease.release();

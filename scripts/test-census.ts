@@ -20,7 +20,7 @@ import * as v from 'valibot';
 import { MIN_NODES, unitsOf, type Unit } from './ast-duplication';
 import { judgeRequirements, TEST_REQUIREMENTS } from './test-requirements';
 import { parseLock, type Plant } from './census-plants';
-import { claims, deployGates, LADDER, packageScripts } from './ladder';
+import { claims, LADDER, packageScripts } from './ladder';
 import { ANTI_SLOP_ROOT, ANTI_SLOP_RULES, isAntiSlopRuleSuite, isBunDiscoverableSuite, isParseable, isManifest, isProductSource, isPythonSuite, isRunnableSuite, isShippedSource, isStylesheet, isTestFile, isTypescriptConfig, isVitestEvalSuite, packageOf, readMatching, readRepositoryFile, readSources, trackedFiles, workspaceScope } from './sources';
 import { REPO_ROOT as root } from './repo-root';
 import {
@@ -2983,7 +2983,7 @@ export interface RunnerClaim {
  * Every claim is RESOLVED, never listed. `ladder.ts`'s own `claims()` answers
  * for each gate command — it follows `bun run` bodies, expands globs, and
  * narrows by bunfig's `pathIgnorePatterns` and by bun's own matcher — and
- * `deployGates()` is the ladder's deploy plan. The non-ladder runners come from
+ * the non-ladder runners come from
  * `package.json`'s scripts table. A second resolver here would be the defect
  * `gate-set-equality` exists to prevent: one set measured, another governed.
  *
@@ -2992,8 +2992,6 @@ export interface RunnerClaim {
  * files sit outside the census corpus, which the table states rather than hides.
  */
 const LADDER_SOURCE = 'scripts/ladder.ts LADDER';
-
-const DEPLOY_SOURCE = 'scripts/deploy.sh roster';
 
 export function runnerClaims(tracked: readonly string[]): RunnerClaim[] {
   const testFiles = new Set(tracked.filter((file) => isTestFile(file) || isPythonSuite(file)));
@@ -3010,12 +3008,6 @@ export function runnerClaims(tracked: readonly string[]): RunnerClaim[] {
   }
 
   const declared = new Set(LADDER.map((gate) => gate.run));
-
-  for (const run of deployGates()) {
-    if (declared.has(run)) continue;
-    add(run, 'deploy', DEPLOY_SOURCE, claims(run, tracked));
-    declared.add(run);
-  }
 
   const scripts = packageScripts();
 
@@ -3045,11 +3037,11 @@ export function runnerClaims(tracked: readonly string[]): RunnerClaim[] {
 }
 
 /**
- * The ladder's own gate tests: every `scripts/` suite a ladder or deploy row runs, resolved through
+ * The ladder's own gate tests: every `scripts/` suite a ladder row runs, resolved through
  * {@link runnerClaims}. `scripts/` holds the gate programs, so these suites' subject is the tree.
  */
 export function gateTests(runners: readonly RunnerClaim[]): Set<string> {
-  const gates = runners.filter((claim) => claim.source === LADDER_SOURCE || claim.source === DEPLOY_SOURCE);
+  const gates = runners.filter((claim) => claim.source === LADDER_SOURCE);
 
   return new Set(gates.flatMap((claim) => claim.files).filter((file) => file.startsWith('scripts/')));
 }

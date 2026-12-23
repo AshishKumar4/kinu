@@ -220,13 +220,13 @@ describe('the CI tier runs this gate on every commit', () => {
   /**
    * This gate's corpus is every tracked TEXT source, and citations really do live outside `lean/`: `docs/`,
    * `scripts/`, `packages/core/tests/` and `bench/corpus/patches/`. Any trigger narrower than every commit would let a
-   * broken citation reach `main` with no Lean gate having run. The Lean row is a ci-tier row, which armada runs on
-   * every commit, and its inputs are `live`, so no proof an earlier commit recorded stands in for it.
+   * broken citation reach `main` with no Lean gate having run. The Lean row is a ci-tier row, and its inputs
+   * are `live`, so no proof an earlier commit recorded stands in for it.
    */
-  test('the Lean row runs at the CI tier, on armada, never from a recorded proof', () => {
+  test('the Lean row runs at the CI tier, never from a recorded proof', () => {
     const row = LADDER.find((gate) => gate.run === 'bun run verify:lean');
 
-    expect({ tier: row?.tier, inputs: row?.inputs.kind, here: row?.here }).toEqual({ tier: 'ci', inputs: 'live', here: undefined });
+    expect({ tier: row?.tier, inputs: row?.inputs.kind }).toEqual({ tier: 'ci', inputs: 'live' });
   });
 
   test('every gate the runner runs is itself inside the corpus it reads', () => {

@@ -9,7 +9,7 @@ export const CLI_DIST_PLATFORMS = [
 ] as const;
 
 /** A platform's CLI archive. These names are the one inventory: scripts/build-cli-dist.sh writes each into
- *  `dist/client/downloads/` with a sibling `.sha256`, deploy.sh checks each is there, and the launcher and the
+ *  `dist/client/downloads/` with a sibling `.sha256`, the release checks each is there, and the launcher and the
  *  update protocol download them. */
 export function cliArchiveName(platform: (typeof CLI_DIST_PLATFORMS)[number]): string {
   return `kinu-cli-${platform}.tar.gz`;

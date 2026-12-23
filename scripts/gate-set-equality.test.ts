@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import {
   type Kind, ENUMERATOR, NON_REPOSITORY_SCANS, auditGateProgram, gateCommands, gatePrograms,
 } from './gate-set-equality';
-import { LADDER, deployGates } from './ladder';
+import { LADDER } from './ladder';
 import { isTestFile, isRunnableSuite, trackedFiles } from './sources';
 import { REPO_ROOT } from './repo-root';
 
@@ -210,21 +210,7 @@ describe('silent: the legitimate shapes a naive reading mistakes for violations'
   });
 });
 
-describe('the denominator, from both sides', () => {
-  test('gate commands are resolved from LADDER, which the deploy plan is', () => {
-    // Until 2026-09-15 the denominator was the UNION of LADDER and a parse of
-    // deploy.sh, because the two could disagree; deploy.sh now consumes the
-    // ladder's plan, so the deploy set is the ladder minus the evals tier and
-    // the only shape left to assert is that the plan says so.
-    const ladder = new Set(LADDER.map((gate) => gate.run));
-    const deploy = deployGates();
-    expect(deploy.filter((run) => !ladder.has(run))).toEqual([]);
-    const ladderOnly = LADDER.filter((gate) => !deploy.includes(gate.run));
-    expect(ladderOnly.map((gate) => gate.tier)).toEqual(ladderOnly.map(() => 'evals'));
-    expect(ladderOnly.map((gate) => gate.run)).toContain('bun run test:live');
-    expect(ladderOnly.map((gate) => gate.run)).toContain('bun run evals');
-  });
-
+describe('the denominator', () => {
   test('a gate target resolving to no file throws instead of being skipped', () => {
     // How the ci-tier bench gate came to fail in 0.1s while the same line passed
     // at deploy: one ran through a shell that expanded the glob and one did not.
@@ -254,13 +240,12 @@ describe('the denominator, from both sides', () => {
 });
 
 describe('the live tree', () => {
-  test('the denominator is not zero in any of its five parts', () => {
-    // A gate that scanned nothing reports a clean sweep. All five counts are the
-    // ones this gate divides by, so all five are asserted here as well as being
+  test('the denominator is not zero in any of its parts', () => {
+    // A gate that scanned nothing reports a clean sweep. The counts are the
+    // ones this gate divides by, so each is asserted here as well as being
     // handed to `assertMeasured` at runtime.
     const programs = gatePrograms(gateCommands(), trackedFiles());
     expect(LADDER.length).toBeGreaterThan(0);
-    expect(deployGates().length).toBeGreaterThan(0);
     expect(gateCommands().length).toBeGreaterThan(50);
     expect(programs.governed.length).toBeGreaterThan(50);
     expect(trackedFiles().length).toBeGreaterThan(1000);

@@ -134,17 +134,6 @@ describe('the managed base', () => {
   });
 });
 
-// One Bun everywhere this repository runs one: an older one, or a moving `canary`, is how a synchronous spawn kept
-// spinning over a zombie child after Bun 1.4.3 fixed it (oven-sh/bun#44581; #83). Armada's setup runs before any
-// checkout, so it carries the release as text.
-test('armada installs the Bun package.json pins, and the Bun is a release', () => {
-  const pinned = /^bun@(\d+\.\d+\.\d+)$/u.exec(v.parse(v.object({ packageManager: v.string() }), JSON.parse(readRepositoryFile(REPO_ROOT, 'package.json'))).packageManager)?.[1];
-  const bootstrap = /bun\.sh\/install \| BUN_INSTALL=\/usr\/local bash -s bun-v(\S+)/u.exec(readRepositoryFile(REPO_ROOT, 'scripts/armada/setup.sh'))?.[1];
-
-  expect(pinned, 'packageManager names one Bun release').toBeDefined();
-  expect(bootstrap).toBe(pinned);
-});
-
 describe("the deployed Worker's stack traces are readable", () => {
   test('the Worker uploads its source maps', () => {
     expect(CONFIG.upload_source_maps, 'the Worker would report minified stacks').toBe(true);

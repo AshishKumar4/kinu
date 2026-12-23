@@ -57,7 +57,7 @@ const remote = remoteSessionHolder(() => {
 
   // A thrown configuration error becomes a lost connection at the HTTP bridge, so the run must end here.
   if (accountId === undefined || apiToken === '') {
-    writeSync(process.stderr.fd, 'Workers AI binding tests require the configured account and KINU_CLOUDFLARE_API_TOKEN from Armada secrets.\n');
+    writeSync(process.stderr.fd, 'Workers AI binding tests require the configured account and KINU_CLOUDFLARE_API_TOKEN.\n');
     process.exit(1);
   }
 

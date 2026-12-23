@@ -1,5 +1,5 @@
-# The tools tarball's build environment (D66, D78), run as root once per environment by armada's recipe setup on
-# cloudflare/debian-trixie: every Debian package from one day of the archive, the toolchain included, and each other
+# The tools tarball's build environment (D66, D78), run as root in a Debian
+# container (scripts/devbox-tools.ts): every Debian package from one day of the archive, the toolchain included, and each other
 # input fetched by its pinned sha256. tools-build.sh then compiles and packs as the user.
 set -eu
 umask 022

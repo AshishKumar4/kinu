@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { accountCredentialKey, CHATGPT_CRED_KEY, EVAL_TRIAL_ACCOUNTS } from '@kinu.run/core';
+import { accountCredentialKey, CHATGPT_CRED_KEY } from '@kinu.run/core';
 
 /**
  * The models a run measures unless `KINU_EVAL_MODELS` names others: Muse Spark alone, the owner's choice (2026-10-02).
@@ -62,11 +62,8 @@ export interface EvalMatrix {
   readonly arms: readonly string[];
   /** Trials per cohort in this run, numbered from 1. */
   readonly trials: number;
-  /** The run's first trial account: {@link PASS_FIRST_SLOT} for a deploy's pass, else 1. */
+  /** The run's first trial account: its leased block's (`KINU_EVAL_FIRST_SLOT`, evals/scripts/run.ts), else 1. */
   readonly firstSlot: number;
-  /** Every task of a model, arm and trial in one account, one after another (KINU_EVAL_SEQUENCE): a model on a plan
-   *  login runs where that login is owned, so each renewal is the owning account's own (scripts/eval-plan-run.ts). */
-  readonly sequence: boolean;
 }
 
 /** A positive integer from `env[name]`, or `fallback` when it is unset. */
@@ -79,17 +76,9 @@ function positiveInteger(env: Env, name: string, fallback: number): number {
   return value;
 }
 
-/** Project load ceiling on the one opencode-go bearer shared by both deployments' trial accounts.
- * Twenty requests were measured clean on 2026-09-26 (93b6c02f1); the 340-trial burst in run
- * 37726316713 was refused 429. This is a shared-key scheduling ceiling, not an advertised per-key
- * provider quota: OpenCode Go publishes usage windows, not a concurrency limit. Splitting Kinu
- * trial accounts or running both deployments does not give their common bearer another budget. */
-export const MUSE_CALLS_AT_ONCE = 20;
-
 /** How long the command that follows an eval run may say nothing: without limit. It speaks as a trial ends, and a trial
  *  ends on its own: on completion, a definitive failure, a cancel, or its harness's silence bound (`TurnWatch`), which
- *  every model, stream and tool event re-arms. The run has no elapsed limit either (AGENTS.md), and its armada job ends
- *  three minutes after this command stops renewing its lease. */
+ *  every model, stream and tool event re-arms. The run has no elapsed limit either (AGENTS.md). */
 export const EVAL_RUN_SILENCE_SECONDS = Number.POSITIVE_INFINITY;
 
 /**
@@ -106,10 +95,6 @@ export function evalFiles(env: Env): number {
   return positiveInteger(env, 'KINU_EVAL_FILES', Number.MAX_SAFE_INTEGER);
 }
 
-/** A deploy's one-trial pass (`KINU_EVAL_PASS=1`) runs beside the measured run on one deployment, so it takes the upper
- *  half of the trial accounts and the measured run the lower: no two runs share an account. */
-export const PASS_FIRST_SLOT = EVAL_TRIAL_ACCOUNTS / 2 + 1;
-
 /** The cohorts one run measures, parsed before any trial spends inference. */
 export function evalMatrix(env: Env, knownArms: readonly string[]): EvalMatrix {
   const [models = [], arms = []] = [env.KINU_EVAL_MODELS, env.KINU_EVAL_ARMS]
@@ -125,9 +110,7 @@ export function evalMatrix(env: Env, knownArms: readonly string[]): EvalMatrix {
     models: models.length > 0 ? models : DEFAULT_MODELS,
     arms: arms.length > 0 ? arms : [DEFAULT_ARM],
     trials: positiveInteger(env, 'KINU_EVAL_TRIALS', DEFAULT_TRIALS),
-    // A run's first account is the block its lease took (KINU_EVAL_FIRST_SLOT, scripts/evals-lease.ts), else its half's first.
-    firstSlot: positiveInteger(env, 'KINU_EVAL_FIRST_SLOT', env.KINU_EVAL_PASS === '1' ? PASS_FIRST_SLOT : 1),
-    sequence: env.KINU_EVAL_SEQUENCE === '1',
+    firstSlot: positiveInteger(env, 'KINU_EVAL_FIRST_SLOT', 1),
   };
 }
 

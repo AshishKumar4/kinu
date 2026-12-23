@@ -29,7 +29,8 @@ import { join } from 'node:path';
 import { evalWorkspaceName, scratchDir } from '@kinu.run/test-utils';
 import { signedInPage } from '../evals/src/browser';
 import { listWorkspaces, webHeaders } from '../evals/src/workspace-roster';
-import { DESKTOP_COLOURS, DESKTOP_PANEL, DESKTOP_SIZE } from '../packages/devbox/src/desktop';
+import { DESKTOP_SIZE } from '../packages/devbox/src/desktop';
+import { DESKTOP_COLOURS, DESKTOP_PANEL_HEIGHT } from '../packages/devbox/src/desktop-wallpaper';
 import {
   AGENT_PLAN_ASK, FLOW_MEMORY_NOTE, FLOW_SHELL_PROBE, FLOW_SLATE, MEMORY_ASK, SLATE_ASK, STORM_ASK, STORM_DIR, STORM_FILES, STORM_SEED_ASK, WRITE_FILE_ASK,
   JOB_ASK, JOB_NOT_STARTED, JOB_STARTED,
@@ -2425,7 +2426,7 @@ const DESKTOP_DRAWN = `(() => {
   const canvas = [...doc.querySelectorAll('canvas')].filter((c) => c.getBoundingClientRect().width > 0)
     .sort((a, b) => b.width * b.height - a.width * a.height)[0];
   if (canvas === undefined || canvas.width < 640) return false;
-  const foot = canvas.getContext('2d')?.getImageData(canvas.width / 2, canvas.height * ${String(1 - DESKTOP_PANEL.height / 2 / DESKTOP_SIZE.height)}, 1, 1).data;
+  const foot = canvas.getContext('2d')?.getImageData(canvas.width / 2, canvas.height * ${String(1 - DESKTOP_PANEL_HEIGHT / 2 / DESKTOP_SIZE.height)}, 1, 1).data;
   const panel = ${JSON.stringify([1, 3, 5].map((at) => Number.parseInt(DESKTOP_COLOURS.panel.slice(at, at + 2), 16)))};
   return foot !== undefined && panel.every((value, channel) => Math.abs(foot[channel] - value) <= 12);
 })()`;

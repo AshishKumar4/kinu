@@ -1,5 +1,5 @@
-// The deployed tiers' scripted model (scripts/scripted-model-worker.ts), published by scripts/deploy.sh before the
-// post-deploy wave. Its host is reached two ways, routed differently, and it needs both entries. A Durable Object's
+// The deployed tiers' scripted model (scripts/scripted-model-worker.ts), deployed by hand with
+// wrangler. Its host is reached two ways, routed differently, and it needs both entries. A Durable Object's
 // fetch, which is how a hosted turn calls it, runs the zone's routes first, as a request from outside does, so the
 // most specific route there has to be this Worker's: with the Custom Domain alone, production's `*.kinu.run/*`
 // answered every hosted turn with its preview 404 (measured 2026-09-25). A Worker's fetch from its own request on the

@@ -36,7 +36,7 @@ const observations: EvalObservation[] = [];
 afterAll(async () => { await publishFirstRunRecord(SUITE, PLAN?.llm.model, [CASE], observations); });
 
 /** A built-in account kept on a deployment whose sign-in offers a password, made once by an invite of its owner; its
- *  password is an armada secret (docs/DEPLOYMENT.md, the upgrade fixtures). Signing in and out leaves it as it was. */
+ *  password is in the environment. Signing in and out leaves it as it was. */
 const ACCOUNT = { email: 'upgrade-fixture@kinu.run', secret: 'KINU_UPGRADE_FIXTURE_PASSWORD' } as const;
 
 /** The password form's mode (`sign-in`, or `register` for the first owner or an invite) and whether it asks for the
@@ -60,7 +60,7 @@ type Me = (cookie?: string) => Promise<{ status: number; email: string | null }>
 async function passwordSignIn(page: Page, origin: string, me: Me): Promise<EvalSubgoal[]> {
   const password = process.env[ACCOUNT.secret] ?? '';
 
-  if (password === '') throw new Error(`${origin}'s sign-in offers a password, and ${ACCOUNT.secret} is not set, so ${ACCOUNT.email} cannot sign in: armada secret set ${ACCOUNT.secret}`);
+  if (password === '') throw new Error(`${origin}'s sign-in offers a password, and ${ACCOUNT.secret} is not set, so ${ACCOUNT.email} cannot sign in`);
   await page.type('#builtin-sign-in input[name="email"]', ACCOUNT.email);
   await page.type('#builtin-sign-in input[name="password"]', password);
   await Promise.all([page.waitForNavigation(), page.click('#builtin-sign-in button[type="submit"]')]);

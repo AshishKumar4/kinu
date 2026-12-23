@@ -4,7 +4,6 @@
  * (MAIL_ALIASES) to its Worker; the box each one reaches exists; and Email Sending has not suppressed it.
  *
  * Production lets the check hold no address (they are its operators' only), so this is how it checks inbound there.
- * Staging's check sends a message and reads it back (staging-mail-inbound.ts).
  */
 import * as v from 'valibot';
 import { readFileSync } from 'node:fs';

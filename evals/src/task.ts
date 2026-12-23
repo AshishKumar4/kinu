@@ -49,8 +49,7 @@ export type EvalTask = {
   /** The workspace's mission, written to SOUL.md before the first prompt; no genesis turn runs. */
   readonly mission: string;
   readonly parts: readonly [EvalPart, ...EvalPart[]];
-  /** Recorded concurrent model-operation peak: what a trial spends of the shared Muse budget (`MUSE_CALLS_AT_ONCE`),
-   *  its armada item's `cost`. Never an elapsed deadline. */
+  /** The most model calls one trial made at once, as measured: what to weigh `KINU_EVAL_CONCURRENCY` against. */
   readonly modelCallPeak?: { readonly calls: number; readonly source: string };
 };
 

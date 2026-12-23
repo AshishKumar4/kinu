@@ -33,8 +33,7 @@ export const LIMITED_EVAL_ACCOUNT = 'limits' satisfies (typeof EVAL_ACCOUNTS)[nu
 
 export const EVAL_TRIAL_ACCOUNTS = 512;
 
-/** The upgrade tier's builtin accounts on staging (scripts/upgrade-fixtures.ts): test identities, not people, so the free
- *  tier classes them eval (limits/class.ts). */
+/** Builtin test accounts, not people, so the free tier classes them eval (limits/class.ts). */
 export const UPGRADE_FIXTURE_ACCOUNTS = { fixture: 'upgrade-fixture@kinu.run', sender: 'upgrade-sender@kinu.run' } as const;
 
 /** The header naming the Worker version that answered: every published host's response carries it (cf-backend's

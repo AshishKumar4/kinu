@@ -86,7 +86,7 @@ export interface Run {
  *  file still addresses the same account `wrangler deploy` does. Without it,
  *  `wrangler r2 bucket list` fails on an owner who belongs to two accounts and
  *  asks the caller to choose — measured 2026-08-19: this gate failed standalone
- *  and passed inside `scripts/deploy.sh`, which exports the id itself. A gate that
+ *  and passed inside the deploy script, which exported the id itself. A gate that
  *  runs only inside one script is a gate nobody checks. An ambient
  *  CLOUDFLARE_ACCOUNT_ID still wins, because that is how a second account is
  *  addressed deliberately. */

@@ -787,7 +787,7 @@ export async function measure({ loopTurns }: { readonly loopTurns: boolean }): P
     }],
   }));
 
-  // Both bundles are built. esbuild's service process otherwise outlives the run, and armada fails a task that leaves one;
+  // Both bundles are built. esbuild's service process otherwise outlives the run, and the runner fails a row that leaves one;
   // stop() only signals it, so its exit is awaited (as the tracing gate's, 2026-10-21).
   const service = childrenRunning(process.pid, `--service=${esbuildVersion}`);
 

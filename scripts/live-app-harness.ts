@@ -50,8 +50,8 @@ process.once('exit', releaseScratch);
  *  a buffer nobody read. */
 const devServerOutput = new Map<string, readonly string[]>();
 
-/** Where a failing run keeps its dev server's output, one file per boot: beside the row's evidence, which the ladder
- *  carries back from armada (`LIVE_APP_EVIDENCE`), else outside the worktree beside the other runs' logs. The buffer
+/** Where a failing run keeps its dev server's output, one file per boot: in BENCH_ARTIFACTS when it is
+ *  named, else outside the worktree beside the other runs' logs. The buffer
  *  above dies with the process: on 2026-09-30 reading why a row's agent turn failed under `vite dev` took a throwaway
  *  patch that printed it. */
 const DEV_SERVER_LOGS = process.env['BENCH_ARTIFACTS'] ?? evidenceDir('dev-server');
@@ -352,7 +352,7 @@ export async function withDevServer<T>(body: (server: DevServer) => Promise<T>, 
       },
       // setsid, so vite leads its own process group: teardown can signal the
       // workerd children with it rather than orphaning them to systemd
-      // (deploy.sh:357-362 — this accumulation OOM-killed the box once).
+      // (this accumulation OOM-killed the box once).
       detached: true,
     },
   );
@@ -380,8 +380,8 @@ export async function withDevServer<T>(body: (server: DevServer) => Promise<T>, 
       devServerOutput.delete(origin);
     }
   } catch (cause) {
-    // The row's own report carries why the server failed a request, not only the path of a log on its runner, which an
-    // armada container takes with it (live-app-alerts, 2026-10-22: a 500 "fetch failed" whose log was lost).
+    // The row's own report carries why the server failed a request, not only the path of a log its runner may take
+    // with it (live-app-alerts, 2026-10-22: a 500 "fetch failed" whose log was lost).
     throw new Error(`the dev server's output: ${keepOutput()}${lastServerError(output)}`, { cause });
   } finally {
     held();

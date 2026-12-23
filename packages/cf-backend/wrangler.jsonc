@@ -208,7 +208,7 @@
   },
   // Synthetic monitoring. Every 15 minutes the worker probes its own public
   // surface and emails OPS_ALERT_EMAIL when something breaks — the checks
-  // scripts/deploy.sh runs at deploy time, kept running afterwards. No
+  // a release runs once it is up, kept running afterwards. No
   // third-party monitoring service is involved.
   "triggers": { "crons": ["*/15 * * * *"] },
   // CREDENTIAL_ENCRYPTION_KEY is a REQUIRED Wrangler secret — the root secret

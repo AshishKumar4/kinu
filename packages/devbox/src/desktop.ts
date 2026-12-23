@@ -1,8 +1,8 @@
-import { WALLPAPER_PY } from './desktop-wallpaper';
+import { DESKTOP_COLOURS, DESKTOP_PANEL_HEIGHT, WALLPAPER_PY } from './desktop-wallpaper';
 
 export const DESKTOP_PORT = 6080;
 
-/** Where the desktop's parts write what went wrong; the container tier reads it when the desktop does not paint. */
+/** Where the desktop's parts write what went wrong. */
 export const DESKTOP_LOG = '/tmp/devbox-desktop.log';
 
 const LOG = DESKTOP_LOG;
@@ -21,13 +21,6 @@ export const DESKTOP_SIZE = { width: 1280, height: 768 } as const;
  */
 export const WATCH_SHEET = { percent: 50, columns: [1, 2, 2, 2, 4, 4, 4, 4] } as const;
 
-/**
- * The desktop's look (D88): its ground falls from `background` at the top to `foot` and glows in `glow` from below the
- * panel; the panel and the windows' frames are the same warm darks, and the open window carries `glow` under its task.
- */
-export const DESKTOP_COLOURS = { background: '#0F0D0B', foot: '#141110', glow: '#E0A458', panel: '#141110' } as const;
-
-/** The panel's height; its launchers sit at its left, each centred this far from the screen's left edge. */
 /** Chromium's managed policies: every JSON file here applies, merged by key, and refreshes in a running browser. */
 export const CHROMIUM_POLICIES = '/etc/chromium/policies/managed';
 
@@ -45,8 +38,6 @@ export const BOX_CHROMIUM_POLICY_KEYS = ['CACertificates', 'CADistrustedCertific
 
 /** The desktop's Chromium profiles: the browser runs as root, in its default user data directory. */
 export const CHROMIUM_PROFILES = '/root/.config/chromium';
-
-export const DESKTOP_PANEL = { height: 36, launchers: { terminal: 21, browser: 51 } } as const;
 
 const launcher = (name: string, exec: string, icon: string) => ['[Desktop Entry]', 'Type=Application', `Name=${name}`, `Exec=${exec}`, `Icon=${icon}`]
   .map((line) => `'${line}'`).join(' ');
@@ -70,7 +61,7 @@ border_width = 0
 background_color = #1B1713 100
 border_color = #000000 0
 panel_items = LTC
-panel_size = 100% ${String(DESKTOP_PANEL.height)}
+panel_size = 100% ${String(DESKTOP_PANEL_HEIGHT)}
 panel_position = bottom center horizontal
 panel_padding = 6 4 6
 panel_background_id = 1
@@ -231,7 +222,7 @@ if ! pgrep -x openbox >/dev/null; then
   until pgrep -x openbox >/dev/null; do kill -0 "$wm" 2>/dev/null || exit 1; sleep 0.01; done
 fi
 [ -z "\${server-}" ] || DISPLAY=:0 setsid python3 ${SESSION}/wallpaper.py ${SESSION}/mark.svg '${DESKTOP_COLOURS.background}' '${DESKTOP_COLOURS.foot}' \\
-  '${DESKTOP_COLOURS.glow}' ${String(DESKTOP_PANEL.height)} >>${LOG} 2>&1 </dev/null &
+  '${DESKTOP_COLOURS.glow}' ${String(DESKTOP_PANEL_HEIGHT)} >>${LOG} 2>&1 </dev/null &
 if ! pgrep -x tint2 >/dev/null; then
   DISPLAY=:0 setsid tint2 -c ${SESSION}/tint2rc >>${LOG} 2>&1 </dev/null &
   panel=$!

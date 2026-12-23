@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-11-05",
-  "machine": "linux x64, AMD EPYC (8 threads)",
+  "measuredAt": "2026-12-23",
+  "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
   "method": "each row alone under `setsid /usr/bin/time -v bun scripts/ladder.ts --gate <run> --no-cache`; the row's whole process tree — its session plus every descendant by ppid, so a setsid'd dev server or browser counts — sampled every 0.05s for its first 3s and every 0.25s after — summed proportional set (Pss, /proc/<pid>/smaps_rollup) for memory, tasks in state R for parallel demand, Δ(utime+stime+cutime+cstime) over at least 0.25s for parallelism achieved; CPU seconds from getrusage(RUSAGE_CHILDREN); a post-publish row against the deployment `--deployment=<origin>` named, with KINU_ORIGIN and KINU_EVAL_ORIGIN set to it",
   "rows": {
     "bun run gate:bench-corpus": {
@@ -109,18 +109,6 @@
       "meanThreads": 1.24,
       "samples": 17,
       "loadAtStart": 0.42,
-      "exit": 0
-    },
-    "bun run gate:devbox-e2e": {
-      "machine": "linux x64, AMD EPYC (8 threads)",
-      "wallSeconds": 500.2,
-      "cpuSeconds": 24.78,
-      "peakRssMb": 1137.37,
-      "peakRunnable": 12,
-      "peakCpuThreads": 4.01,
-      "meanThreads": 0.05,
-      "samples": 1990,
-      "loadAtStart": 0.68,
       "exit": 0
     },
     "bun run gate:do-init": {
@@ -676,6 +664,7 @@
       "exit": 0
     },
     "bun test --timeout=0 --isolate --path-ignore-patterns=tests/browser/chat-ux.test.ts --path-ignore-patterns=tests/browser/files-ux.test.ts --path-ignore-patterns=tests/browser/workspace-shell-ux.test.ts --path-ignore-patterns=tests/browser/account-ux.test.ts --path-ignore-patterns=tests/browser/drive-ux.test.ts --path-ignore-patterns=tests/browser/slate-preview-ux.test.ts --path-ignore-patterns=tests/browser/slate-sharing-ux.test.ts tests/browser/*-ux.test.ts tests/browser/computed-style.test.ts": {
+      "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 1481.88,
       "cpuSeconds": 1493.91,
       "peakRssMb": 10195.87,
@@ -684,8 +673,7 @@
       "meanThreads": 1.01,
       "samples": 3742,
       "loadAtStart": 0.22,
-      "exit": 0,
-      "machine": "linux x64, AMD EPYC (8 threads)"
+      "exit": 0
     },
     "bun test --timeout=0 --isolate ./evals/ scripts/deploy-preflight.test.ts": {
       "machine": "linux x64, AMD EPYC (8 threads)",
@@ -759,30 +747,6 @@
       "loadAtStart": 0.38,
       "exit": 0
     },
-    "bun test --timeout=0 --isolate scripts/bench*.test.ts scripts/bench-teardown.test.ts scripts/ephemeral-deployment.test.ts scripts/devbox-container-tier.test.ts": {
-      "machine": "linux x64, AMD EPYC (8 threads)",
-      "wallSeconds": 35.14,
-      "cpuSeconds": 48,
-      "peakRssMb": 370.06,
-      "peakRunnable": 10,
-      "peakCpuThreads": 3.55,
-      "meanThreads": 1.37,
-      "samples": 169,
-      "loadAtStart": 0.96,
-      "exit": 0
-    },
-    "bun test --timeout=0 --isolate scripts/gates.test.ts scripts/decision-agreement.test.ts scripts/triage-recall.test.ts scripts/worker-bundle-reach.test.ts scripts/schema-drift.test.ts scripts/reachability.test.ts scripts/do-init-gate.test.ts scripts/platform-catalog.test.ts scripts/scratch-ownership.test.ts scripts/commit-hygiene.test.ts scripts/pre-push-hook.test.ts scripts/pre-commit-hook.test.ts scripts/lean-citations.test.ts scripts/nightly-sweeps.test.ts scripts/infra.test.ts scripts/patch-parity.test.ts scripts/silent-drop.test.ts scripts/test-clocks.test.ts scripts/analytics-datasets.test.ts scripts/release-config.test.ts scripts/release-manifest.test.ts scripts/complexity.test.ts scripts/ast-duplication.test.ts scripts/dead-code.test.ts scripts/undeclared-imports.test.ts scripts/core-layering.test.ts scripts/vendor-schema.test.ts scripts/refuse-linked-install.test.ts scripts/eval-session-mint.test.ts scripts/scanner-bundle-gate.test.ts scripts/coverage-merge.test.ts scripts/test-census.test.ts scripts/capability-parity.test.ts scripts/client-graph.test.ts scripts/model-text.test.ts scripts/install-scripts-gate.test.ts scripts/tracing-gate.test.ts scripts/comment-only.test.ts scripts/error-model.test.ts scripts/tui-capture.test.ts": {
-      "machine": "linux x64, AMD EPYC (4 threads)",
-      "wallSeconds": 156.84,
-      "cpuSeconds": 226.99,
-      "peakRssMb": 4451.78,
-      "peakRunnable": 7,
-      "peakCpuThreads": 3.86,
-      "meanThreads": 1.45,
-      "samples": 613,
-      "loadAtStart": 0.15,
-      "exit": 0
-    },
     "bun test --timeout=0 --isolate scripts/hammer.test.ts scripts/mutation-fences.test.ts scripts/mutation-sweep.test.ts": {
       "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 29.59,
@@ -793,18 +757,6 @@
       "meanThreads": 0.25,
       "samples": 159,
       "loadAtStart": 0.15,
-      "exit": 0
-    },
-    "bun test --timeout=0 --isolate scripts/ladder.test.ts scripts/ladder-closure.test.ts scripts/ladder-cache.test.ts scripts/ladder-proofs.test.ts scripts/deadline.test.ts scripts/gate-cost.test.ts scripts/install-parity.test.ts": {
-      "machine": "linux x64, AMD EPYC (8 threads)",
-      "wallSeconds": 60.15,
-      "cpuSeconds": 43.61,
-      "peakRssMb": 723.54,
-      "peakRunnable": 19,
-      "peakCpuThreads": 2.94,
-      "meanThreads": 0.72,
-      "samples": 276,
-      "loadAtStart": 0.13,
       "exit": 0
     },
     "bun test --timeout=0 --isolate scripts/skip-ratchet.test.ts scripts/typecheck-coverage.test.ts scripts/python-suites.test.ts": {
@@ -879,18 +831,6 @@
       "loadAtStart": 0.59,
       "exit": 0
     },
-    "bun test --timeout=0 scripts/deadline-capability.test.ts": {
-      "machine": "linux x64, AMD EPYC (8 threads)",
-      "wallSeconds": 1.56,
-      "cpuSeconds": 2.11,
-      "peakRssMb": 158.32,
-      "peakRunnable": 8,
-      "peakCpuThreads": 1.7,
-      "meanThreads": 1.35,
-      "samples": 27,
-      "loadAtStart": 1.36,
-      "exit": 0
-    },
     "bun test --timeout=0 scripts/flake-gate.test.ts": {
       "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 15.89,
@@ -952,6 +892,7 @@
       "exit": 0
     },
     "bun test --timeout=0 tests/browser/chat-ux.test.ts": {
+      "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 151.73,
       "cpuSeconds": 89.97,
       "peakRssMb": 1972.67,
@@ -960,10 +901,10 @@
       "meanThreads": 0.59,
       "samples": 549,
       "loadAtStart": 0.23,
-      "exit": 0,
-      "machine": "linux x64, AMD EPYC (8 threads)"
+      "exit": 0
     },
     "bun test --timeout=0 tests/browser/workspace-shell-ux.test.ts": {
+      "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 141.91,
       "cpuSeconds": 88.73,
       "peakRssMb": 1970.15,
@@ -972,10 +913,10 @@
       "meanThreads": 0.63,
       "samples": 506,
       "loadAtStart": 0.37,
-      "exit": 0,
-      "machine": "linux x64, AMD EPYC (8 threads)"
+      "exit": 0
     },
     "bun test --timeout=0 tests/browser/files-ux.test.ts": {
+      "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 124.72,
       "cpuSeconds": 73.22,
       "peakRssMb": 2210.68,
@@ -984,8 +925,7 @@
       "meanThreads": 0.59,
       "samples": 448,
       "loadAtStart": 0.5,
-      "exit": 0,
-      "machine": "linux x64, AMD EPYC (8 threads)"
+      "exit": 0
     },
     "bun test --timeout=0 tests/browser/live-app-layout.test.ts": {
       "machine": "linux x64, AMD EPYC (8 threads)",
@@ -1155,18 +1095,6 @@
       "loadAtStart": 1.46,
       "exit": 0
     },
-    "bun test --timeout=0 --isolate scripts/deploy.test.ts scripts/promote.test.ts scripts/deploy-report.test.ts scripts/eval-provider-keys.test.ts scripts/evals-dispatch.test.ts scripts/evals-lease.test.ts scripts/evals-post.test.ts scripts/eval-plan-run.test.ts scripts/armada-progress.test.ts scripts/credential-checkpoint.test.ts scripts/reset.test.ts scripts/tables-reset.test.ts scripts/upgrade-fixtures.test.ts scripts/prod-logs.test.ts scripts/telemetry-windows.test.ts scripts/staging-loop.test.ts scripts/deploy-live.test.ts scripts/runtime-catalog.test.ts": {
-      "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
-      "wallSeconds": 61.33,
-      "cpuSeconds": 48.06,
-      "peakRssMb": 530.4,
-      "peakRunnable": 8,
-      "peakCpuThreads": 3.53,
-      "meanThreads": 0.78,
-      "samples": 277,
-      "loadAtStart": 2.76,
-      "exit": 0
-    },
     "bun scripts/deploy-oauth-client.ts check": {
       "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
       "wallSeconds": 0.95,
@@ -1228,6 +1156,7 @@
       "exit": 0
     },
     "bun run test:workerd:cf-kill": {
+      "machine": "linux x64, AMD EPYC (8 threads)",
       "wallSeconds": 182.01,
       "cpuSeconds": 64.82,
       "peakRssMb": 3578.19,
@@ -1236,8 +1165,55 @@
       "meanThreads": 0.36,
       "samples": 650,
       "loadAtStart": 0.36,
+      "exit": 0
+    },
+    "bun test --timeout=0 --isolate scripts/ladder.test.ts scripts/ladder-closure.test.ts scripts/ladder-cache.test.ts scripts/deadline.test.ts scripts/gate-cost.test.ts scripts/install-parity.test.ts": {
+      "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
+      "wallSeconds": 50.21,
+      "cpuSeconds": 31.52,
+      "peakRssMb": 865.61,
+      "peakRunnable": 7,
+      "peakCpuThreads": 4.55,
+      "meanThreads": 0.63,
+      "samples": 223,
+      "loadAtStart": 27.2,
+      "exit": 0
+    },
+    "bun test --timeout=0 --isolate scripts/eval-provider-keys.test.ts scripts/credential-checkpoint.test.ts scripts/reset.test.ts scripts/tables-reset.test.ts scripts/prod-logs.test.ts scripts/telemetry-windows.test.ts scripts/runtime-catalog.test.ts": {
+      "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
+      "wallSeconds": 11.63,
+      "cpuSeconds": 16.13,
+      "peakRssMb": 425.66,
+      "peakRunnable": 5,
+      "peakCpuThreads": 3.22,
+      "meanThreads": 1.39,
+      "samples": 78,
+      "loadAtStart": 17.26,
+      "exit": 0
+    },
+    "bun test --timeout=0 --isolate scripts/bench*.test.ts scripts/bench-teardown.test.ts scripts/ephemeral-deployment.test.ts": {
+      "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)",
+      "wallSeconds": 9.67,
+      "cpuSeconds": 13.23,
+      "peakRssMb": 402,
+      "peakRunnable": 9,
+      "peakCpuThreads": 3.17,
+      "meanThreads": 1.37,
+      "samples": 70,
+      "loadAtStart": 14.44,
+      "exit": 0
+    },
+    "bun test --timeout=0 --isolate scripts/gates.test.ts scripts/decision-agreement.test.ts scripts/triage-recall.test.ts scripts/worker-bundle-reach.test.ts scripts/schema-drift.test.ts scripts/reachability.test.ts scripts/do-init-gate.test.ts scripts/platform-catalog.test.ts scripts/scratch-ownership.test.ts scripts/commit-hygiene.test.ts scripts/pre-push-hook.test.ts scripts/pre-commit-hook.test.ts scripts/lean-citations.test.ts scripts/infra.test.ts scripts/patch-parity.test.ts scripts/silent-drop.test.ts scripts/test-clocks.test.ts scripts/analytics-datasets.test.ts scripts/release-config.test.ts scripts/release-manifest.test.ts scripts/complexity.test.ts scripts/ast-duplication.test.ts scripts/dead-code.test.ts scripts/undeclared-imports.test.ts scripts/core-layering.test.ts scripts/vendor-schema.test.ts scripts/refuse-linked-install.test.ts scripts/eval-session-mint.test.ts scripts/scanner-bundle-gate.test.ts scripts/coverage-merge.test.ts scripts/test-census.test.ts scripts/capability-parity.test.ts scripts/client-graph.test.ts scripts/model-text.test.ts scripts/install-scripts-gate.test.ts scripts/tracing-gate.test.ts scripts/comment-only.test.ts scripts/error-model.test.ts scripts/tui-capture.test.ts": {
+      "wallSeconds": 98.42,
+      "cpuSeconds": 126.94,
+      "peakRssMb": 6303.97,
+      "peakRunnable": 24,
+      "peakCpuThreads": 6.73,
+      "meanThreads": 1.29,
+      "samples": 387,
+      "loadAtStart": 11.77,
       "exit": 0,
-      "machine": "linux x64, AMD EPYC (8 threads)"
+      "machine": "linux x64, 12th Gen Intel(R) Core(TM) i9-12900K (24 threads)"
     }
   }
 }

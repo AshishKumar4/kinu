@@ -41,28 +41,18 @@
  * the same hang detector, uncached. A measurement taken under a different
  * runner measures the runner.
  *
- * THE ROWS THAT READ A DEPLOYMENT are measured against one, and only when
- * asked: `--deployment=<origin>` measures the plan's post-publish rows, and no
- * other, with KINU_ORIGIN and KINU_EVAL_ORIGIN set to that origin as deploy.sh
- * sets them, and every credential they read taken from the caller's
- * environment. Their subject is the deployment, but their Chrome, daemons and
- * test runners run on this box, beside the source rows in the deploy's one
- * wave, so they are admitted by measured cost like any other row (L18).
- *
  * This is a TOOL, not a gate: no ladder row runs it, nothing imports it, and it
  * imports the ladder rather than the other way round. That direction is what
  * keeps the machine-walking out of every gate program's graph.
  *
  *   bun scripts/gate-cost-measure.ts [--only=<row>] [--contended]
- *     [--quiet-wait=<s>] [--shared-wait=<s>] [--deployment=<origin>]
+ *     [--quiet-wait=<s>] [--shared-wait=<s>]
  */
 
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { tolerate } from '@kinu.run/core/obs';
-import { writeFully } from './deadline';
-import { writeResourceCost } from './gate-cost';
 import { procUid } from './process-owner';
 import { procFile, procStat } from './proc';
 import {
@@ -70,7 +60,6 @@ import {
 } from './gate-cost';
 import {
   LADDER, SHARED_POOL, gatesFor, packageScripts, sharedOf, trackedTestFiles,
-  runnableArgv,
 } from './ladder';
 import { REPO_ROOT as root } from './repo-root';
 
@@ -338,7 +327,6 @@ interface MeasureRequest {
   /** The row's whole environment. */
   readonly env: Record<string, string | undefined>;
   readonly argv: readonly string[];
-  readonly live: boolean;
 }
 
 function round(value: number): number {
@@ -356,35 +344,12 @@ async function measureRow(request: MeasureRequest): Promise<RowCost> {
 
   const log = openSync(request.logPath, 'w');
   let child: ReturnType<typeof Bun.spawn>;
-  const pumps: Promise<void>[] = [];
-
-  const forward = async (stream: ReadableStream<Uint8Array>, onward: NodeJS.WriteStream): Promise<void> => {
-    for await (const chunk of stream) await writeFully(onward, chunk);
-  };
-
   const argv = ['setsid', '/usr/bin/time', '-v', '-o', request.rusagePath, ...request.argv];
 
   try {
-    if (request.live) {
-      const piped = Bun.spawn(argv, { cwd: root, env: request.env, stdout: 'pipe', stderr: 'pipe' });
-
-      child = piped;
-      pumps.push(forward(piped.stdout, process.stdout), forward(piped.stderr, process.stderr));
-    } else {
-      child = Bun.spawn(argv, { cwd: root, env: request.env, stdout: log, stderr: log });
-    }
+    child = Bun.spawn(argv, { cwd: root, env: request.env, stdout: log, stderr: log });
   } finally {
     closeSync(log);
-  }
-
-  // The inner --run owns the same hang checks. Forwarding termination keeps its separate session from escaping.
-  const forwards = new Map<NodeJS.Signals, () => void>();
-
-  if (request.live) for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    const handler = (): void => { tolerate(() => process.kill(-child.pid, signal), 'esrch'); };
-
-    process.once(signal, handler);
-    forwards.set(signal, handler);
   }
 
   let peakPssKb = 0;
@@ -436,9 +401,7 @@ async function measureRow(request: MeasureRequest): Promise<RowCost> {
 
   const exit = await child.exited;
   sampling = false;
-  await Promise.all([loop, ...pumps]);
-
-  for (const [signal, handler] of forwards) process.off(signal, handler);
+  await loop;
   const wallSeconds = (performance.now() - started) / 1000;
   // TWO SOURCES FOR ONE FIGURE, and the larger wins. `/usr/bin/time` reports
   // getrusage, which counts children the sampler never saw — but a report that
@@ -476,64 +439,19 @@ function configured(name: string): number {
 }
 
 
-/** The live deploy's own run, measured once while it runs. Red measures resources too; the verdict stays red. */
-async function captureRow(command: string): Promise<number> {
-  const gate = LADDER.find((candidate) => candidate.run === command && candidate.phase === 'post-publish');
-
-  if (gate === undefined) throw new Error('only a post-publish row can be captured during a deploy');
-
-  const scratch = mkdtempSync(join(tmpdir(), 'kinu-row-resources-'));
-
-  try {
-    const cost = await measureRow({
-      argv: ['bun', 'scripts/ladder.ts', '--run', ...runnableArgv(command, trackedTestFiles())], live: true,
-      logPath: join(scratch, 'output'), rusagePath: join(scratch, 'usage'), ticksPerSecond: configured('CLK_TCK'),
-      dumpMembers: false, env: { ...process.env },
-    });
-
-    const path = process.argv.find((argument) => argument.startsWith('--cost-file='))?.slice('--cost-file='.length);
-
-    writeResourceCost(command, cost, path);
-    console.log('resources: ' + command + ': ' + String(cost.cpuSeconds) + ' CPU s, ' + String(cost.peakRssMb) + ' MiB PSS, exit ' + String(cost.exit));
-
-    return cost.exit;
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
 if (import.meta.main) {
-  const capture = process.argv.find((argument) => argument.startsWith('--capture='))?.slice('--capture='.length);
-
-  if (capture !== undefined) process.exit(await captureRow(capture));
-
   const only = process.argv.find((argument) => argument.startsWith('--only='))?.slice('--only='.length);
   const previous = existsSync(COST_TABLE) ? readCosts() : undefined;
   const existing = Object.fromEntries(Object.entries(previous?.rows ?? {}).map(([run, cost]) => [run, { ...cost, machine: cost.machine ?? previous?.machine }]));
   const contendedOnly = process.argv.includes('--contended');
-  const deployment = process.argv.find((argument) => argument.startsWith('--deployment='))?.slice('--deployment='.length);
 
-  if (deployment !== undefined && !URL.canParse(deployment)) {
-    console.error(`gate-cost-measure: --deployment=${deployment} is not an origin, such as https://staging.kinu.run`);
-    process.exit(2);
-  }
-
-  // A post-publish row's subject is a DEPLOYED build, so it is measured only against the one `--deployment` names,
-  // and that run measures nothing else.
-  const rows = gatesFor('deploy').filter((gate) => gate.tier !== 'evals'
-    && ((gate.phase ?? 'source') === 'post-publish') === (deployment !== undefined)
-    && (only === undefined || gate.run.includes(only) || gate.label.includes(only))
+  const rows = gatesFor('ci').filter((gate) => (only === undefined || gate.run.includes(only) || gate.label.includes(only))
     && (!contendedOnly || (existing[gate.run]?.loadAtStart ?? 0) >= QUIET_LOAD));
 
   if (rows.length === 0) {
-    console.error(`gate-cost-measure: no deploy row matches${only === undefined ? '' : ` --only=${only}`}${contendedOnly ? ' --contended' : ''}`
-      + `${deployment === undefined ? '' : ` --deployment=${deployment}`}`);
+    console.error(`gate-cost-measure: no row matches${only === undefined ? '' : ` --only=${only}`}${contendedOnly ? ' --contended' : ''}`);
     process.exit(2);
   }
-
-  // The origin as deploy.sh hands it to these rows: the deployment's URL without its trailing slash.
-  const origin = deployment?.replace(/\/+$/u, '');
-  const env = origin === undefined ? { ...process.env } : { ...process.env, KINU_ORIGIN: origin, KINU_EVAL_ORIGIN: origin };
 
   // A figure for a row that is no longer a ladder gate is dropped as the table is written: a renamed row is a new
   // key, and the plan must not keep reading the old one (`ladder.test.ts` refuses a stale entry).
@@ -556,8 +474,7 @@ if (import.meta.main) {
   const failed: string[] = [];
   const scripts = packageScripts();
   const tracked = trackedTestFiles();
-  console.log(`measuring ${String(rows.length)} row(s) alone on ${machine}, MemAvailable ${String(memAvailableMb())} MiB`
-    + `${origin === undefined ? '' : `, against ${origin}`}`);
+  console.log(`measuring ${String(rows.length)} row(s) alone on ${machine}, MemAvailable ${String(memAvailableMb())} MiB`);
 
   for (const [index, gate] of rows.entries()) {
     // WAIT ON THE CONDITION, NOT A CLOCK, and wait differently for the two
@@ -607,8 +524,8 @@ if (import.meta.main) {
       ticksPerSecond,
       rusagePath: join(scratch, `${String(index)}.rusage`),
       dumpMembers,
-      env,
-      argv: ['bun', 'scripts/ladder.ts', '--gate', gate.run, '--no-cache'], live: false,
+      env: { ...process.env },
+      argv: ['bun', 'scripts/ladder.ts', '--gate', gate.run, '--no-cache'],
     });
 
     // A run that failed stopped early, so its figure is short by whatever it never ran: it is

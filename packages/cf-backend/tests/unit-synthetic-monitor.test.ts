@@ -254,7 +254,7 @@ describe('alert fatigue', () => {
     expect(l.sent[0].subject).toContain('downloads is failing');
     expect(l.sent[0].text).toContain('checksum mismatch');
     expect(l.sent[0].text).toContain('kinu update');
-    expect(l.sent[0].text).toContain('scripts/deploy.sh');
+    expect(l.sent[0].text).toContain('bun run release');
 
     for (let tick = 1; tick <= 9; tick++) {
       const again = await recordProbeRun(l.deps(1_000 + tick * 900_000), FAILING);

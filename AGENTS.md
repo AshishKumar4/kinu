@@ -42,11 +42,11 @@ A release loses no one's rows. No cutovers or compatibility periods: a rename mo
 
 ## Deploy
 - `bun run release` (scripts/release.ts) is the one path to https://kinu.run, from one machine: a clean commit, the `local` tier and the unit suites, the build and its signature, both Workers, then a proof against the live site: the version, each signed download, and the app drawn for a signed-in person. A red proof puts both Workers back. `--rollback` puts back the pair it replaced, `--check` runs the checks alone, `--prove` reads the live site alone. `kinu` and `kinu-front` go up and back together: a release of one blanked the app on 2026-11-25.
-- There is no staging and no hosted CI (both deleted, 2026-11-19 and 2026-12-15). `scripts/deploy.sh`, `scripts/promote.ts` and the armada and staging rows of the ladder cannot run; nothing new builds on them.
+- There is no staging and no hosted CI (both deleted, 2026-11-19 and 2026-12-15; their code left the tree on 2026-12-23, and its last commit is `b89710d43`). The ladder's `live` rows read kinu.run or the account, and its `evals` rows spend a real model: both run by hand, `evals` with the owner's word.
 - A release that moves a class's schema stamp or retires a class is refused by the checks: it needs the owner's word first.
 - A var and the code that reads it ship in one release: `ACCOUNT_LIMITS` is parsed strictly, and a field the build does not know refuses every new thing an account starts.
-- Source gates and suites take no environment. Only what reads a deployment does, and the deploy names it: `gate:infra` through `KINU_INFRA_ENVIRONMENT`, the post-publish tiers and evals through `KINU_EVAL_ORIGIN`.
-- The eval identity (`DEV_USER_EMAIL` + `DEV_IDENTITY_SECRET`) lives on each deployment, and the two never share a secret: the tiers read staging's from `KINU_EVAL_STAGING_WEB_IDENTITY` and production's from `KINU_EVAL_WEB_IDENTITY` (`evalWebIdentityEnv`). Evals act as `eval-service`, never a person's session, with the eval workspace prefix and teardown.
+- Source gates and suites take no environment. Only what reads a deployment does, and the caller names it: `gate:infra` through `KINU_INFRA_ENVIRONMENT`, the live tiers and evals through `KINU_EVAL_ORIGIN`.
+- The eval identity (`DEV_USER_EMAIL` + `DEV_IDENTITY_SECRET`) lives on kinu.run; the live tiers and evals read its secret from `KINU_EVAL_WEB_IDENTITY` (`evalWebIdentityEnv`). Evals act as `eval-service`, never a person's session, with the eval workspace prefix and teardown.
 
 ## Commit Messages
 - Subject `type(scope): text` or `type: text`, ≤80 chars; type ∈ `fix feat docs bench test refactor chore cli core mcts cf gate heads eval evolution prompt`. Body ≤4 more lines, usually none. `scripts/commit-hygiene.ts` enforces it and the `commit-msg` hook runs it.

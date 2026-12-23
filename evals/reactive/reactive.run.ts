@@ -15,7 +15,6 @@ import { renderThrownChain } from '../../packages/core/src/obs/index';
 import { runArm } from '../src/reactive-run';
 import { onTrialBlock, teardownSettled, trialAccounts, trialSlot } from '../src/slot';
 import { leaseBlock } from '../src/lease';
-import { kinuArmada, liveClaims } from '../../scripts/evals-lease';
 import { ARMS, resolveEvalTarget } from '../src/target';
 
 test('learning on beats learning off', async () => {
@@ -28,7 +27,7 @@ test('learning on beats learning off', async () => {
 
   // Its accounts are leased as every eval run's are (evals/src/lease.ts), and deleted as it ends (`onTrialBlock`).
   const lease = await leaseBlock({
-    size: trialAccounts([runner], measured).length, pass: false, hosts: [new URL(target.origin).host], liveClaims: async () => liveClaims(kinuArmada()),
+    size: trialAccounts([runner], measured).length, hosts: [new URL(target.origin).host],
     settled: async ({ account }) => teardownSettled({ ...target, identity: { ...target.identity, account } }),
   });
 

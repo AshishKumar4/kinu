@@ -80,7 +80,7 @@ class OmpAgent(BaseInstalledAgent):
         if not uid.isdigit():
             raise RuntimeError(f"could not resolve the agent user's uid, got {uid!r}")
 
-        # The host's temporary directory (TMPDIR): the operator's sets it, and an Armada microVM has its own.
+        # The host's temporary directory (TMPDIR): the operator's sets it.
         with tempfile.TemporaryDirectory() as staging:
             local = Path(staging) / CREDENTIAL_PATH.name
             local.touch(mode=0o600)

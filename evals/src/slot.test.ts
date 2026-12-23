@@ -2,13 +2,13 @@ import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { BUILTIN_PROFILE_CATALOG, DEV_IDENTITY_ACCOUNT_HEADER, EVAL_WORKSPACE_LEASE_MS, inheritedRows, parseEvalAccount, profileCatalogDigest } from '@kinu.run/core';
 import { evalWorkspaceName, scratchDir } from '@kinu.run/test-utils';
 import { evalMatrix } from './config';
-import { onTrialBlock, prepareTrialAccount, teardownSettled, trialAccounts, trialSlot, type SlotClaim } from './slot';
+import { onTrialBlock, prepareTrialAccount, teardownSettled, trialSlot } from './slot';
 import { leaseBlock, type OwedAccount } from './lease';
 import type { EvalTarget } from './workspace-roster';
 
 const TASK_FILES = ['budget-board.eval.ts', 'chess.eval.ts', 'launch-prep.eval.ts', 'order-book.eval.ts'];
 
-const MATRIX = { models: ['opencode-go/muse', 'openrouter/mercury', 'openrouter/ling'], arms: ['product'], trials: 10, firstSlot: 1, sequence: false };
+const MATRIX = { models: ['opencode-go/muse', 'openrouter/mercury', 'openrouter/ling'], arms: ['product'], trials: 10, firstSlot: 1 };
 
 describe('a trial\'s slot', () => {
   test('every trial of a run has a slot of its own, one to the matrix\'s size, each an eval account', () => {
@@ -25,24 +25,12 @@ describe('a trial\'s slot', () => {
 
   test('a matrix past the accounts a deployment has fails at once, saying how many it needs', () => {
     expect(() => trialSlot({ taskFiles: TASK_FILES, task: 'order-book.eval.ts', matrix: { ...MATRIX, trials: 50 }, model: 'openrouter/ling', arm: 'product', trial: 50 }))
-      .toThrow('needs 600 trial accounts from trial-1, and its half of a deployment\'s has trial-1 to trial-256');
+      .toThrow('needs 600 trial accounts from trial-1, and a deployment has trial-1 to trial-512');
   });
 
-  // Staging deploy of c9fee59a0: its one-trial pass ran beside evals.yml's ten, and its task i took trial-(i+1), a slot of
-  // the measured run's first tasks: three trials were refused as in use or inheriting that run's rows.
-  test('a deploy\'s pass and the measured run beside it never share an account', () => {
-    const accounts = (env: Record<string, string>, trials: string) => trialAccounts(TASK_FILES, evalMatrix({ ...env, KINU_EVAL_TRIALS: trials }, ['product']));
-    const measured = accounts({}, '10');
-    const pass = accounts({ KINU_EVAL_PASS: '1' }, '1');
-
-    expect(pass).toHaveLength(TASK_FILES.length);
-    expect(new Set(pass).size).toBe(pass.length);
-    expect(measured.filter((account) => pass.includes(account))).toEqual([]);
-  });
-
-  test('a block placed past its half fails at once, saying which accounts the half has', () => {
-    expect(() => trialSlot({ taskFiles: TASK_FILES, task: 'order-book.eval.ts', matrix: { ...MATRIX, firstSlot: 200 }, model: 'openrouter/ling', arm: 'product', trial: 10 }))
-      .toThrow('its half of a deployment\'s has trial-1 to trial-256');
+  test('a block placed past the last account fails at once, saying which accounts there are', () => {
+    expect(() => trialSlot({ taskFiles: TASK_FILES, task: 'order-book.eval.ts', matrix: { ...MATRIX, firstSlot: 400 }, model: 'openrouter/ling', arm: 'product', trial: 10 }))
+      .toThrow('a deployment has trial-1 to trial-512');
     expect(evalMatrix({ KINU_EVAL_FIRST_SLOT: '49' }, ['product']).firstSlot).toBe(49);
   });
 
@@ -62,18 +50,6 @@ test('a trial account may hold its provider keys and its own bookkeeping, and no
 test('a trial account may hold its revocation and credentials fences, never a credential floor', () => {
   expect(inheritedRows({ 'account_epochs.auth_generation': 1, 'account_epochs.credentials_revision': 1 })).toEqual({});
   expect(inheritedRows({ 'account_epochs.auth_generation': 1, 'account_epochs.credential_floor': 1 })).toEqual({ 'account_epochs.credential_floor': 1 });
-});
-
-// 2026-10-19, the owner's plans: a model on a plan login runs every task in the one account that owns the login, so every
-// renewal is that account's own; each task opens there in turn.
-test('a sequence runs every task of a model, arm and trial in one account, and the run needs one account for each', () => {
-  const matrix = { ...MATRIX, trials: 1, firstSlot: 7, sequence: true };
-  const places = TASK_FILES.flatMap((task) => matrix.models.map((model) => trialSlot({ taskFiles: TASK_FILES, task, matrix, model, arm: 'product', trial: 1 })));
-
-  expect([...new Set(places)].sort()).toEqual(['trial-7', 'trial-8', 'trial-9']);
-  expect(TASK_FILES.map((task) => trialSlot({ taskFiles: TASK_FILES, task, matrix, model: 'openrouter/ling', arm: 'product', trial: 1 })))
-    .toEqual(TASK_FILES.map(() => 'trial-9'));
-  expect(trialAccounts(TASK_FILES, matrix)).toEqual(['trial-7', 'trial-8', 'trial-9']);
 });
 
 test('the stored model catalog is one provisioned row, not a waiver for other configuration or runtime rows', () => {
@@ -159,16 +135,6 @@ describe('opening on a trial account', () => {
     await expect(prepareTrialAccount(stale.target, now)).rejects.toThrow('user_config 1');
   });
 
-  test('a task of a sequence opens on what the sequence\'s earlier tasks left, and still never on a live run', async () => {
-    const after = deployment({ workspaces: [], held: { experience_library: 4, workspace_overviews: 1 } });
-    const busy = deployment({ workspaces: [{ name: 'eval-other-1-abcdef', lastVisited: now - 5_000 }], held: {} });
-
-    servers.push(after.server, busy.server);
-    await expect(prepareTrialAccount(after.target, now, { subject: 'chess-1', sequence: true })).resolves.toBeUndefined();
-    await expect(prepareTrialAccount(after.target, now, { subject: 'chess-1', sequence: false })).rejects.toThrow('experience_library 4');
-    await expect(prepareTrialAccount(busy.target, now, { subject: 'chess-1', sequence: true })).rejects.toThrow('in use by another run');
-  });
-
   test('so does the AI Gateway a gateway model\'s run selects, beside the catalog', async () => {
     const gated = deployment({ workspaces: [], held: { user_config: 2 }, catalogVersion: 1, gateway: 'kinu-ai-gateway-staging' });
     const stale = deployment({ workspaces: [], held: { user_config: 2 }, catalogVersion: 1 });
@@ -178,7 +144,7 @@ describe('opening on a trial account', () => {
     await expect(prepareTrialAccount(stale.target, now)).rejects.toThrow('user_config 1');
   });
 
-  // Staging 5c522f12d, 2026-10-19: armada ran a Minecraft trial again (attempt 2) while attempt 1's workspace on its
+  // Staging 5c522f12d, 2026-10-19: a Minecraft trial ran again (attempt 2) while attempt 1's workspace on its
   // account, trial-33, was still marked live, and the retry was refused as another run's.
   test('a retried trial takes its account back from its own earlier attempt; another run\'s live workspace still stops it', async () => {
     const live = now - 126_000;
@@ -186,9 +152,9 @@ describe('opening on a trial account', () => {
     const rival = deployment({ workspaces: [{ name: evalWorkspaceName('chess-3'), lastVisited: live }] });
 
     servers.push(retried.server, rival.server);
-    await expect(prepareTrialAccount(retried.target, now, { subject: 'minecraft-3', sequence: false })).resolves.toBeUndefined();
+    await expect(prepareTrialAccount(retried.target, now, { subject: 'minecraft-3' })).resolves.toBeUndefined();
     expect(retried.deleted).toHaveLength(1);
-    await expect(prepareTrialAccount(rival.target, now, { subject: 'minecraft-3', sequence: false })).rejects.toThrow('in use by another run');
+    await expect(prepareTrialAccount(rival.target, now, { subject: 'minecraft-3' })).rejects.toThrow('in use by another run');
     expect(rival.deleted).toEqual([]);
   });
 
@@ -286,22 +252,6 @@ describe("a run's trial accounts", () => {
     }
   });
 
-  // Its remote trials still acting as the block (a job that has not ended), or a renewal still landing: nothing is deleted.
-  test('a teardown whose wait refuses deletes nothing, and still lets the lease go', async () => {
-    const accounts = accountsDeployment({});
-    const held = leased(1, 2);
-
-    try {
-      await expect(onTrialBlock(held.lease, block(accounts.server.url.origin, 1, 2), async () => {}, {
-        say: () => {}, before: async () => { throw new Error('armada job j1 has not ended'); },
-      })).rejects.toThrow('has not ended');
-
-      expect({ calls: accounts.calls, events: held.events }).toEqual({ calls: [], events: ['released'] });
-    } finally {
-      await accounts.server.stop(true);
-    }
-  });
-
   // A trial account holds logins it does not own: OMP's plan login, the deployment's gateway token. An account's own delete
   // revokes what it holds at the provider, so each goes first, unrevoked.
   test('its logins are disconnected unrevoked before the account is deleted', async () => {
@@ -320,8 +270,6 @@ describe("a run's trial accounts", () => {
   /** How a leaser reads an owed account, as the eval identity of its deployment. */
   const settled = async ({ origin, account }: OwedAccount) => teardownSettled({ origin, identity: { kind: 'secret', secret: 's', account } });
 
-  const none = async (): Promise<SlotClaim[]> => [];
-
   // Main, 2026-11-09: the account's delete answers once it is marked, and its jobs finish it later; a run that leased
   // the block meanwhile was refused at its provisioning ("This account is being deleted"), and its trials failed.
   test("a deletion that outlasts the run's wait keeps its block from every run until it reads deleted, and the run ends anyway", async () => {
@@ -333,7 +281,7 @@ describe("a run's trial accounts", () => {
     // Each wait between reads passes the whole of the run's patience.
     const pause = async () => { setSystemTime(new Date(Date.now() + 11 * 60_000)); };
 
-    const lease = await leaseBlock({ size: 2, pass: false, hosts: [host], liveClaims: none, settled, dir });
+    const lease = await leaseBlock({ size: 2, hosts: [host], settled, dir });
 
     try {
       await onTrialBlock(lease, block(accounts.server.url.origin, 1, 2), async () => {}, { say: (line) => { said.push(line); }, pause });
@@ -341,14 +289,14 @@ describe("a run's trial accounts", () => {
       expect(said).toEqual([expect.stringContaining('had not finished after 10 minutes')]);
 
       // Still being deleted: the next run takes the block after it.
-      const meanwhile = await leaseBlock({ size: 2, pass: false, hosts: [host], liveClaims: none, settled, dir });
+      const meanwhile = await leaseBlock({ size: 2, hosts: [host], settled, dir });
 
       expect(meanwhile.first).toBe(3);
       await meanwhile.release();
 
       // Its jobs land: the block is the next run's, and stays so.
       for (const account of accounts.deleting.keys()) accounts.deleting.set(account, 0);
-      const after = await leaseBlock({ size: 2, pass: false, hosts: [host], liveClaims: none, settled, dir });
+      const after = await leaseBlock({ size: 2, hosts: [host], settled, dir });
 
       expect(after.first).toBe(1);
       await after.release();
@@ -362,18 +310,18 @@ describe("a run's trial accounts", () => {
     const accounts = accountsDeployment({}, 1);
     const host = accounts.server.url.host;
     const dir = scratchDir('trial-leases');
-    const lease = await leaseBlock({ size: 1, pass: false, hosts: [host], liveClaims: none, settled, dir });
+    const lease = await leaseBlock({ size: 1, hosts: [host], settled, dir });
 
     try {
       // Its delete is asked, then every read of how it stands is lost.
       await onTrialBlock(lease, block(accounts.server.url.origin, 1, 1), async () => {}, { say: () => {}, pause: async () => { accounts.unreadable.add('trial-1'); } });
-      const meanwhile = await leaseBlock({ size: 1, pass: false, hosts: [host], liveClaims: none, settled, dir });
+      const meanwhile = await leaseBlock({ size: 1, hosts: [host], settled, dir });
 
       expect(meanwhile.first).toBe(2);
       await meanwhile.release();
 
       accounts.unreadable.delete('trial-1');
-      const after = await leaseBlock({ size: 1, pass: false, hosts: [host], liveClaims: none, settled, dir });
+      const after = await leaseBlock({ size: 1, hosts: [host], settled, dir });
 
       expect({ first: after.first, deleted: [...accounts.deleted] }).toEqual({ first: 1, deleted: ['trial-1'] });
       await after.release();
@@ -386,13 +334,13 @@ describe("a run's trial accounts", () => {
     const accounts = accountsDeployment({}, 2);
     const host = accounts.server.url.host;
     const dir = scratchDir('trial-leases');
-    const lease = await leaseBlock({ size: 2, pass: false, hosts: [host], liveClaims: none, settled, dir });
+    const lease = await leaseBlock({ size: 2, hosts: [host], settled, dir });
     let reads = 0;
 
     try {
       await onTrialBlock(lease, block(accounts.server.url.origin, 1, 2), async () => {}, { say: () => {}, pause: async () => {} });
 
-      const after = await leaseBlock({ size: 2, pass: false, hosts: [host], liveClaims: none, settled: async (owed) => {
+      const after = await leaseBlock({ size: 2, hosts: [host], settled: async (owed) => {
         reads += 1;
 
         return await settled(owed);

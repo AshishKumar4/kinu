@@ -1,8 +1,6 @@
 // The one lease on a block of a deployment's trial accounts (evals/src/slot.ts): every run that acts as trial accounts
 // takes its block here before anything touches them (provisioning, trials, renewals) and holds it until its teardown has
-// deleted every one. A block is free only on two facts at once: no run's lock holds it, and no live armada job's label
-// claims it (a job outlives a run that died, about three minutes, its trials still on the block). The lock is a kernel
-// lock (flock) on one file per account and deployment, held by a small holder process the run owns: the OS lets go of
+// deleted every one. A block is free only when no run's lock holds it. The lock is a kernel lock (flock) on one file per account and deployment, held by a small holder process the run owns: the OS lets go of
 // it when that process ends, however the run ended. Every taker runs on the operator's machine, where these files are.
 // The lock goes with its run, but an account's deletion is finished later by the deployment's own jobs: a run's teardown
 // marks each account it deletes as owed beside its lock, and clears the mark only once it reads the account deleted. A
@@ -12,7 +10,6 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
 import { EVAL_TRIAL_ACCOUNTS, parseEvalAccount, type EvalAccount } from '@kinu.run/core';
-import type { SlotClaim } from './slot';
 
 /** Where the lock files are kept: one per deployment's host and trial account. */
 export const TRIAL_LEASES = join(homedir(), '.local', 'state', 'kinu', 'trial-leases');
@@ -134,13 +131,6 @@ async function tryLease(dir: string, hosts: readonly string[], first: number, la
   };
 }
 
-/** The accounts a run's half of a deployment holds: a deploy's one-trial pass the upper half, every other run the lower. */
-export function halfOf(pass: boolean): readonly [number, number] {
-  const half = EVAL_TRIAL_ACCOUNTS / 2;
-
-  return pass ? [half + 1, EVAL_TRIAL_ACCOUNTS] : [1, half];
-}
-
 /**
  * Whether each owed account of the lease's block has settled, its mark cleared where it has: every mark is read under the
  * lock, so no teardown writes one meanwhile. A read that fails leaves its mark.
@@ -157,38 +147,32 @@ async function owedSettled(lease: TrialLease, dir: string, settled: (owed: OwedA
 }
 
 /**
- * The lowest block of `size` accounts in the run's half (`pass`) no other run holds on any of `hosts`, and none of whose
- * accounts is still owed a deletion, leased now. A run that finds none fails, naming why: every block of its half is
+ * The lowest block of `size` accounts no other run holds on any of `hosts`, and none of whose
+ * accounts is still owed a deletion, leased now. A run that finds none fails, naming why: every block is
  * another run's, or still being deleted.
  */
 export async function leaseBlock(input: {
-  readonly size: number; readonly pass: boolean; readonly hosts: readonly string[];
-  /** The blocks live armada jobs claim now (scripts/evals-lease.ts `liveClaims`), read once the lock is held. */
-  readonly liveClaims: () => Promise<readonly SlotClaim[]>;
+  readonly size: number; readonly hosts: readonly string[];
   /** Whether an owed account has no deletion under way (slot.ts `teardownSettled`): the caller holds its identity. */
   readonly settled: (owed: OwedAccount) => Promise<boolean>;
   readonly dir?: string;
 }): Promise<TrialLease> {
-  const [low, high] = halfOf(input.pass);
   const dir = input.dir ?? TRIAL_LEASES;
 
-  if (input.size < 1 || low - 1 + input.size > high) {
-    throw new Error(`a run needs ${String(input.size)} trial accounts, and its half of a deployment's has trial-${String(low)} to trial-${String(high)}`);
+  if (input.size < 1 || input.size > EVAL_TRIAL_ACCOUNTS) {
+    throw new Error(`a run needs ${String(input.size)} trial accounts, and a deployment has trial-1 to trial-${String(EVAL_TRIAL_ACCOUNTS)}`);
   }
 
-  for (let first = low; first - 1 + input.size <= high; first += input.size) {
+  for (let first = 1; first - 1 + input.size <= EVAL_TRIAL_ACCOUNTS; first += input.size) {
     const last = first - 1 + input.size;
     const lease = await tryLease(dir, input.hosts, first, last);
 
     if (lease === null) continue;
     let free = false;
 
-    // Locked first, then read: a job claiming it after the read is a run that holds this lock, which no other can. A read
-    // that throws lets the lock go with it.
+    // Locked first, then read. A read that throws lets the lock go with it.
     try {
-      const claimed = (await input.liveClaims()).some((claim) => claim.first <= last && claim.last >= first && claim.hosts.some((host) => input.hosts.includes(host)));
-
-      free = !claimed && await owedSettled(lease, dir, input.settled);
+      free = await owedSettled(lease, dir, input.settled);
     } finally {
       if (!free) await lease.release();
     }
@@ -196,6 +180,6 @@ export async function leaseBlock(input: {
     if (free) return lease;
   }
 
-  throw new Error(`no block of ${String(input.size)} trial accounts from trial-${String(low)} to trial-${String(high)} is free on ${input.hosts.join(', ')}: `
-    + `other runs hold them, by their locks (${dir}) or their live armada jobs, or their accounts' deletions have not finished (*.owed)`);
+  throw new Error(`no block of ${String(input.size)} trial accounts is free on ${input.hosts.join(', ')}: `
+    + `other runs hold them, by their locks (${dir}), or their accounts' deletions have not finished (*.owed)`);
 }

@@ -33,8 +33,7 @@
  *    five minutes of its object's own work), while the event-drain storm's 3,041 alarms came 709 then 2,332 an hour
  *    with none. What an alarm watches without a call or a model call reads as idle here, and its finding names the
  *    object for `timeline` to say which: Nimbus's 5-second resident keep-alive while a silent socket is attached, a
- *    devbox's minute heartbeat for its container, a timer whose work makes no model call. Exits 1 on a finding, and
- *    writes each into the deploy's report when KINU_DEPLOY_REPORT names one.
+ *    devbox's minute heartbeat for its container, a timer whose work makes no model call. Exits 1 on a finding.
  *
  * Activations are counted from the ordinal every `actor.startup` row carries
  * (`core/src/identity/activations.ts`), as its deltas, never as rows: rows were
@@ -79,7 +78,6 @@ import * as v from 'valibot';
 import { ALERT_THRESHOLDS, findWakeLoops, type StartupHour, type WakeLoop } from '@kinu.run/core/analytics';
 import { ALARM_WORK, classifyErrorCode, HOSTED_ALARM_WORK, KinuError } from '@kinu.run/core/obs';
 import { PLATFORM_CATALOG } from '../packages/core/src/platform-catalog';
-import { recordNotice } from './deploy-report';
 import { restAnswer } from './cloudflare-rest';
 import { listDeployments, resetCause, type Deployment } from './worker-deployments';
 import { requireCloudflareAccountId } from './infra-cloudflare';
@@ -1717,11 +1715,8 @@ async function rereadKept(environment: InfraEnvironment, own: OwnRead): Promise<
  *  window whose counts still moved when the reader stopped, which answers "unsettled" and names nothing in it. With
  *  `--keep-windows`, the windows earlier deploys kept are read again beside it, and what landed late in them is this
  *  deploy's finding. */
-/** `notices` written into the deploy's report in `dir`, when there is one; the lines that print them and the read's blind
- *  spots. */
-function noticeLines(dir: string, notices: readonly VersionFinding[]): string[] {
-  for (const notice of notices) if (dir !== '') recordNotice(dir, { phase: 'telemetry', what: notice.what, notice: notice.finding });
-
+/** The lines that print `notices` and the read's blind spots. */
+function noticeLines(notices: readonly VersionFinding[]): string[] {
   return [...notices.map((notice) => `  notice: ${notice.finding}`), ...VERSION_BLIND_SPOTS.map((spot) => `  blind: ${spot}`)];
 }
 
@@ -1812,13 +1807,8 @@ async function versionCommand(args: Args): Promise<number> {
     }
   }
 
-  const dir = process.env['KINU_DEPLOY_REPORT'] ?? '';
-
-  // Each a notice, never a red (the owner, 2026-10-23: "Monitors don't block").
-  for (const found of findings) if (dir !== '') recordNotice(dir, { phase: 'telemetry', what: found.what, notice: found.finding });
-
   const window = { from: iso(args.from), to: iso(args.to) };
-  const noticed = noticeLines(dir, notices);
+  const noticed = noticeLines(notices);
 
   console.log(args.json
     ? JSON.stringify({ window, version: subject, worker: args.worker, findings, notices, blind: VERSION_BLIND_SPOTS, terminalEffects: terminal, sampling, settled: settledNote }, null, 1)
@@ -1837,7 +1827,6 @@ async function versionCommand(args: Args): Promise<number> {
       const unkept = { what: 'the kept telemetry windows', finding: `this window, and what the kept ones were read to hold, could not be written `
         + `back for later deploys: ${cause instanceof Error ? cause.message : String(cause)}` };
 
-      if (dir !== '') recordNotice(dir, { phase: 'telemetry', what: unkept.what, notice: unkept.finding });
       // Beside, not inside, the answer `--json` printed above.
       (args.json ? console.error : console.log)(`  ${unkept.finding}`);
 

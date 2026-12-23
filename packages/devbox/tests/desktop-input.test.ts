@@ -1,6 +1,6 @@
 // D89: the box's end of an agent's desktop action. The desktop check, X's input and the capture are the container's,
 // faked at its exec: what is proved here is what the box sends, in what order, what it refuses before sending anything,
-// and how a stop ends it. A real container's desktop is held to the same actions by gate:devbox-e2e's desktop contracts.
+// and how a stop ends it.
 import { TestDevbox } from './support/test-devbox';
 import { describe, expect, test } from 'bun:test';
 
@@ -145,8 +145,7 @@ describe("an agent's desktop action on the box", () => {
   });
 
   // Staging 11d9df0da, 2026-10-22: xdotool bound the `ü` to a scratch keycode and restored the keymap before Chromium
-  // read the press, so a whole line came out without it. What the keymap lacks is bound first and left bound; the real
-  // box's proof is the golden contract's typed line (scripts/devbox-container-tier.ts, desktop-agent).
+  // read the press, so a whole line came out without it. What the keymap lacks is bound first and left bound.
   test('text is typed by xdotool after the keymap was given each character past ASCII it lacked', () => {
     const [program = '', flag = '', helper = '', text = ''] = xdotoolOf({ kind: 'type', text: 'aüb' });
     const bound = helper.indexOf('x.XChangeKeyboardMapping(display');

@@ -5539,6 +5539,16 @@ answers before END_TREE, 25 ms both ways, N=20 (20261111094326-e5b00600). The pu
 supervised kills at base; the container contract now runs 20 late cases a lane in two ten-way waves (about 94.6% chance
 of catching a recurrence, assuming independent trials; about 13 s added).
 
+D122. The tools tarball is built in a Debian container on the machine that releases (2026-12-23; reverses D78's place,
+keeps its scripts, pins and bytes). The service D78 built on is gone, and its job was the only builder. `bun
+scripts/devbox-tools.ts build` runs `tools-setup.sh` as root and `tools-build.sh` as the user in stock `debian:trixie`.
+Measured under both shapes from this tree: the pinned `dec9bf89c0f27889ec57d2af749cc76684bdd586d57285714362931b424fdda2`,
+360,249,386 bytes, both times, in 82 s here with the image pulled. Built in a work directory of another name, 394 of its
+395 files were the same and `devbox-squashfuse` was not: it holds the path it was built at, so the directory's name is
+part of the pin. The real-container contracts (D72, `scripts/devbox-container-tier.ts`) took their identity and their lock
+from that service too and left the tree with it; `b89710d43` is the commit to restore them from. Until then nothing but
+kinu.run itself exercises a real box.
+
 ## Open
 
 O1. Closed by D18 on 2026-09-15: settlement `20260915065241` on clean

@@ -7,7 +7,7 @@
  *   bun scripts/runtime-catalog.ts ensure <bucket> <sha256>
  *
  * Leaves a `catalog/sha256/<sha256>.json` that hashes to its name in place; else copies `catalog/v1.json` there when its
- * bytes hash to the pin; else exits 1 naming both digests. deploy.sh runs it for the bucket and pin it deploys.
+ * bytes hash to the pin; else exits 1 naming both digests. A release runs it for the bucket and pin it deploys.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
