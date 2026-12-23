@@ -19,6 +19,7 @@
   "movable packages/cf-backend/src/egress/send-out.ts",
   "movable packages/cf-backend/src/gallery-deploy-fixture.ts",
   "movable packages/cf-backend/src/github-push-watchers.ts",
+  "movable packages/cf-backend/src/image-fitter.ts",
   "movable packages/cf-backend/src/lib/part-bridge.ts",
   "movable packages/cf-backend/src/lib/sign-in.ts",
   "movable packages/cf-backend/src/slates/sources.ts",
