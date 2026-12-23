@@ -1,7 +1,7 @@
 /**
  * An account's limits as its own object keeps them (UserDO): who it is, what of its counted use it has spent, and
- * the sizes its stores last measured. Use is counted where it is spent (a computer's running time per heartbeat, a
- * platform model's tokens per step); stored bytes are not counted, but read where they live and sampled here.
+ * the sizes its stores last measured. Use is counted where it is spent (a computer's running time per heartbeat);
+ * stored bytes are not counted, but read where they live and sampled here.
  */
 import type { SqlExec } from '../types/primitives';
 
@@ -49,7 +49,8 @@ export function initAccountLimitTables(sql: SqlExec): void {
     )
   `);
 
-  // Platform-model tokens (input and output) per UTC day, from the binding's own usage.
+  // The days the account's Workers AI ran on the deployment's account, before 2026-12-23. A row asks the person once
+  // whether it may run on theirs (store.ts `asksWorkersAi`); nothing writes one now.
   sql.exec(`
     CREATE TABLE IF NOT EXISTS account_model_usage (
       day    TEXT PRIMARY KEY,

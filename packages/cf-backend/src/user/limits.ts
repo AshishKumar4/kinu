@@ -6,8 +6,8 @@ import { Effect } from 'effect';
 import { attempt, diagnostics, KinuError, settle, settleSync } from '@kinu.run/core/obs';
 import { ACCOUNT_DELETING_KEY } from './account-deletion';
 import {
-  accountClassOf, admitComputerStart, admitPlatformTurn, admitStoredBytes, admitWorkspace, AccountLimitsStore,
-  freeTierOf, isLimited, limitReadings, nearLimitNote, startSize, limitsReport, type AccountClass, type AccountLimits, type AccountUse,
+  accountClassOf, admitComputerStart, askOwnWorkersAi, admitStoredBytes, admitWorkspace, AccountLimitsStore,
+  deploymentPays, freeTierOf, isLimited, limitReadings, nearLimitNote, startSize, limitsReport, type AccountClass, type AccountLimits, type AccountUse,
   type Admission, type ComputerSize, type FreeTier, type LimitsReport, type StoredClass, type UserCaller,
 } from '@kinu.run/core';
 import { isListedOperator } from '../control-plane/admin-caller';
@@ -80,7 +80,6 @@ export class UserLimits {
       computerSeconds: this.store.computerSeconds(now),
       running: this.store.running(now),
       storedBytes: this.store.storedBytes(),
-      tokensToday: this.store.tokensToday(now),
     };
   }
 
@@ -197,19 +196,26 @@ export class UserLimits {
   }
 
   /**
-   * A turn of one of the account's agents: refused in a suspended account, and, on one of the platform's own models
-   * (`platform`), past the day's tokens. A turn on the person's own key or login meets no free-tier limit.
+   * A turn of one of the account's agents: refused in a suspended account, and, on Workers AI, until a person whose
+   * calls once ran on this deployment's account says they may run on theirs.
    */
-  async admitTurn(caller: UserCaller, platform: boolean): Promise<void> {
+  async admitTurn(caller: UserCaller, workersAi: boolean): Promise<void> {
     await this.host.requireTier(caller, 'limits');
 
-    return settle(this.admit((admission) => (platform ? admitPlatformTurn(admission) : null)));
+    return settle(this.admit(() => (workersAi && this.asksWorkersAi() ? askOwnWorkersAi() : null)));
   }
 
-  /** Tokens (input and output) a platform-model step spent, from the binding's own usage. */
-  async platformTokensSpent(caller: UserCaller, tokens: number): Promise<void> {
-    await this.host.requireTier(caller, 'limits');
-    this.store.spentTokens(tokens, Date.now());
+  /** An operator and an eval account decide this themselves: only another person is asked. */
+  private asksWorkersAi(): boolean {
+    const klass = this.klass();
+
+    return !deploymentPays(this.host.env) && (klass === 'free' || klass === 'invited') && this.store.asksWorkersAi();
+  }
+
+  /** The person's yes, from their own page. */
+  async ownWorkersAi(caller: UserCaller): Promise<void> {
+    await this.host.requireTier(caller, 'limits.manage');
+    this.store.ownWorkersAi();
   }
 
   async limits(caller: UserCaller): Promise<LimitsReport> {
@@ -222,9 +228,9 @@ export class UserLimits {
   private reportOn(tier: FreeTier | null, now: number): LimitsReport {
     const { suspended } = this.store.standing();
     const klass = this.klass();
-    const shown = suspended === null ? null : { at: suspended.at, reason: suspended.reason };
+    const standing = { suspended: suspended === null ? null : { at: suspended.at, reason: suspended.reason }, asksWorkersAi: this.asksWorkersAi() };
 
-    return tier === null ? { class: klass, suspended: shown, limits: [], computerSizeCap: null, freeTier: false } : limitsReport({ klass, tier, use: this.use(now), now }, shown);
+    return tier === null ? { class: klass, suspended: standing.suspended, limits: [], computerSizeCap: null, freeTier: false, asksWorkersAi: false } : limitsReport({ klass, tier, use: this.use(now), now }, standing);
   }
 
   /** The account as the operators' accounts table reads it: its report, and its use whatever its class binds. */

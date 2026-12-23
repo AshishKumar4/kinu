@@ -25,7 +25,6 @@ const COLUMNS: readonly { readonly id: ShownLimit; readonly name: string }[] = [
   { id: "workspaces", name: "Workspaces" },
   { id: "computer_hours", name: "Computer" },
   { id: "stored_bytes", name: "Storage" },
-  { id: "model_tokens", name: "Models today" },
 ];
 
 type Shown = "Free" | "Invited" | "Operator" | "Eval" | "Suspended" | "Unread";
@@ -50,7 +49,7 @@ function ClassPill({ limits }: { limits: AccountLimits | null }) {
   return <Status tone={classTone(shown)} hooks={{ "data-account-class": shown.toLowerCase() }}>{shown}</Status>;
 }
 
-/** A limit's use alone, for an account no limit binds: "7", "63 h", "5.8 GB"; its models are its class's, no limit. */
+/** A limit's use alone, for an account no limit binds: "7", "63 h", "5.8 GB". */
 function plain(reading: LimitReading): string {
   switch (reading.id) {
     case "workspaces":
@@ -60,8 +59,6 @@ function plain(reading: LimitReading): string {
       return `${String(Math.floor(reading.used / 3600))} h`;
     case "stored_bytes":
       return shownBytes(reading.used);
-    case "model_tokens":
-      return "no limit";
   }
 }
 

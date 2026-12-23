@@ -48,9 +48,9 @@ export function stubAiBinding(
   };
 }
 
-/** URL and binding are both required for the provider to be available. */
+/** A deployment that pays, with the URL and binding the provider needs to be available. */
 export function platformGatewayEnv(stub: StubbedAiBinding = stubAiBinding()): Partial<ProviderEnv> {
-  return { AI_GATEWAY_URL: TEST_GATEWAY_URL, AI: stub.binding };
+  return { WORKERS_AI_VIA_BINDING: 'on', AI_GATEWAY_URL: TEST_GATEWAY_URL, AI: stub.binding };
 }
 
 const StreamedQuerySchema = v.looseObject({ stream: v.optional(v.boolean()) });

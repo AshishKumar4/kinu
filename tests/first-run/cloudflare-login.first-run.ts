@@ -8,15 +8,14 @@
  * Where the deployment has a Cloudflare client of its own (production), Cloudflare refuses the refresh: the refresh
  * token is retired, so the account's Cloudflare read says the sign-in expired (Settings then offers signing in again)
  * and the gateway listing answers signed out without spending it again. Where it has none (staging), the refresh cannot
- * be asked at all: the listing must say so, and the refresh token stays for when it can. Workers AI chat rides the
- * deployment's binding (`WORKERS_AI_VIA_BINDING`), so the dead login must not take it down. The row deletes the login.
+ * be asked at all: the listing must say so, and the refresh token stays for when it can. The row deletes the login.
  *
  * NOT HERE. A refresh that succeeds needs a refresh token a person consented to; it is an owner item (MA-022).
  */
 import { afterAll, describe, test } from 'vitest';
 import * as v from 'valibot';
 import type { EvalObservation, EvalSubgoal } from '@kinu.run/test-utils';
-import { CLOUDFLARE_OAUTH_CRED_KEY, CLOUDFLARE_WORKERS_AI_SCOPES, DEFAULT_WORKERS_AI_MODEL_SPEC } from '@kinu.run/core';
+import { CLOUDFLARE_OAUTH_CRED_KEY, CLOUDFLARE_WORKERS_AI_SCOPES } from '@kinu.run/core';
 import { accountRoute as call } from './account-route';
 import { firstRunCaseId, firstRunCasePlan, type FirstRunDefect, publishFirstRunRecord, runFirstRunCase } from './first-run';
 
@@ -35,7 +34,7 @@ const DEFECT: FirstRunDefect = {
   redDirection: 'RED on a build before `signInExpired` (production cc81545a0): the account read carries no expired sign-in, so '
     + '`refused-refresh-asks-sign-in` is missed. Green requires, with a Cloudflare client, the refused refresh to read as an '
     + 'expired sign-in and the gateway listing to answer signed out twice; without one, the listing to name the missing '
-    + 'client and no sign-in to be asked; the binding\'s Workers AI to answer; and the login to be deleted.',
+    + 'client and no sign-in to be asked; and the login to be deleted.',
 };
 
 const PLAN = firstRunCasePlan(SUITE, 'cflogin', 'cloudflare-login');
@@ -55,8 +54,6 @@ const GatewaysSchema = v.looseObject({ connected: v.boolean(), gateways: v.array
 
 const OkSchema = v.looseObject({ ok: v.boolean() });
 
-const ModelTestSchema = v.looseObject({ ok: v.boolean(), message: v.optional(v.string()) });
-
 /** The words a deployment with no Cloudflare client of its own refuses a refresh in (`requestCloudflareOAuthToken`). */
 const NO_CLIENT = /client id is not configured/u;
 
@@ -70,7 +67,6 @@ describe(SUITE, () => {
     // own `finally`.
     try {
       await runFirstRunCase(PLAN, {
-        // The binding's one model call is the account's test route, outside the workspace's ledger, which holds none.
         id: CASE, defect: DEFECT, modelCalls: 'none', budgetMs: 5 * 60_000, genesis: false,
         purpose: 'Disposable Cloudflare-login probe; no model task.',
         async run({ plan, budget }) {
@@ -118,10 +114,6 @@ describe(SUITE, () => {
                 detail: `${first.detail}; then ${again.detail}`,
               });
             }
-
-            const binding = await call(plan, { schema: ModelTestSchema, method: 'POST', path: '/models/test', signal: budget, body: { spec: DEFAULT_WORKERS_AI_MODEL_SPEC } });
-
-            subgoals.push({ what: 'binding-answers', reached: binding.value?.ok === true, detail: binding.detail });
           } finally {
             // Not under the budget: a case out of time still takes its login away.
             const deleted = await call(plan, { schema: OkSchema, method: 'DELETE', path: LOGIN_PATH });

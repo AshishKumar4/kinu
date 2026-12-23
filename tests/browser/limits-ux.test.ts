@@ -1,6 +1,6 @@
 /**
  * The free tier's screens (core limits/) on the gallery's fixed accounts: Settings › Usage, the bar above every page,
- * each refusal's dialog with its ways on, the turn the day's models stopped, and the operators' accounts. Shots in
+ * each refusal's dialog with its ways on, the one question about Workers AI, and the operators' accounts. Shots in
  * light, dark and on a phone land in kinu-logs/limits for review against the owner's boards.
  */
 import { describe, expect, test } from 'bun:test';
@@ -41,7 +41,7 @@ describe('the free tier', () => {
       const page = await open(gallery, '&state=normal');
 
       await page.waitForSelector('[data-account-limits="free"]');
-      expect(await page.$$eval('[data-account-limits] [data-limit]', (rows) => rows.map((row) => row.getAttribute('data-limit')))).toEqual(['workspaces', 'computer_hours', 'stored_bytes', 'model_tokens']);
+      expect(await page.$$eval('[data-account-limits] [data-limit]', (rows) => rows.map((row) => row.getAttribute('data-limit')))).toEqual(['workspaces', 'computer_hours', 'stored_bytes']);
       expect(await text(page, '[data-limit="workspaces"]')).toContain('2 of 3');
       // Below 80% nothing is near: no bar.
       expect(await page.$('[data-limit-banner]')).toBeNull();
@@ -70,6 +70,7 @@ describe('the free tier', () => {
         { dialog: 'workspaces', title: 'You have 3 workspaces, the most a free account holds', actions: ['Not now', 'Manage workspaces', 'Move my data', 'Run your own Kinu'] },
         { dialog: 'storage', title: 'report.zip would take you past 2 GB', actions: ['Not now', 'Open Drive', 'Move my data', 'Run your own Kinu'] },
         { dialog: 'computer', title: "This month's 20 computer hours are used", actions: ['Not now', 'Move my data', 'Run your own Kinu'] },
+        { dialog: 'none', title: 'Free accounts have no computer here', actions: ['Not now', 'Move my data', 'Run your own Kinu'] },
         { dialog: 'elsewhere', title: 'Your free computer is running in release-notes', actions: ['Not now', 'Open release-notes', 'Move my data', 'Run your own Kinu'] },
       ];
 
@@ -85,12 +86,22 @@ describe('the free tier', () => {
     });
   });
 
-  test("the day's models stopping a turn says so where its answer would have gone, with the own-key way on", async () => {
+  test('a person whose Workers AI ran on this Kinu says yes at the turn it stopped, and the bar goes with it', async () => {
     await withGallery(async (gallery) => {
-      const page = await open(gallery, '&state=full');
+      const page = await open(gallery, '&state=asks');
 
-      await page.waitForSelector('[data-turn-limit="model_tokens"]');
-      expect(await text(page, '[data-turn-limit="model_tokens"]')).toContain('Use your own key');
+      await page.waitForSelector('[data-workers-ai-ask]');
+      expect(await press(page, '[data-turn-limit="own_workers_ai"]', 'Use my account')).toBe(true);
+      await page.waitForFunction(() => document.querySelector('[data-workers-ai-ask]') === null);
+      expect(await text(page, '[data-turn-limit="own_workers_ai"]')).toContain('Send your message again');
+
+      // Put aside unanswered, the bar stays away, and the turn it stops still asks.
+      const later = await open(gallery, '&state=asks');
+
+      await later.waitForSelector('[data-workers-ai-ask]');
+      await later.click('[data-workers-ai-ask] button[aria-label="Dismiss"]');
+      await later.waitForFunction(() => document.querySelector('[data-workers-ai-ask]') === null);
+      expect(await later.$('[data-turn-limit="own_workers_ai"] [data-allow-workers-ai]')).not.toBeNull();
     });
   });
 
@@ -120,10 +131,10 @@ describe('the free tier', () => {
 
     await withGallery(async (gallery) => {
       const views = [
-        { width: 1280, theme: 'light', states: ['near', 'full', 'invited'], dialogs: ['workspaces', 'storage', 'computer', 'elsewhere'] },
-        { width: 1280, theme: 'dark', states: ['near', 'full', 'invited'], dialogs: ['workspaces', 'storage', 'computer', 'elsewhere'] },
-        { width: 390, theme: 'light', states: ['near', 'full', 'invited'], dialogs: ['workspaces', 'storage', 'computer', 'elsewhere'] },
-        { width: 390, theme: 'dark', states: ['near', 'full'], dialogs: ['storage'] },
+        { width: 1280, theme: 'light', states: ['near', 'full', 'invited', 'asks'], dialogs: ['workspaces', 'storage', 'computer', 'none', 'elsewhere'] },
+        { width: 1280, theme: 'dark', states: ['near', 'full', 'invited', 'asks'], dialogs: ['workspaces', 'storage', 'computer', 'none', 'elsewhere'] },
+        { width: 390, theme: 'light', states: ['near', 'full', 'invited', 'asks'], dialogs: ['workspaces', 'storage', 'computer', 'none', 'elsewhere'] },
+        { width: 390, theme: 'dark', states: ['near', 'full', 'asks'], dialogs: ['storage'] },
       ];
 
       for (const view of views) {

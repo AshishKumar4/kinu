@@ -107,7 +107,7 @@ export function ProvidersPanel({ framed = true }: { framed?: boolean }) {
                     <CardSlot resource={accounts.resource} what="your Cloudflare accounts" onRetry={reloadAll}>
                       {(status) => (status.signInExpired
                         ? <CloudflareAIConnectNotice onConnected={reloadAll} action="Sign in to Cloudflare again"
-                          message="Your Cloudflare sign-in has expired, so your AI Gateway is off and Kinu pays for your searches until you sign in again." />
+                          message="Your Cloudflare sign-in has expired, so Workers AI, your AI Gateway and web search are off until you sign in again." />
                         : <CloudflareAccountSection status={status} onChanged={reloadAll} />)}
                     </CardSlot>
                     <CardSlot resource={gateways.resource} what="your AI gateways" onRetry={reloadAll}>

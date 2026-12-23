@@ -280,9 +280,9 @@
     // test debris out of the workspace list. Pinned as EVAL_SERVICE_EMAIL in
     // packages/test-utils/src/eval-identity.ts.
     "DEV_USER_EMAIL": "eval-service@kinu.run",
-    // Workers AI through this Worker's own AI binding, for every user; the eval
-    // identity's email above decides nothing about it.
-    "WORKERS_AI_VIA_BINDING": "on",
+    // Each person's Workers AI runs on the Cloudflare account they signed in with. `on` would run everyone's on this
+    // Worker's own binding, billed here; a self-host is given `on` (core deploy/steps.ts).
+    "WORKERS_AI_VIA_BINDING": "off",
     "CLOUDFLARE_OAUTH_CLIENT_ID": "edb106782fc08e60480306cf39411d90",
     // The sign-in providers this deployment must offer. The monitor's login probe
     // fails when one is not configured or not on /login, and infra-verify refuses
@@ -335,10 +335,9 @@
     "MAIL_ACCOUNTS": "operators",
     // The deployment's own addresses (docs/MAIL.md §1): privacy@kinu.run, the legal pages' contact, to the owner's box.
     "MAIL_ALIASES": "{\"privacy\": \"ashish\"}",
-    // A free account's limits (core limits/policy.ts) over its defaults: no model use and no computer hours on this
-    // Cloudflare account (owner, 2026-12-23); its own key, login or Kinu runs them. Unset, as on a self-hosted Kinu,
-    // every account is unlimited.
-    "ACCOUNT_LIMITS": "{\"modelTokensPerDay\": 0, \"computerHoursPerMonth\": 0}",
+    // A free account's limits (core limits/policy.ts) over its defaults: no computer here, which its own Kinu runs.
+    // Unset, as on a self-hosted Kinu, every account is unlimited.
+    "ACCOUNT_LIMITS": "{\"computerHoursPerMonth\": 0}",
     // Account the Analytics Engine SQL API is queried against. The same id as
     // `account_id` above; a plain var because it is in this file already, and
     // the Worker cannot read the deploy-time field. Its companion is the

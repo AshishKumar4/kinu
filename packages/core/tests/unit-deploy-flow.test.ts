@@ -60,6 +60,7 @@ const MANIFEST: ReleaseManifest = {
     { name: 'SANDBOX_TRANSPORT', policy: 'carried', value: 'rpc' },
     { name: 'CLI_PUBLIC_ORIGIN', policy: 'derived' },
     { name: 'SIGN_IN_PROVIDERS', policy: 'derived' },
+    { name: 'WORKERS_AI_VIA_BINDING', policy: 'derived' },
     { name: 'EMAIL_DOMAIN', policy: 'derived' },
     { name: 'KINU_MAIL_ZONE', policy: 'derived' },
     { name: 'MAIL_ACCOUNTS', policy: 'derived' },
@@ -1262,6 +1263,8 @@ describe('a guided run', () => {
     expect(plain.find((binding) => binding.name === 'SANDBOX_TRANSPORT')?.text).toBe('rpc');
     // The flow configures no OAuth client (every client id is kinu.run's), so the self-host declares none.
     expect(plain.find((binding) => binding.name === 'SIGN_IN_PROVIDERS')?.text).toBe('');
+    // With no Cloudflare sign-in to reach a person's own Workers AI, it runs on the self-host's binding.
+    expect(plain.find((binding) => binding.name === 'WORKERS_AI_VIA_BINDING')?.text).toBe('on');
     expect(plain.map((binding) => binding.name)).not.toContain('DEV_USER_EMAIL');
     expect(bindings.filter((binding) => binding.type === 'secret_text').map((binding) => binding.name).sort())
       .toEqual([...MINTED_SECRETS, FIRST_OWNER_LINK_SECRET, CREDITS_TOKEN_SECRET].sort());

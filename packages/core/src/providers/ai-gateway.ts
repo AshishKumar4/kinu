@@ -5,7 +5,7 @@ import { Effect } from 'effect';
 import { settleSync } from '../obs/effect';
 import type { LanguageModel } from 'ai';
 import type { ModelProvider, ModelInfo, ProviderEnv, WorkersAIBinding } from './types';
-import { createGatewayBindingFetch, parseGatewayTarget, type GatewayTarget } from './gateway-binding-fetch';
+import { createGatewayBindingFetch, deploymentGateway, type GatewayTarget } from './gateway-binding-fetch';
 import { DEFAULT_WORKERS_AI_MODEL_SPEC } from './workers-ai';
 import { listModelsDevProviderModels } from './models-dev';
 import { mapModelList } from './util';
@@ -24,7 +24,7 @@ type PlatformGateway =
   | { reason: string };
 
 function resolvePlatformGateway(env: ProviderEnv): PlatformGateway {
-  const target = parseGatewayTarget(env.AI_GATEWAY_URL);
+  const target = deploymentGateway(env);
 
   if ('reason' in target) return target;
   const binding = env.AI;

@@ -17,7 +17,7 @@ import { retryAfterOf } from '../providers/fallback-cooldown';
 import { backoffCeiling, MAX_RETRY_DELAY_MS } from '../providers/middleware/retry';
 import { providerPacer, type ProviderPacer } from '../providers/pacing';
 import { codeForStatus } from '../providers/util';
-import { parseGatewayTarget } from '../providers/gateway-binding-fetch';
+import { deploymentGateway } from '../providers/gateway-binding-fetch';
 import { workersAiWebSearch, type WorkersAiWebSearch } from '../providers/model-invocation';
 import { MY_GATEWAY_PROVIDER_ID } from '../providers/my-gateway';
 import type { AuthResolution, AuthResolver } from '../providers/types';
@@ -150,7 +150,7 @@ export function chainWebSearch(deps: WebSearchDeps): WebSearch {
 
     const deployment = deps.deployment;
 
-    if (deployment === undefined) return refused(`${label} through Cloudflare: no Cloudflare account is connected, and nothing here has a gateway of its own`, { passing: false });
+    if (deployment === undefined) return refused(`${label} through Cloudflare: no connected Cloudflare account allows it. Connect Cloudflare again, or add a search key, in Settings > Web search`, { passing: false });
 
     return {
       ...common, lane: `websearch|${route.provider}|deployment`, entry: `${label} on this deployment's AI Gateway`, account: undefined,
@@ -284,11 +284,11 @@ export function chainWebSearch(deps: WebSearchDeps): WebSearch {
 
 /**
  * The deployment's own Cloudflare search: the binding on the gateway `AI_GATEWAY_URL` names, billed to that account's
- * credits. Null where the Worker has no binding that searches or no gateway configured.
+ * credits. Null where the deployment pays for no search, or has no binding that searches or no gateway configured.
  */
-export function bindingWebSearch(env: { readonly AI?: Partial<WorkersAiWebSearch>; readonly AI_GATEWAY_URL?: string }): DeploymentSearch | null {
+export function bindingWebSearch(env: { readonly AI?: Partial<WorkersAiWebSearch>; readonly AI_GATEWAY_URL?: string; readonly WORKERS_AI_VIA_BINDING?: string }): DeploymentSearch | null {
   const websearch = workersAiWebSearch(env);
-  const target = parseGatewayTarget(env.AI_GATEWAY_URL);
+  const target = deploymentGateway(env);
 
   if (websearch === undefined || 'reason' in target) return null;
 

@@ -1,14 +1,14 @@
 /**
  * Whether an account may start one new thing, and the words when it may not. Each refusal says what is full, what
- * frees it, and the two ways on that need nothing freed: the person's own model (for the model cap), and their own
- * Kinu at /deploy, with Move my data in Settings to bring their data. A refusal is a `budget` KinuError: work that never began.
+ * frees it, and the way on that needs nothing freed: their own Kinu at /deploy, with Move my data in Settings to bring
+ * their data. A refusal is a `budget` KinuError: work that never began.
  */
 import { Effect } from 'effect';
 import * as v from 'valibot';
 import { KinuError } from '../obs/error';
 import { attemptInItsWords, settle } from '../obs/index';
 import { COMPUTER_SIZE_ORDER, isLimited, LIMIT_IDS, type AccountClass, type ComputerSize, type FreeTier, type LimitId } from './policy';
-import { monthOf, periodEnd, type RunningComputer } from './store';
+import { monthEnd, monthOf, type RunningComputer } from './store';
 import { isoDate } from '../utils/date';
 
 /** What of its limits an account has used, as its object reads it now. */
@@ -17,7 +17,6 @@ export interface AccountUse {
   readonly computerSeconds: number;
   readonly running: readonly RunningComputer[];
   readonly storedBytes: number;
-  readonly tokensToday: number;
 }
 
 /** The way on that needs nothing freed, said the same at every limit. */
@@ -84,6 +83,10 @@ export function admitComputerStart({ klass, tier, use, now }: Admission, workspa
 
   if (!isLimited(klass)) return null;
 
+  if (tier.computerHoursPerMonth === 0) {
+    return refused(`A free account has no computer on this Kinu; its chats, files and shell work without one. For a computer, ${OWN_KINU.replace(/^or /u, '')}`);
+  }
+
   const others = use.running.filter((running) => running.workspace !== workspace);
   const [other] = others;
 
@@ -92,7 +95,7 @@ export function admitComputerStart({ klass, tier, use, now }: Admission, workspa
   }
 
   if (use.computerSeconds >= tier.computerHoursPerMonth * 3600) {
-    const resets = isoDate(periodEnd('month', now));
+    const resets = isoDate(monthEnd(now));
 
     return refused(`This account's computers have run their free ${String(tier.computerHoursPerMonth)} hours this month (${shownHours(use.computerSeconds)}); `
       + `the hours start again on ${resets}. Until then, ${OWN_KINU}`);
@@ -124,18 +127,18 @@ export function startSize({ klass, tier }: Pick<Admission, 'klass' | 'tier'>, si
   return COMPUTER_SIZE_ORDER.indexOf(size) > COMPUTER_SIZE_ORDER.indexOf(tier.computerSize) ? tier.computerSize : size;
 }
 
-/** A turn on one of the platform's own models: within the day's tokens. A `budget` refusal, so the turn is never
- *  retried as a transient failure (turn-failure.ts). */
-export function admitPlatformTurn({ klass, tier, use }: Admission): KinuError | null {
-  if (!isLimited(klass) || use.tokensToday < tier.modelTokensPerDay) return null;
-
-  return refused(`Request refused before submission: today's free model use is spent (${use.tokensToday.toLocaleString('en-US')} of `
-    + `${tier.modelTokensPerDay.toLocaleString('en-US')} tokens); it starts again at 00:00 UTC. To go on now, connect ChatGPT or Claude, `
-    + `or add an API key, in Settings under Models, ${OWN_KINU}`);
+/**
+ * A Workers AI turn of an account whose Workers AI once ran on this deployment's Cloudflare account: refused until the
+ * person says it may run on their own. A `budget` refusal, so the turn is never retried as a transient failure
+ * (turn-failure.ts).
+ */
+export function askOwnWorkersAi(): KinuError {
+  return refused('Request refused before submission: Workers AI now runs on your own Cloudflare account, and waits for you to say it may. '
+    + 'Cloudflare bills it to you, and its larger models, the default among them, need a paid plan or AI credits. Say yes in Kinu on the web, or pick another model in Settings under Models.');
 }
 
 /** What a refusal is about, as the person's page asks of it: the limit, or the account's suspension. */
-export type RefusedFor = 'workspaces' | 'stored_bytes' | 'computer' | 'model_tokens' | 'suspended';
+export type RefusedFor = 'workspaces' | 'stored_bytes' | 'computer' | 'own_workers_ai' | 'suspended';
 
 /**
  * Each refusal this module and the account's object write, by its own words: the page that asked for something new
@@ -145,8 +148,8 @@ export type RefusedFor = 'workspaces' | 'stored_bytes' | 'computer' | 'model_tok
 const REFUSED_BY: readonly (readonly [RegExp, RefusedFor])[] = [
   [/This account has its \d+ free workspaces\./u, 'workspaces'],
   [/This account stores [\d.]+ [GM]B, past its free/u, 'stored_bytes'],
-  [/This account's free computer is running in|This account's computers have run their free/u, 'computer'],
-  [/today's free model use is spent/u, 'model_tokens'],
+  [/This account's free computer is running in|This account's computers have run their free|A free account has no computer on this Kinu/u, 'computer'],
+  [/Workers AI now runs on your own Cloudflare account/u, 'own_workers_ai'],
   [/This account is suspended: /u, 'suspended'],
 ];
 
@@ -160,7 +163,7 @@ const LimitReadingSchema = v.object({
   id: v.picklist(LIMIT_IDS),
   used: v.number(),
   limit: v.number(),
-  unit: v.picklist(['count', 'seconds', 'bytes', 'tokens']),
+  unit: v.picklist(['count', 'seconds', 'bytes']),
   /** When the use starts again from nothing; null for a limit that never resets. */
   resetsAt: v.nullable(v.number()),
   near: v.boolean(),
@@ -178,6 +181,8 @@ export const LimitsReportSchema = v.object({
   computerSizeCap: v.nullable(v.picklist(COMPUTER_SIZE_ORDER)),
   /** Whether this deployment has a free tier at all: a self-hosted Kinu has none, and says nothing of limits. */
   freeTier: v.boolean(),
+  /** Whether the person is still to say Workers AI may run on their own account ({@link askOwnWorkersAi}). */
+  asksWorkersAi: v.boolean(),
 });
 
 export type LimitsReport = v.InferOutput<typeof LimitsReportSchema>;
@@ -193,10 +198,12 @@ function reading(read: Omit<LimitReading, 'near' | 'reached'>): LimitReading {
 export function limitReadings({ tier, use, now }: Omit<Admission, 'klass'>): LimitReading[] {
   return [
     reading({ id: 'workspaces', used: use.workspaces, limit: tier.workspaces, unit: 'count', resetsAt: null }),
-    reading({ id: 'computer_hours', used: use.computerSeconds, limit: tier.computerHoursPerMonth * 3600, unit: 'seconds', resetsAt: periodEnd('month', now) }),
-    reading({ id: 'computers_running', used: use.running.length, limit: tier.computersRunning, unit: 'count', resetsAt: null }),
+    // A tier with no computer has no hours to run out of.
+    ...(tier.computerHoursPerMonth === 0 ? [] : [
+      reading({ id: 'computer_hours', used: use.computerSeconds, limit: tier.computerHoursPerMonth * 3600, unit: 'seconds', resetsAt: monthEnd(now) }),
+      reading({ id: 'computers_running', used: use.running.length, limit: tier.computersRunning, unit: 'count', resetsAt: null }),
+    ]),
     reading({ id: 'stored_bytes', used: use.storedBytes, limit: tier.storedBytes, unit: 'bytes', resetsAt: null }),
-    reading({ id: 'model_tokens', used: use.tokensToday, limit: tier.modelTokensPerDay, unit: 'tokens', resetsAt: periodEnd('day', now) }),
   ];
 }
 
@@ -205,15 +212,12 @@ const NEAR_NOTE = {
   workspaces: (shown: string) => `This account has used ${shown} of its free workspaces.`,
   computer_hours: (shown: string) => `This account's computers have run ${shown} of their free hours this month.`,
   stored_bytes: (shown: string) => `This account stores ${shown} of its free space.`,
-  model_tokens: (shown: string) => `Today's free model use is at ${shown}.`,
 } satisfies Partial<Record<LimitId, (shown: string) => string>>;
 
 const isNoted = (id: LimitId): id is keyof typeof NEAR_NOTE => id in NEAR_NOTE;
 
 /** The period a near limit is mentioned once in: its own for one that resets, else for as long as its number holds. */
 function noticePeriod(limit: LimitReading, now: number): string {
-  if (limit.id === 'model_tokens') return isoDate(now);
-
   return limit.id === 'computer_hours' ? monthOf(now) : `at:${String(Math.floor(limit.limit))}`;
 }
 
@@ -233,12 +237,12 @@ export function nearLimitNote(
   return notes.length === 0 ? null : `${notes.join(' ')} At the limit only new things stop; the person can see each limit in Settings under Usage.`;
 }
 
-export function limitsReport(admission: Admission, suspended: LimitsReport['suspended']): LimitsReport {
+export function limitsReport(admission: Admission, { suspended, asksWorkersAi }: Pick<LimitsReport, 'suspended' | 'asksWorkersAi'>): LimitsReport {
   const { klass } = admission;
 
   const limited = isLimited(klass);
 
-  return { class: klass, suspended, limits: limited ? limitReadings(admission) : [], computerSizeCap: limited ? admission.tier.computerSize : null, freeTier: true };
+  return { class: klass, suspended, limits: limited ? limitReadings(admission) : [], computerSizeCap: limited ? admission.tier.computerSize : null, freeTier: true, asksWorkersAi };
 }
 
 /**

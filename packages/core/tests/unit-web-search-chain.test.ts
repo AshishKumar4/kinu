@@ -121,7 +121,7 @@ describe('who pays for a search through Cloudflare', () => {
       fetch, getAuth: async () => null, report: (row) => { reports.push(row); }, chain: async () => ({ routes: [EXA], retries: 3 }),
     });
 
-    await expect(search({ query: 'q', limit: 5 })).rejects.toThrow('Exa through Cloudflare: no Cloudflare account is connected');
+    await expect(search({ query: 'q', limit: 5 })).rejects.toThrow('Exa through Cloudflare: no connected Cloudflare account allows it');
     expect(reports).toEqual([]);
   });
 });

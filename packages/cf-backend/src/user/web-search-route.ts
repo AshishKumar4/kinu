@@ -26,6 +26,7 @@ export interface SearchingAccount {
 export interface WebSearchEnv {
   readonly AI?: Partial<WorkersAiWebSearch>;
   readonly AI_GATEWAY_URL?: string;
+  readonly WORKERS_AI_VIA_BINDING?: string;
 }
 
 /** One search as `account`: its chain, or the one entry the body names, asked once. Filed nowhere, as the inference

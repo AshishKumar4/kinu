@@ -1890,10 +1890,7 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
     return claims;
   }
 
-  /**
-   * A turn on `spec`, admitted by the owner's limits: none starts in a suspended account, and one the platform pays for
-   * (Workers AI through the deployment's binding, `createWorkersAIProvider`) is bounded by the free tier's day of tokens.
-   */
+  /** A turn on `spec`, admitted by the owner's limits (`WorkspaceAccounting.admitTurn`). */
   admitModelTurn(spec: string): Promise<void> {
     return settle(this.accounting.admitTurn(spec));
   }

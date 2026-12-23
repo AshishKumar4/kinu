@@ -251,6 +251,8 @@ export interface TestUserDOOptions {
   mailBucket?: true | 'refuses-once';
   /** The deployment's eval identity, whose accounts lease their `eval-` workspaces; absent, no account is an eval's. */
   devUserEmail?: string;
+  /** The deployment's vars that decide who is limited and whose account runs Workers AI; absent, none is set. */
+  vars?: Pick<TestUserEnvironment, 'ACCOUNT_LIMITS' | 'WORKERS_AI_VIA_BINDING' | 'CONTROL_PLANE_ADMINS'>;
   /** The control plane the account's index feed reaches; absent, the deployment has none and the registry feeds nothing. */
   controlPlane?: IndexFeedSink;
   /** What a page open's requests reach through the account (account-pages.ts): the deployment's sign-in store, and its
@@ -340,9 +342,12 @@ function servedAsset(pathname: string, build: TestUserDOOptions['servedBuild']):
 interface TestUserEnvironment {
   UserDO?: { idFromName(name: string): string; get(id: string): ShareCardRecipient | Pick<UserDOInstance, 'builtinRemoveAccount'> | UserDOInstance };
   ControlPlaneDO?: { idFromName(name: string): string; get(id: string): IndexFeedSink & Pick<ControlPlaneDO, 'forgetUser'> };
-  MAILBOX: { idFromName(name: string): string; get(id: string): Pick<MailboxDO, 'deleteBox' | 'retireWorkspace'> };
+  MAILBOX: { idFromName(name: string): string; get(id: string): Pick<MailboxDO, 'deleteBox' | 'retireWorkspace' | 'storedBytes'> };
   CREDENTIAL_ENCRYPTION_KEY: string;
   DEV_USER_EMAIL?: string;
+  ACCOUNT_LIMITS?: string;
+  WORKERS_AI_VIA_BINDING?: string;
+  CONTROL_PLANE_ADMINS?: string;
   AI_GATEWAY_URL?: string;
   AI?: WorkersAIBinding;
   SLATE_PICTURES?: PictureBucket;
@@ -704,6 +709,7 @@ export function createTestUserDO(options: TestUserDOOptions = {}): TestUserDO {
     CLI_PUBLIC_ORIGIN: 'https://kinu.example.com',
     ...(options.aiGateway !== undefined && platformGatewayEnv(options.aiGateway)),
     ...(options.devUserEmail !== undefined && { DEV_USER_EMAIL: options.devUserEmail }),
+    ...options.vars,
     // The deployment's sign-in directory answers beside the accounts: a deleted account's sign-in is removed there.
     ...(accountOf !== undefined && { UserDO: { idFromName: (name: string) => name, get: (id: string) => (id === BUILTIN_ACCOUNTS_OBJECT ? directory : accountOf(id)) } }),
     // The account's own model calls read its credentials through its own name, as a deployed account's do.
@@ -720,6 +726,7 @@ export function createTestUserDO(options: TestUserDOOptions = {}): TestUserDO {
         deleteBox: async () => {
           accountDeleted.push(`mailbox:${name}`);
         },
+        storedBytes: async () => 0,
         retireWorkspace: async (workspace: string) => {
           if (options.mailBucket === 'refuses-once' && mailRetired.length === 0 && !refusedRetirement) {
             refusedRetirement = true;

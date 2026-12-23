@@ -452,7 +452,7 @@ test('a production turn runs no more statements than it was measured at, and ask
  * the CLI keeps them (`host.reportModelOperation`, gone at the open and the close); 33 in all, 28 for one. Against
  * 3c27a547b the same day: 17 and 14.
  * 17 at the open on feat/account-limits (2026-10-23): the owner's limits admit each turn (`account.limits_admitTurn`),
- * so a suspended account starts none and a turn on the platform's own models is bounded by the day's tokens; the
+ * so a suspended account starts none; the
  * near-limit note rides the facts read (`account.accountMemory_turnFacts`, which replaces `accountMemory_facts`).
  * 12 at the close on feat/mcp-lazy-clients (2026-10-25): an account's MCP server is connected by the call that needs it,
  * so a settled turn warms none (`account.userMcp_warmConnections`, gone).

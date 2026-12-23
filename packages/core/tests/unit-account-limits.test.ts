@@ -6,7 +6,7 @@ import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { accountClassOf } from '../src/limits/class';
 import {
-  admitComputerStart, admitPlatformTurn, admitStoredBytes, admitWorkspace, limitsReport, refusedFor, startSize, type AccountUse, type Admission,
+  admitComputerStart, askOwnWorkersAi, admitStoredBytes, admitWorkspace, limitsReport, refusedFor, startSize, type AccountUse, type Admission,
 } from '../src/limits/admit';
 import { freeTierOf, type FreeTier } from '../src/limits/policy';
 import { initAccountLimitTables } from '../src/limits/schema';
@@ -19,7 +19,7 @@ const NOW = Date.UTC(2026, 9, 23, 12);
 
 /** The owner's numbers (2026-10-23), which `ACCOUNT_LIMITS: "{}"` reads as. */
 const OWNER_TIER: FreeTier = {
-  workspaces: 3, computerHoursPerMonth: 20, computersRunning: 1, computerSize: 'small', storedBytes: 2 * 1024 ** 3, modelTokensPerDay: 500_000,
+  workspaces: 3, computerHoursPerMonth: 20, computersRunning: 1, computerSize: 'small', storedBytes: 2 * 1024 ** 3,
 };
 
 const fresh = () => {
@@ -31,7 +31,7 @@ const fresh = () => {
   return { store: new AccountLimitsStore(sql), close: () => { db.close(); } };
 };
 
-const use = (over: Partial<AccountUse> = {}): AccountUse => ({ workspaces: 0, computerSeconds: 0, running: [], storedBytes: 0, tokensToday: 0, ...over });
+const use = (over: Partial<AccountUse> = {}): AccountUse => ({ workspaces: 0, computerSeconds: 0, running: [], storedBytes: 0, ...over });
 
 const free = (over: Partial<AccountUse> = {}): Admission => ({ klass: 'free', tier: OWNER_TIER, use: use(over), now: NOW });
 
@@ -68,22 +68,25 @@ describe("a free account's limits refuse only something new", () => {
     expect(startSize({ klass: 'invited', tier: OWNER_TIER }, 'large')).toBe('large');
   });
 
-  test("past the day's tokens a platform turn is refused, offering the person's own model, and never retried", () => {
-    expect(admitPlatformTurn(free({ tokensToday: 499_999 }))).toBeNull();
-    const refused = admitPlatformTurn(free({ tokensToday: 500_000 }));
+  test('a tier with no computer refuses each start for good, and shows no hours to run out of', () => {
+    const none = { ...free(), tier: { ...OWNER_TIER, computerHoursPerMonth: 0 } };
 
-    expect(refused?.message).toContain('Settings under Models');
-    expect(classifyTurnFailure(new Error('the model call failed', { cause: refused }))).toBe('admission_refused');
+    expect(admitComputerStart(none, 'here')?.code).toBe('budget');
+    expect(limitsReport(none, { suspended: null, asksWorkersAi: false }).limits.map((limit) => limit.id)).toEqual(['workspaces', 'stored_bytes']);
+  });
+
+  test("a turn waiting on the person's yes is never retried as a passing failure", () => {
+    expect(classifyTurnFailure(new Error('the model call failed', { cause: askOwnWorkersAi() }))).toBe('admission_refused');
   });
 
   test('an operator, an invited and an eval account meet none of them', () => {
-    const full = use({ workspaces: 9, storedBytes: 9 * 1024 ** 3, computerSeconds: 99 * 3600, tokensToday: 9_000_000 });
+    const full = use({ workspaces: 9, storedBytes: 9 * 1024 ** 3, computerSeconds: 99 * 3600 });
 
     for (const klass of ['operator', 'invited', 'eval'] as const) {
       const admission = { klass, tier: OWNER_TIER, use: full, now: NOW };
 
-      expect([admitWorkspace(admission), admitStoredBytes(admission), admitPlatformTurn(admission), admitComputerStart(admission, 'w')]).toEqual([null, null, null, null]);
-      expect(limitsReport(admission, null).limits).toEqual([]);
+      expect([admitWorkspace(admission), admitStoredBytes(admission), admitComputerStart(admission, 'w')]).toEqual([null, null, null]);
+      expect(limitsReport(admission, { suspended: null, asksWorkersAi: false }).limits).toEqual([]);
     }
   });
 });
@@ -97,10 +100,11 @@ describe('a page knows which limit refused it, from the words alone', () => {
       admitStoredBytes(free({ storedBytes: 3 * 1024 ** 3 })),
       admitComputerStart(free({ running }), 'here'),
       admitComputerStart(free({ computerSeconds: 21 * 3600 }), 'here'),
-      admitPlatformTurn(free({ tokensToday: 600_000 })),
+      admitComputerStart({ ...free(), tier: { ...OWNER_TIER, computerHoursPerMonth: 0 } }, 'here'),
+      askOwnWorkersAi(),
     ].map((refusal) => refusedFor(`[refused -> refuse] ${refusal?.message ?? ''}`));
 
-    expect(refusals).toEqual(['workspaces', 'stored_bytes', 'computer', 'computer', 'model_tokens']);
+    expect(refusals).toEqual(['workspaces', 'stored_bytes', 'computer', 'computer', 'computer', 'own_workers_ai']);
 
     expect(refusedFor('This account is suspended: spam sign-ups')).toBe('suspended');
     expect(refusedFor("file exceeds the 32 MiB transfer limit")).toBeNull();
@@ -170,7 +174,7 @@ describe("the account's own counts", () => {
     db.close();
   });
 
-  test("stored bytes are each store's last reading, a removed one forgotten; tokens count to their UTC day", () => {
+  test("stored bytes are each store's last reading, a removed one forgotten", () => {
     const { store, close } = fresh();
 
     store.sampled('workspace:a', 100, NOW);
@@ -179,17 +183,14 @@ describe("the account's own counts", () => {
     expect(store.storedBytes()).toBe(120);
     store.forgetStore('workspace:a');
     expect(store.storedBytes()).toBe(50);
-    store.spentTokens(300, NOW);
-    store.spentTokens(200, NOW + 12 * 3600_000);
-    expect([store.tokensToday(NOW), store.tokensToday(NOW + 12 * 3600_000)]).toEqual([300, 200]);
     close();
   });
 
   test('the assistant mentions a near limit once a period', () => {
     const { store, close } = fresh();
 
-    expect([store.noticeOnce('model_tokens', '2026-10-23', NOW), store.noticeOnce('model_tokens', '2026-10-23', NOW)]).toEqual([true, false]);
-    expect(store.noticeOnce('model_tokens', '2026-10-24', NOW)).toBe(true);
+    expect([store.noticeOnce('computer_hours', '2026-10', NOW), store.noticeOnce('computer_hours', '2026-10', NOW)]).toEqual([true, false]);
+    expect(store.noticeOnce('computer_hours', '2026-11', NOW)).toBe(true);
     close();
   });
 });

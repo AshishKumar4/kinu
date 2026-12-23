@@ -4,14 +4,14 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { WarningIcon, XIcon } from "@phosphor-icons/react";
+import { CloudIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { calendarDay, shownBytes, type LimitReading, type LimitsReport } from "@kinu.run/core";
 import { detachPromise } from "@kinu.run/core/obs";
-import { getLimits } from "@/lib/limits-api";
+import { getLimits, onLimitsChanged } from "@/lib/limits-api";
 import { Surface } from "@/components/ui/Surface";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { settingsPath } from "@/components/SettingsRail";
-import { dayTurnsAt, shownReadings } from "./limit-words";
+import { AllowWorkersAi, shownReadings, WORKERS_AI_IS_YOURS } from "./limit-words";
 import { readStored, writeStored } from "@kinu.run/core/web/stored";
 
 /** How often the bar reads the limits again while the app stays open, beside every focus of the window. */
@@ -41,11 +41,8 @@ function bannerText(reading: LimitReading): string {
       return `You've used ${String(Math.floor(reading.used / 3600))} of this month's ${String(reading.limit / 3600)} computer hours. It starts again ${calendarDay(reading.resetsAt ?? Date.now())}.`;
     case "stored_bytes":
       return `Your storage is ${shownBytes(reading.used)} of ${shownBytes(reading.limit)}.`;
-    case "model_tokens":
     case "computers_running":
-      return reading.reached
-        ? `Today's Kinu models are used up. Your own key keeps going, or they start again at ${dayTurnsAt()}.`
-        : `${String(Math.round((reading.used / reading.limit) * 100))}% of today's Kinu models are used. Then your own key keeps going, or they start again at ${dayTurnsAt()}.`;
+      return "Your free computer is running.";
   }
 }
 
@@ -55,6 +52,9 @@ function shown(report: LimitsReport | null, hidden: ReadonlySet<string>): LimitR
 
   return shownReadings(report).find((reading) => reading.near && !hidden.has(dismissalKey(reading))) ?? null;
 }
+
+/** The question's own dismissal: the turn it stops asks again where its answer would have gone. */
+const ASK_DISMISSED = "own_workers_ai";
 
 export function LimitBanner() {
   const [report, setReport] = useState<LimitsReport | null>(null);
@@ -72,31 +72,45 @@ export function LimitBanner() {
     const every = window.setInterval(read, READ_EVERY_MS);
     const onFocus = () => { read(); };
 
+    const unlisten = onLimitsChanged(setReport);
     window.addEventListener("focus", onFocus);
 
     return () => {
+      unlisten();
       window.clearInterval(every);
       window.removeEventListener("focus", onFocus);
     };
   }, [read]);
 
-  const reading = shown(report, hidden);
-
-  if (reading === null) return null;
-
-  const dismiss = () => {
-    const next = new Set(hidden).add(dismissalKey(reading));
+  const dismiss = (key: string) => {
+    const next = new Set(hidden).add(key);
 
     writeStored(DISMISSED, [...next].join("\n"));
     setHidden(next);
   };
+
+  if (report?.asksWorkersAi === true && !hidden.has(ASK_DISMISSED)) {
+    return (
+      <Surface look="wash" className="t-meta flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 p-text" data-workers-ai-ask="" role="status">
+        <CloudIcon size={14} className="shrink-0 p-warning" />
+        <span className="min-w-0 flex-1 basis-64">{WORKERS_AI_IS_YOURS}</span>
+        <Link to={settingsPath("models")} className={buttonClass({ variant: "ghost", size: "sm" })}>Use another model</Link>
+        <AllowWorkersAi />
+        <Button variant="ghost" size="sm" icon={<XIcon size={14} />} aria-label="Dismiss" onClick={() => dismiss(ASK_DISMISSED)} />
+      </Surface>
+    );
+  }
+
+  const reading = shown(report, hidden);
+
+  if (reading === null) return null;
 
   return (
     <Surface look="wash" className="t-meta flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 p-text" data-limit-banner={reading.id} role="status">
       <WarningIcon size={14} className={`shrink-0 ${reading.reached ? "p-danger" : "p-warning"}`} />
       <span className="min-w-0 flex-1">{bannerText(reading)}</span>
       <Link to={settingsPath("usage")} className="p-accent-fg underline underline-offset-2">See usage</Link>
-      <Button variant="ghost" size="sm" icon={<XIcon size={14} />} aria-label="Dismiss" onClick={dismiss} />
+      <Button variant="ghost" size="sm" icon={<XIcon size={14} />} aria-label="Dismiss" onClick={() => dismiss(dismissalKey(reading))} />
     </Surface>
   );
 }

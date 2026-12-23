@@ -12,7 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { settingsPath } from "@/components/SettingsRail";
-import { ModelsUsedUp } from "@/components/limits/limit-words";
+import { WorkersAiWaits } from "@/components/limits/limit-words";
 import { limitRefusalOf } from "@/lib/limits-api";
 import { AskRecord } from "@/components/QuestionCard";
 import { isToolUIPart, getToolName } from "ai";
@@ -131,8 +131,8 @@ function FailedTurnRow({ message, live, onRetry }: { message: UIMessage; live: b
 
   if (failure === null) return null;
 
-  // The day's limit on Kinu's models, said as the limit's own notice with the way on.
-  if (limitRefusalOf({ cause: failure })?.limit === "model_tokens") return <ModelsUsedUp />;
+  // Said as its own notice, with the way on.
+  if (limitRefusalOf({ cause: failure })?.limit === "own_workers_ai") return <WorkersAiWaits />;
   const { provider, words, raw } = turnFailureFacts(failure);
   const said = provider === null ? words : `${provider}: ${words}`;
 

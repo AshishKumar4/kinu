@@ -139,7 +139,7 @@ declare global {
     KINU_AI_CREDITS_TOKEN?: string;
     /** The one identity usable without OAuth; off localhost it also needs `DEV_IDENTITY_SECRET`. */
     DEV_USER_EMAIL?: string;
-    /** `on`: every user's Workers AI goes through this Worker's `AI` binding. */
+    /** `on`: this deployment pays for its people's models and searches, on its `AI` binding (core `deploymentPays`). */
     WORKERS_AI_VIA_BINDING?: string;
     /** Presented in core's `DEV_IDENTITY_HEADER` to act as `DEV_USER_EMAIL` off localhost. */
     DEV_IDENTITY_SECRET?: string;

@@ -1884,7 +1884,6 @@ export function makeEnv(
           limits_admitTurn: async (): Promise<void> => undefined,
           limits_admitStoredBytes: async (): Promise<void> => undefined,
           limits_storageSampled: async (): Promise<void> => undefined,
-          limits_platformTokensSpent: async (): Promise<void> => undefined,
           limits_nearNote: async (): Promise<null> => null,
           limits_admitComputerStart: async (_caller: UserCaller, _workspace: string, size: ComputerSize): Promise<ComputerSize> => size,
           limits_computerTick: async (): Promise<void> => undefined,

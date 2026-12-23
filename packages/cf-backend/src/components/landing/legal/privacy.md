@@ -1,6 +1,6 @@
 # Kinu Privacy Policy
 
-Last updated: 23 October 2026
+Last updated: 23 December 2026
 
 I'm Ashish Kumar Singh, and I run Kinu at kinu.run. This page says what Kinu keeps about you, why, and how to remove it. Questions go to privacy@kinu.run.
 
@@ -20,7 +20,7 @@ Kinu runs on Cloudflare. Your data is stored in Cloudflare Durable Objects and R
 
 ## Who processes it
 
-- **AI model providers.** To answer you, Kinu sends the relevant part of your conversation and files to the model that runs your request. By default that is Cloudflare Workers AI. If you connect another provider, such as Anthropic or OpenAI, your requests to that model go to that provider under your account.
+- **AI model providers.** To answer you, Kinu sends the relevant part of your conversation and files to the model that runs your request. By default that is Cloudflare Workers AI, on the Cloudflare account you sign in with. If you connect another provider, such as Anthropic or OpenAI, your requests to that model go to that provider under your account.
 - **Web search.** When an agent searches the web, the search query goes to the search provider through Cloudflare.
 - **Services you connect.** When you connect GitHub, Google or another service, Kinu exchanges data with that service on your behalf.
 

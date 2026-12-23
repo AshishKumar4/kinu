@@ -41,7 +41,7 @@ export type UserRoutesAuthority = CloudWorkspaceRegistry & Pick<
   | 'listDevices' | 'issueDeviceJoin' | 'acknowledgeUnstoppedDevice' | 'revokeDevice' | 'renameDevice' | 'listDeviceConsents'
   | 'setDeviceTier' | 'grantDeviceConsent' | 'revokeDeviceConsent'
   | 'listCredentials' | 'setCredential' | 'testModel' | 'cancelModelTest' | 'deleteCredential' | 'googleConnection' | 'checkpointCredentials' | 'restoreCredentials' | 'listActiveWorkspaces' | 'getAuthHeaders' | 'getAuth'
-  | 'limits' | 'limits_inviteRedeemed'
+  | 'limits' | 'limits_ownWorkersAi' | 'limits_inviteRedeemed'
   | 'getCodexStatus' | 'disconnectCodex' | 'startClaudeSignIn' | 'finishClaudeSignIn'
   | 'chatgptPlan' | 'startChatGptSignIn' | 'cancelChatGptSignIn' | 'startChatGptPasteSignIn' | 'finishChatGptPasteSignIn' | 'signOutChatGpt'
   | 'getConfig' | 'setConfig' | 'claimConfig'
@@ -168,6 +168,13 @@ userRoutes.get('/api/user/profile', async (c) => accountProfile(c, await c.get('
 
 /** The account's class and each limit read now, for Settings → Usage and the near-limit banner (core limits/). */
 userRoutes.get('/api/user/limits', async (c) => json({ body: await c.get('stub').limits(c.get('owner')) }));
+
+/** The person says Workers AI may run on their own Cloudflare account; answers their limits as they stand after. */
+userRoutes.post('/api/user/limits/workers-ai', async (c) => {
+  await c.get('stub').limits_ownWorkersAi(c.get('owner'));
+
+  return json({ body: await c.get('stub').limits(c.get('owner')) });
+});
 
 /**
  * An invite link opened by the signed-in person: spent once, for them, at the control plane; their account is then

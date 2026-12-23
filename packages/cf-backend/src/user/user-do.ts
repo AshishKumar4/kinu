@@ -1432,12 +1432,12 @@ export class UserDO extends Agent<Env> {
     return this.accountLimits.computerStopped(caller, workspace);
   }
 
-  limits_admitTurn(caller: UserCaller, platform: boolean): Promise<void> {
-    return this.accountLimits.admitTurn(caller, platform);
+  limits_admitTurn(caller: UserCaller, workersAi: boolean): Promise<void> {
+    return this.accountLimits.admitTurn(caller, workersAi);
   }
 
-  limits_platformTokensSpent(caller: UserCaller, tokens: number): Promise<void> {
-    return this.accountLimits.platformTokensSpent(caller, tokens);
+  limits_ownWorkersAi(caller: UserCaller): Promise<void> {
+    return this.accountLimits.ownWorkersAi(caller);
   }
 
   limits_setClass(caller: UserCaller, klass: StoredClass, by: string): Promise<void> {

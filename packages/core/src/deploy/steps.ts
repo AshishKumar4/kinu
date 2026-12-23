@@ -1248,6 +1248,9 @@ function derivedVar(context: DeployContext, name: string): string | null {
     case 'PREVIEW_HOST_SUFFIX':
     case 'SIGN_IN_PROVIDERS':
       return '';
+    // A Kinu from this flow has no Cloudflare sign-in to reach a person's own Workers AI: it runs on its own binding.
+    case 'WORKERS_AI_VIA_BINDING':
+      return 'on';
     default:
       return null;
   }

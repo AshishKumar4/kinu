@@ -67,8 +67,8 @@ export class WorkspaceAccounting {
   }
 
   /**
-   * A turn on `spec`, admitted by the owner's limits: none starts in a suspended account, and one the platform pays for
-   * (Workers AI through the deployment's binding) is bounded by the free tier's day of tokens.
+   * A turn on `spec`, admitted by the owner's limits: none starts in a suspended account, and one on Workers AI waits
+   * for a person who is still to say it may run on their own account.
    */
   admitTurn(spec: string): Effect.Effect<void, KinuError> {
     return this.admittedByLimits('turn', (stub, caller) => stub.limits_admitTurn(caller, specProvider(spec) === WORKERS_AI_PROVIDER_ID));
@@ -97,19 +97,6 @@ export class WorkspaceAccounting {
     });
   }
 
-  /** What a call on the platform's own models spent counts to the owner's day, told, never waited on. */
-  private debitPlatformTokens(report: ModelCallReport, provider: string): void {
-    const { owner, life } = this.deps.context;
-    const tokens = (report.usage.input ?? 0) + (report.usage.output ?? 0);
-
-    if (provider !== WORKERS_AI_PROVIDER_ID || tokens <= 0 || owner.userId() === null) return;
-    life.detach(Effect.promise(() => settleLogged('limits.tokens_undebited', { doing: "counting a platform model call to the owner's day", otherwise: 'unavailable' }, async () => {
-      const { stub, caller } = await owner.hub();
-
-      await stub.limits_platformTokensSpent(caller, tokens);
-    })));
-  }
-
   /** The run a record of the workspace agent files under: the operation in flight, else the workspace's own. */
   private runId(): string {
     return currentOperationProfile(this.deps.context.actor())?.runId ?? WORKSPACE_RUN_ID;
@@ -131,7 +118,6 @@ export class WorkspaceAccounting {
     // against the provider it reached.
     const dimensions = this.dimensions(report.spec);
 
-    this.debitPlatformTokens(report, dimensions.provider);
     recordModelRow(this.deps.env, {
       workspace: context.workspaceName(),
       agentKind: 'orchestrator',

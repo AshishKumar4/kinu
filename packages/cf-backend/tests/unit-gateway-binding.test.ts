@@ -234,20 +234,26 @@ describe('gateway binding transport', () => {
 });
 
 describe('platform gateway availability', () => {
-  test('both halves are required and each missing half names itself', async () => {
+  test('a paying deployment, its URL and its binding are each required, and what is missing names itself', async () => {
     const provider = createAIGatewayProvider();
     const binding = stubAiBinding().binding;
 
     expect(await provider.isAvailable(providerDeps(platformGatewayEnv()))).toBe(true);
     expect(await provider.unavailableReason?.(providerDeps(platformGatewayEnv()))).toBeUndefined();
 
-    expect(await provider.isAvailable(providerDeps({ AI_GATEWAY_URL: TEST_GATEWAY_URL }))).toBe(false);
-    expect(await provider.unavailableReason?.(providerDeps({ AI_GATEWAY_URL: TEST_GATEWAY_URL })))
+    expect(await provider.isAvailable(providerDeps({ WORKERS_AI_VIA_BINDING: 'on', AI_GATEWAY_URL: TEST_GATEWAY_URL }))).toBe(false);
+    expect(await provider.unavailableReason?.(providerDeps({ WORKERS_AI_VIA_BINDING: 'on', AI_GATEWAY_URL: TEST_GATEWAY_URL })))
       .toEqual(expect.any(String));
 
-    expect(await provider.isAvailable(providerDeps({ AI: binding }))).toBe(false);
-    expect(await provider.unavailableReason?.(providerDeps({ AI: binding })))
+    expect(await provider.isAvailable(providerDeps({ WORKERS_AI_VIA_BINDING: 'on', AI: binding }))).toBe(false);
+    expect(await provider.unavailableReason?.(providerDeps({ WORKERS_AI_VIA_BINDING: 'on', AI: binding })))
       .toEqual(expect.any(String));
+
+    // Until 2026-12-23 every account could run this on a deployment that charged its people's Workers AI to them.
+    const unpaid = providerDeps({ ...platformGatewayEnv(), WORKERS_AI_VIA_BINDING: 'off' });
+
+    expect(await provider.isAvailable(unpaid)).toBe(false);
+    expect(await provider.unavailableReason?.(unpaid)).toContain('your own Cloudflare account');
   });
 
   test('createModel refuses an env isAvailable would have rejected, for the reason it reports', async () => {

@@ -55,7 +55,7 @@ describe('buildCfWebSearchProvider — the login and the chain are read per sear
     let resolver: AuthResolver | undefined;
     const binding = searchingBinding();
 
-    const provider = buildCfWebSearchProvider({ BROWSER: unusedBrowser, AI: binding.AI, AI_GATEWAY_URL: GATEWAY },
+    const provider = buildCfWebSearchProvider({ BROWSER: unusedBrowser, AI: binding.AI, AI_GATEWAY_URL: GATEWAY, WORKERS_AI_VIA_BINDING: 'on' },
       { auth: () => resolver, chain: async () => ({ routes: DEFAULT_WEB_SEARCH_CHAIN, retries: 0 }) }, unobservedSpend);
 
     // Before the owner claims: the deployment's own search, on its gateway, on Exa's index.
@@ -77,12 +77,22 @@ describe('buildCfWebSearchProvider — the login and the chain are read per sear
     const binding = searchingBinding();
     let chain: WebSearchChain = { routes: DEFAULT_WEB_SEARCH_CHAIN, retries: 0 };
 
-    const provider = buildCfWebSearchProvider({ BROWSER: unusedBrowser, AI: binding.AI, AI_GATEWAY_URL: GATEWAY },
+    const provider = buildCfWebSearchProvider({ BROWSER: unusedBrowser, AI: binding.AI, AI_GATEWAY_URL: GATEWAY, WORKERS_AI_VIA_BINDING: 'on' },
       { auth: () => undefined, chain: async () => chain }, unobservedSpend);
 
     await provider.search('one');
     chain = { routes: [{ provider: 'linkup', billing: 'cloudflare' }], retries: 0 };
     expect((await provider.search('two')).source).toBe('linkup');
     expect(binding.asked.map((asked) => asked.provider)).toEqual(['exa', 'linkup']);
+  });
+
+  test('a deployment that does not pay for its people searches only on their own login or key', async () => {
+    const binding = searchingBinding();
+
+    const provider = buildCfWebSearchProvider({ BROWSER: unusedBrowser, AI: binding.AI, AI_GATEWAY_URL: GATEWAY, WORKERS_AI_VIA_BINDING: 'off' },
+      { auth: () => undefined, chain: async () => ({ routes: DEFAULT_WEB_SEARCH_CHAIN, retries: 0 }) }, unobservedSpend);
+
+    await expect(provider.search('topic')).rejects.toThrow('Connect Cloudflare again, or add a search key');
+    expect(binding.asked).toEqual([]);
   });
 });

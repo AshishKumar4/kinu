@@ -7,6 +7,7 @@ import type { GatewayRunRequest, WorkersAIBinding } from './types';
 import { Effect } from 'effect';
 import { renderThrownChain, settle, settleSync } from '../obs/index';
 import { copyHeaders } from './fetch-shim';
+import { deploymentPays } from './workers-ai';
 
 /** An AI Gateway HTTPS base parsed into what the binding addresses; `AI_GATEWAY_URL` is the source for both. */
 export interface GatewayTarget {
@@ -31,6 +32,13 @@ export function parseGatewayTarget(raw: string | undefined): GatewayTargetResult
     onFailure: (failed): GatewayTargetResult => ({ reason: `AI_GATEWAY_URL is not a URL: ${renderThrownChain(failed)}` }),
     onSuccess: (url) => targetAt(url, raw),
   }));
+}
+
+/** The deployment's own gateway, for what the deployment pays for; the reason where it pays for nothing or names none. */
+export function deploymentGateway(env: { readonly AI_GATEWAY_URL?: string; readonly WORKERS_AI_VIA_BINDING?: string }): GatewayTargetResult {
+  return deploymentPays(env)
+    ? parseGatewayTarget(env.AI_GATEWAY_URL)
+    : { reason: 'this Kinu does not pay for models. Pick the model under Cloudflare Workers AI in Settings > Models: it runs on your own Cloudflare account.' };
 }
 
 function targetAt(url: URL, raw: string): GatewayTargetResult {

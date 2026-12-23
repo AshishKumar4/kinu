@@ -1,7 +1,7 @@
 // Per-agent provider registry over core's (`createModelRegistry`); auth goes through the UserDO stub.
 import {
   createAIGatewayProvider, createChatGptProvider, createCodexProvider, createModelRegistry, createMyGatewayProvider,
-  createWorkersAIProvider, normalizeModelSpec,
+  createWorkersAIProvider, deploymentPays, normalizeModelSpec,
   bindingDecisionRun, restDecisionRun, type DecisionRun,
   type ActorReference, type AuthRequest, type AuthResolution, type AuthResolver, type CatalogShelf, type ModelAffinity, type ProviderDeps, type ProviderEnv,
   type ModelAttemptInfo, type ProviderRegistry, type ProviderWaitInfo, type SpecDefault, type UserCaller,
@@ -90,7 +90,7 @@ export function routedModelReads(providers: AgentProviderRegistry): NonNullable<
 
 /** The decision model's transport: the deployment's Workers AI binding when it pays, else the owner's Cloudflare login. */
 export function decisionRunOf(opts: Pick<AgentProviderDeps, 'env' | 'userDO'>): DecisionRun {
-  const binding = opts.env.WORKERS_AI_VIA_BINDING === 'on' && opts.env.AI && isDirectAiBinding(opts.env.AI) ? opts.env.AI : null;
+  const binding = deploymentPays(opts.env) && opts.env.AI && isDirectAiBinding(opts.env.AI) ? opts.env.AI : null;
 
   return binding === null
     ? restDecisionRun({ getAuth: opts.userDO?.getAuth ?? (async () => null) })
@@ -104,7 +104,7 @@ export function providerBindingsOf(env: ProviderEnv): ProviderEnv {
 export function createAgentProviderRegistry(opts: AgentProviderDeps): AgentProviderRegistry {
   let deploymentBinding: DirectAiBinding | undefined;
 
-  if (opts.env.WORKERS_AI_VIA_BINDING === 'on' && opts.env.AI && isDirectAiBinding(opts.env.AI)) {
+  if (deploymentPays(opts.env) && opts.env.AI && isDirectAiBinding(opts.env.AI)) {
     deploymentBinding = opts.env.AI;
   }
 

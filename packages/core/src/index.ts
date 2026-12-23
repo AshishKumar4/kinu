@@ -131,7 +131,7 @@ export { mailInContext } from './mail/in-context';
 export { MAIL_MESSAGE_FIELDS, MailAddress, MailBoxPath, mailText } from './mail/message';
 
 export {
-  AccountLimitsSchema, admitComputerStart, admitPlatformTurn, admitStoredBytes, admitWorkspace, computerStartAnswer,
+  AccountLimitsSchema, admitComputerStart, askOwnWorkersAi, admitStoredBytes, admitWorkspace, computerStartAnswer,
   limitReadings, limitsReport, LimitsReportSchema, nearLimitNote, refusedFor, shownBytes, startSize,
   type AccountLimits, type AccountUse, type Admission, type LimitReading, type LimitsReport, type RefusedFor,
 } from './limits/admit';
@@ -1581,7 +1581,7 @@ export {
 } from './providers/web-search';
 
 export {
-  actorAffinity, DEFAULT_WORKERS_AI_MODEL_ID, DEFAULT_WORKERS_AI_MODEL_SPEC, SESSION_AFFINITY_HEADER,
+  actorAffinity, deploymentPays, DEFAULT_WORKERS_AI_MODEL_ID, DEFAULT_WORKERS_AI_MODEL_SPEC, SESSION_AFFINITY_HEADER,
   sessionAffinityOf, WORKERS_AI_MODEL_ID_PREFIX, WORKERS_AI_PROVIDER_ID, workersAiSpec,
 } from './providers/workers-ai';
 

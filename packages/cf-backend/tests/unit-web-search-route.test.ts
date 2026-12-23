@@ -47,6 +47,7 @@ function world(answer: () => Response, opts: { gateway?: string; catalog?: Profi
   const env: Parameters<typeof served>[1] = {
     UserDO: { idFromName: (name) => name, get: () => userDO },
     CREDENTIAL_ENCRYPTION_KEY: TEST_CREDENTIAL_ENCRYPTION_KEY,
+    WORKERS_AI_VIA_BINDING: 'on',
     AI_GATEWAY_URL: opts.gateway ?? 'https://gateway.ai.cloudflare.com/v1/account/kinu-ai-gateway/workers-ai/v1',
     AI: {
       websearch: async (request) => {
@@ -120,6 +121,6 @@ test("a refusal reaches the CLI in Cloudflare's own words, and no one else's tok
 test('an account with no Cloudflare login on a deployment with no gateway to search on is told so', async () => {
   const { viaCli, asked } = world(answers, { gateway: 'not a url' });
 
-  await expect(viaCli(SESSION_TOKEN).search('q')).rejects.toThrow('Exa through Cloudflare: no Cloudflare account is connected');
+  await expect(viaCli(SESSION_TOKEN).search('q')).rejects.toThrow('Exa through Cloudflare: no connected Cloudflare account allows it');
   expect(asked).toEqual([]);
 });

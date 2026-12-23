@@ -181,24 +181,24 @@ function SearchChoice({ place, envelope, credentials, saved, onKeySaved, payer }
   );
 }
 
-/** Said only where a search through Cloudflare is not paid through the person's own account: then this deployment pays.
- *  A deployment with no Cloudflare sign-in (a self-host) offers none: its searches are its owner's to pay. */
+/** Said only where the person's own account cannot pay for a search through Cloudflare, so none runs. A deployment with
+ *  no Cloudflare sign-in (a self-host) offers none: its searches are its owner's to pay. */
 function Payer({ status, onConnected }: { status: CloudflareAccountStatus; onConnected: () => void }) {
   if (!status.connectable) return null;
 
   if (!status.connected) {
     return <CloudflareAIConnectNotice onConnected={onConnected} action="Connect Cloudflare"
-      message="No Cloudflare account is connected, so Kinu pays for these searches for now." />;
+      message="These searches run on your own Cloudflare account. Connect it to search the web." />;
   }
 
   if (status.signInExpired) {
     return <CloudflareAIConnectNotice onConnected={onConnected} action="Sign in to Cloudflare again"
-      message="Your Cloudflare sign-in has expired, so Kinu pays for these searches until you sign in again." />;
+      message="Your Cloudflare sign-in has expired, so web search is off until you sign in again." />;
   }
 
   if (!status.webSearch) {
     return <CloudflareAIConnectNotice onConnected={onConnected} action="Connect Cloudflare again"
-      message="Connect Cloudflare again so these searches are paid through your account. Until then Kinu pays for them." />;
+      message="Your Cloudflare sign-in does not allow web search yet. Connect Cloudflare again to turn it on." />;
   }
 
   return null;

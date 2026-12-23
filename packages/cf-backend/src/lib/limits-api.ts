@@ -8,6 +8,22 @@ export function getLimits(): Promise<LimitsReport> {
   return settle(request(LimitsReportSchema, '/api/user/limits'));
 }
 
+/** Whoever draws the limits, told of an answer that changed them. */
+const listeners = new Set<(report: LimitsReport) => void>();
+
+export function onLimitsChanged(listener: (report: LimitsReport) => void): () => void {
+  listeners.add(listener);
+
+  return () => { listeners.delete(listener); };
+}
+
+/** The person's yes to Workers AI running on their own Cloudflare account. */
+export async function allowOwnWorkersAi(): Promise<void> {
+  const report = await settle(request(LimitsReportSchema, '/api/user/limits/workers-ai', { method: 'POST' }));
+
+  for (const listener of listeners) listener(report);
+}
+
 /** Spends an invite link for the signed-in account; its limits as they stand after. */
 export function redeemInvite(token: string): Promise<LimitsReport> {
   return settle(request(LimitsReportSchema, `/api/user/invite/${encodeURIComponent(token)}`, { method: 'POST' }));

@@ -239,7 +239,6 @@ export function cliAccount<Built extends Partial<CliRoutesAuthority>>(built: Bui
     slateAiSpend: async () => [],
     // The owner's limits as a deployment with no free tier answers them: every call admitted, nothing to count.
     limits_admitTurn: async () => undefined,
-    limits_platformTokensSpent: async () => undefined,
     relayDevice: refuse('relayDevice'),
     relayModelCall: refuse('relayModelCall'),
     cancelModelRelay: refuse('cancelModelRelay'),
@@ -336,6 +335,7 @@ export function userAccount<Built extends Partial<UserRoutesAuthority>>(
     getProfile: refuse('getProfile'),
     limits: refuse('limits'),
     limits_inviteRedeemed: refuse('limits_inviteRedeemed'),
+    limits_ownWorkersAi: refuse('limits_ownWorkersAi'),
     setDisplayName: refuse('setDisplayName'),
     getProfileCatalog: refuse('getProfileCatalog'),
     getWorkspaceProfileCatalog: refuse('getWorkspaceProfileCatalog'),

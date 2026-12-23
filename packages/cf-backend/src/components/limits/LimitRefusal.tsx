@@ -11,7 +11,7 @@ import { limitRefusalOf, type LimitRefusal } from "@/lib/limits-api";
 import { useWorkspaceRosterIfAny } from "@/hooks/use-workspace-roster";
 import { Modal } from "@/components/ui/Modal";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { dayTurnsAt, MoveMyData, RunYourOwn } from "./limit-words";
+import { MoveMyData, RunYourOwn, WORKERS_AI_IS_YOURS } from "./limit-words";
 
 /** What the page knows of the ask beside the refusal: an upload's file. */
 export interface AskedFor {
@@ -32,7 +32,7 @@ function day(text: string): string {
   return resets === undefined ? "next month" : new Date(`${resets}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** The computer's two refusals, told apart by the limits' own words (core limits/ `admitComputerStart`). */
+/** The computer's refusals, told apart by the limits' own words (core limits/ `admitComputerStart`). */
 function computerSaid(text: string, titled: (workspace: string) => string): Said {
   const elsewhere = /running in (\S+?)\. /u.exec(text)?.[1];
 
@@ -42,6 +42,10 @@ function computerSaid(text: string, titled: (workspace: string) => string): Said
       body: "Stop it there to start one here. Chats keep working without the computer. On your own Kinu every workspace has its own.",
       room: { label: `Open ${titled(elsewhere)}`, to: workspaceRoute(elsewhere) },
     };
+  }
+
+  if (text.includes("has no computer on this Kinu")) {
+    return { title: "Free accounts have no computer here", body: "Your chats, files and shell work without one. On your own Kinu the computer is yours." };
   }
 
   const hours = /their free (\d+) hours/u.exec(text)?.[1] ?? "20";
@@ -78,8 +82,8 @@ function said(refusal: LimitRefusal, asked: AskedFor, titled: (workspace: string
 
     case "computer":
       return computerSaid(refusal.text, titled);
-    case "model_tokens":
-      return { title: "Today's Kinu models are used up", body: `Add your own key to go on now, or they start again at ${dayTurnsAt()}.` };
+    case "own_workers_ai":
+      return { title: "Workers AI waits for you", body: `${WORKERS_AI_IS_YOURS} Say yes in the chat it stopped, or pick another model in Settings.` };
     case "suspended":
       return { title: "This account is suspended", body: refusal.text };
   }

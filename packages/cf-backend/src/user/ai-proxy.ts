@@ -4,13 +4,13 @@ import { decisionRunOf, userCredentials, type UserCredentialClient } from '../pr
 import type { OwnerCapabilityEnv, ProviderEnv, WorkersAIRunBinding } from '@kinu.run/core';
 import { CLOUDFLARE_AI_GATEWAY_CRED_KEY, CLOUDFLARE_OAUTH_CRED_KEY } from '@kinu.run/core';
 import { createCloudflareAIFetch, errorResponse, mapGatewayError } from '@kinu.run/core';
-import { MY_GATEWAY_PROVIDER_ID, SESSION_AFFINITY_HEADER, sessionAffinityOf, workersAiSpec, DECISION_MODELS, USER_AI_RUN_PATH, decodeJsonValue } from '@kinu.run/core';
+import { deploymentPays, MY_GATEWAY_PROVIDER_ID, SESSION_AFFINITY_HEADER, sessionAffinityOf, workersAiSpec, DECISION_MODELS, USER_AI_RUN_PATH, decodeJsonValue } from '@kinu.run/core';
 import { listAvailableModels, type AvailableModelsEnv } from './available-models';
 import { json } from '@kinu.run/core';
 import { ownerCaller } from '@kinu.run/core';
 import { JsonObjectSchema, USER_AI_PROXY_PATH, parseJsonObject } from '@kinu.run/core';
 import { Effect } from 'effect';
-import { attemptInItsWords, diagnostics, settle, settleLogged, tolerate, tolerated } from '@kinu.run/core/obs';
+import { attemptInItsWords, diagnostics, settle, tolerate, tolerated } from '@kinu.run/core/obs';
 import { ERROR_STATUS } from '@kinu.run/core';
 import type { UserDO } from './user-do';
 import { beneath, type FamilyEnv } from '../api/context';
@@ -31,16 +31,15 @@ export interface UserAIProxyEnv<Id> extends AvailableModelsEnv<Id>, OwnerCapabil
   AI?: NonNullable<ProviderEnv['AI']> & WorkersAIRunBinding;
 }
 
-/** The account's limits as the platform's own models meet them here (core limits/). */
-type LimitsHub = Pick<UserDO, 'limits_admitTurn' | 'limits_platformTokensSpent'>;
+/** The account's limits as a Workers AI call meets them here (core limits/). */
+type LimitsHub = Pick<UserDO, 'limits_admitTurn'>;
 
 type ProxyAuthority = CliAuthAuthority & UserCredentialClient & LimitsHub;
 
-/** Whose call it is: the account, its limits, and where what the platform's model spent is told. */
+/** Whose call it is: the account and its limits. */
 interface ProxyAccount {
   readonly userId: string;
   readonly limits: LimitsHub;
-  readonly spent: (tokens: number) => void;
 }
 
 export const aiProxyRoutes = new Hono<FamilyEnv<UserAIProxyEnv<unknown> & CliBearerEnv<ProxyAuthority>, CliBearerVariables<ProxyAuthority>>>();
@@ -84,13 +83,8 @@ aiProxyRoutes.get(`${USER_AI_PROXY_PATH}/models`, async (c) => {
 for (const endpoint of ['chat/completions', 'responses', 'messages'] as const) {
   aiProxyRoutes.post(`${USER_AI_PROXY_PATH}/${endpoint}`, (c) => {
     const { userId } = c.get('cli');
-    const limits = accountNamed(c.env.UserDO, userId);
 
-    // Counted after the answer, outliving the request: a count that fails is logged, never the caller's.
-    const spent = (tokens: number) => c.executionCtx.waitUntil(settleLogged('limits.cli_tokens_undebited', { doing: "counting a CLI call on the platform's models to the owner's day", otherwise: 'unavailable' },
-      async () => { await limits.limits_platformTokensSpent(await ownerCaller(c.env), tokens); }));
-
-    return settle(proxyCompletion(endpoint, c.req.raw, c.env, { userId, limits, spent }));
+    return settle(proxyCompletion(endpoint, c.req.raw, c.env, { userId, limits: accountNamed(c.env.UserDO, userId) }));
   });
 }
 
@@ -98,10 +92,10 @@ aiProxyRoutes.all(`${USER_AI_PROXY_PATH}/*`, beneath(USER_AI_PROXY_PATH, async (
   errorResponse(404, `No such AI proxy route: ${c.req.method} ${c.req.path.slice(USER_AI_PROXY_PATH.length)}`)));
 
 /**
- * A call on one of the platform's own models, as the owner's limits admit it: their refusal (a suspended account, the
- * day's tokens spent) in their words and status; null to go on, as also when the account could not be asked (logged).
+ * A Workers AI call as the owner's limits admit it: their refusal (a suspended account, a person still to say it may run
+ * on their own) in their words and status; null to go on, as also when the account could not be asked (logged).
  */
-function platformRefusal(limits: LimitsHub, env: OwnerCapabilityEnv): Effect.Effect<Response | null> {
+function workersAiRefusal(limits: LimitsHub, env: OwnerCapabilityEnv): Effect.Effect<Response | null> {
   const asked = attemptInItsWords('unavailable', async () => { await limits.limits_admitTurn(await ownerCaller(env), true); });
 
   return Effect.match(asked, {
@@ -136,14 +130,15 @@ function proxyCompletion<Id>(
       return errorResponse(400, `Cannot route model "${model}": use "@cf/{model}" (Workers AI) or "{provider}/{model}" (your AI Gateway).`);
     }
 
+    const refused = workersAI ? yield* workersAiRefusal(account.limits, env) : null;
+
+    if (refused !== null) return refused;
+
     // The binding transport reads chat bodies; anything else is the account endpoint's to answer.
-    if (workersAI && endpoint === 'chat/completions' && env.WORKERS_AI_VIA_BINDING === 'on') {
+    if (workersAI && endpoint === 'chat/completions' && deploymentPays(env)) {
       if (!env.AI) return errorResponse(503, 'Workers AI binding unavailable.');
-      const refused = yield* platformRefusal(account.limits, env);
 
-      if (refused !== null) return refused;
-
-      return yield* bindingCompletion(env.AI, { model, body: parsed, request, spent: account.spent });
+      return yield* bindingCompletion(env.AI, { model, body: parsed, request });
     }
 
     const aiFetch = createCloudflareAIFetch({

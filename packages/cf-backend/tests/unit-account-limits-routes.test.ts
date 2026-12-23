@@ -16,7 +16,7 @@ const USER_ID = '0123456789abcdef0123456789abcdef';
 
 const OTHER_ID = 'fedcba9876543210fedcba9876543210';
 
-const FREE: LimitsReport = { class: 'free', suspended: null, limits: [], computerSizeCap: 'small', freeTier: true };
+const FREE: LimitsReport = { class: 'free', suspended: null, limits: [], computerSizeCap: 'small', freeTier: true, asksWorkersAi: true };
 
 const identityOf = (userId: string): AuthIdentity => ({ userId, email: `${userId}@example.com`, sub: 'sub', provider: 'test', authTime: Date.now() });
 
@@ -25,12 +25,14 @@ function world() {
   const db = new Database(':memory:');
   const sql = sqlExec(db);
   const invitedBy = new Map<string, string>();
+  const saidYes = new Set<string>();
 
   cpStore.initControlPlaneSchema(sql);
 
   const account = (userId: string) => userAccount({
     async ensureProfile(_caller: UserCaller, email: string) { return bootstrappedProfile(email); },
-    async limits(): Promise<LimitsReport> { return invitedBy.has(userId) ? { ...FREE, class: 'invited', computerSizeCap: null } : FREE; },
+    async limits(): Promise<LimitsReport> { return { ...(invitedBy.has(userId) ? { ...FREE, class: 'invited', computerSizeCap: null } : FREE), asksWorkersAi: !saidYes.has(userId) }; },
+    async limits_ownWorkersAi() { saidYes.add(userId); },
     async limits_inviteRedeemed(_caller: UserCaller, by: string) { invitedBy.set(userId, by); },
   });
 
@@ -63,6 +65,15 @@ describe("the account's limits over HTTP", () => {
 
     expect(answer?.status).toBe(200);
     expect(v.parse(LimitsReportSchema, await answer?.json())).toEqual(FREE);
+    w.close();
+  });
+
+  test("the page's yes to Workers AI on the person's own account answers the report as it stands after", async () => {
+    const w = world();
+    const answer = await w.ask(USER_ID, '/api/user/limits/workers-ai', 'POST');
+
+    expect(v.parse(LimitsReportSchema, await answer?.json()).asksWorkersAi).toBe(false);
+    expect(v.parse(LimitsReportSchema, await (await w.ask(OTHER_ID, '/api/user/limits'))?.json()).asksWorkersAi).toBe(true);
     w.close();
   });
 

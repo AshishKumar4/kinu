@@ -12,6 +12,7 @@ interface WebProviderEnv {
   readonly AI?: WorkersAiMarkdown & Partial<WorkersAiWebSearch>;
   /** The platform's gateway, which the deployment's own search runs on (`search-chain.ts`). */
   readonly AI_GATEWAY_URL?: string;
+  readonly WORKERS_AI_VIA_BINDING?: string;
   readonly BROWSER: BrowserRunQuickActions;
 }
 

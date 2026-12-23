@@ -269,7 +269,7 @@ const USER_DO_METHODS = [
   'limits_computerTick',
   'limits_computerStopped',
   'limits_admitTurn',
-  'limits_platformTokensSpent',
+  'limits_ownWorkersAi',
   'limits_setClass',
   'limits_suspend',
   'limits_unsuspend',

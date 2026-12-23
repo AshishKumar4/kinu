@@ -1,8 +1,8 @@
 /**
  * FIRST RUN: a free account's limits, on the deployment that sets them.
  *
- * THE ASK. kinu.run holds a free account to 3 workspaces, 20 computer hours a month, one small computer running, 2 GB
- * stored and 500,000 tokens a day on its own models (core limits/, `ACCOUNT_LIMITS` in wrangler.jsonc). Settings reads
+ * THE ASK. kinu.run holds a free account to 3 workspaces, no computer and 2 GB stored (core limits/, `ACCOUNT_LIMITS` in
+ * wrangler.jsonc). Settings reads
  * each limit from the account's object, and a new workspace past the third is refused in the limit's own words, which
  * the page knows its dialog by (`refusedFor`). Nothing the account already has is refused: the workspaces it holds keep
  * answering, and removing one makes room again.
@@ -115,7 +115,7 @@ async function probe({ session, origin, identity, budget, made }: {
   subgoals.push({
     what: 'limits-read',
     reached: first.report?.class === 'free' && first.report.freeTier && reading?.used === 1 && reading.limit === 3
-      && first.report.computerSizeCap === 'small' && first.report.limits.length === 5,
+      && first.report.computerSizeCap === 'small' && first.report.limits.map((limit) => limit.id).join() === 'workspaces,stored_bytes',
     detail: first.detail,
   });
 

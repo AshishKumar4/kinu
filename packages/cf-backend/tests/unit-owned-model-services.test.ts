@@ -246,7 +246,7 @@ describe('OwnedModelServices', () => {
     const beforeRegistry = services.providerRegistry();
 
     // No AI binding that searches in this env, and no owner's login yet: it says so instead of answering nothing.
-    await expect(web.search('before claim')).rejects.toThrow('no Cloudflare account is connected');
+    await expect(web.search('before claim')).rejects.toThrow('no connected Cloudflare account allows it');
     owner = 'owner-1';
     services.invalidate();
     expect(services.providerRegistry()).not.toBe(beforeRegistry);

@@ -141,8 +141,8 @@ describe('what a stranger\'s deployment is given', () => {
   });
 
   // The owner, 2026-10-26: a self-deployed Kinu had no Workers AI, and Settings offered a Cloudflare sign-in it has not.
-  test('a self-host runs Workers AI on its own binding, as kinu.run does', () => {
-    expect(MANIFEST.vars.find((entry) => entry.name === 'WORKERS_AI_VIA_BINDING')).toEqual({ name: 'WORKERS_AI_VIA_BINDING', policy: 'carried', value: 'on' });
+  test("a self-host's Workers AI is the deploy flow's to set, never kinu.run's own choice", () => {
+    expect(MANIFEST.vars.find((entry) => entry.name === 'WORKERS_AI_VIA_BINDING')).toEqual({ name: 'WORKERS_AI_VIA_BINDING', policy: 'derived' });
     expect(MANIFEST.bindings.find((binding) => binding.binding === 'AI')).toMatchObject({ kind: 'ai' });
   });
 

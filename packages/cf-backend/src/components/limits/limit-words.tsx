@@ -2,14 +2,15 @@
  * A free account's limits as every surface says them (the owner's boards, 2026-10-23): one row's name, icon, share and
  * line, and the ways on that need nothing freed.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChatsIcon, CloudIcon, CpuIcon, DownloadSimpleIcon, HardDrivesIcon, KeyIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { CloudIcon, CpuIcon, DownloadSimpleIcon, HardDrivesIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { APP_ROUTES, calendarDay, shownBytes, type ComputerSize, type LimitReading, type LimitsReport } from "@kinu.run/core";
-import { getLimits } from "@/lib/limits-api";
+import { detachPromise, renderThrownChain } from "@kinu.run/core/obs";
+import { allowOwnWorkersAi, getLimits } from "@/lib/limits-api";
 import { lastValue, useAsyncResource } from "@/hooks/use-async-resource";
 import { ShareBar, type ShareTone } from "@/components/ui/Meter";
-import { buttonClass } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { settingsPath } from "@/components/SettingsRail";
 
@@ -18,17 +19,7 @@ const RUN_YOUR_OWN = "Run your own Kinu";
 /** The limits a person sees: the running computer is the hours' own line, never a row of its own. */
 export type ShownLimit = Exclude<LimitReading["id"], "computers_running">;
 
-const SHOWN: readonly ShownLimit[] = ["workspaces", "computer_hours", "stored_bytes", "model_tokens"];
-
-/** Short dates as the boards write them: "Nov 1". */
-/** When the day's models start again (00:00 UTC), on the reader's own clock: "midnight" where the days turn together. */
-export function dayTurnsAt(): string {
-  const next = new Date();
-
-  next.setUTCHours(24, 0, 0, 0);
-
-  return next.getHours() === 0 && next.getMinutes() === 0 ? "midnight" : next.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
+const SHOWN: readonly ShownLimit[] = ["workspaces", "computer_hours", "stored_bytes"];
 
 /** Hours as a whole number where it is one: "17 h". */
 function hours(seconds: number): string {
@@ -81,9 +72,8 @@ export function wordsOf(reading: LimitReading): LimitWords {
       };
     case "stored_bytes":
       return { icon: <HardDrivesIcon size={16} />, name: "Storage", percent, shown: `${shownBytes(reading.used)} of ${shownBytes(reading.limit)}`, line: "Drive, workspace files and mail" };
-    case "model_tokens":
     case "computers_running":
-      return { icon: <ChatsIcon size={16} />, name: "Kinu's models today", percent, shown: `${String(percent)}%`, line: `Starts again at ${dayTurnsAt()} · then your own key keeps going` };
+      return { icon: <CpuIcon size={16} />, name: "Computers running", percent, shown: `${String(reading.used)} of ${String(reading.limit)}`, line: "One at a time" };
   }
 }
 
@@ -121,12 +111,45 @@ export function RunYourOwn({ variant = "primary", suffix = "" }: { variant?: "pr
   return <Link to={APP_ROUTES.deploy} className={buttonClass({ variant, size: "sm" })}><CloudIcon size={12} />{RUN_YOUR_OWN}{suffix}</Link>;
 }
 
-/** A turn on Kinu's models the day's limit stopped, where its answer would have gone (the owner's board, limit A). */
-export function ModelsUsedUp() {
+export const WORKERS_AI_IS_YOURS = "Workers AI now runs on your own Cloudflare account, and Cloudflare bills you for it. Kinu's default model needs a paid Cloudflare plan or AI credits.";
+
+/** The person's yes, wherever they are asked for it; `onAllowed` once it is kept. */
+export function AllowWorkersAi({ onAllowed }: { onAllowed?: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  const allow = () => detachPromise(async () => {
+    setAsking(true);
+    setFailed(null);
+    const [answer] = await Promise.allSettled([allowOwnWorkersAi()]);
+
+    setAsking(false);
+
+    if (answer.status === "fulfilled") onAllowed?.();
+    else setFailed(renderThrownChain({ cause: answer.reason }));
+  });
+
   return (
-    <Notice tone="warning" className="my-1" data-turn-limit="model_tokens"
-      action={<Link to={settingsPath("models")} className={buttonClass({ size: "sm" })}><KeyIcon size={12} />Use your own key</Link>}>
-      Today&apos;s Kinu models are used up, so this turn stopped. Add your own key to go on now, or they start again at {dayTurnsAt()}.
+    <>
+      {failed !== null && <span className="t-meta p-danger">That didn&apos;t save: {failed}</span>}
+      <Button size="sm" disabled={asking} onClick={allow} data-allow-workers-ai>Use my account</Button>
+    </>
+  );
+}
+
+/** A Workers AI turn stopped until the person says it may run on their account, where its answer would have gone. */
+export function WorkersAiWaits() {
+  const [allowed, setAllowed] = useState(false);
+
+  if (allowed) return <Notice tone="success" className="my-1" data-turn-limit="own_workers_ai">Workers AI can run on your account now. Send your message again.</Notice>;
+
+  return (
+    <Notice tone="warning" className="my-1" data-turn-limit="own_workers_ai" action={
+      <span className="flex flex-wrap items-center gap-2">
+        <Link to={settingsPath("models")} className={buttonClass({ variant: "ghost", size: "sm" })}>Use another model</Link>
+        <AllowWorkersAi onAllowed={() => setAllowed(true)} />
+      </span>}>
+      This turn didn&apos;t run. {WORKERS_AI_IS_YOURS}
     </Notice>
   );
 }

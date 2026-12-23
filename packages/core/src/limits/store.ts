@@ -5,7 +5,6 @@
 import * as v from 'valibot';
 import type { SqlExec } from '../types/primitives';
 import { STORED_CLASSES, type StoredClass } from './policy';
-import { isoDate } from '../utils/date';
 
 const rows = <T extends v.GenericSchema>(schema: T, found: { toArray(): unknown[] }): v.InferOutput<T>[] => found.toArray().map((row) => v.parse(schema, row));
 
@@ -26,13 +25,11 @@ export function monthOf(at: number): string {
   return new Date(at).toISOString().slice(0, 7);
 }
 
-/** When the period `at` falls in ends: the next UTC month's or day's first instant. */
-export function periodEnd(period: 'month' | 'day', at: number): number {
+/** When the month `at` falls in ends: the next UTC month's first instant. */
+export function monthEnd(at: number): number {
   const date = new Date(at);
 
-  return period === 'month'
-    ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
-    : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
 }
 
 const StandingRow = v.object({
@@ -198,18 +195,15 @@ export class AccountLimitsStore {
     return rows(CountRow, this.sql.exec('SELECT SUM(bytes) AS n FROM account_storage'))[0]?.n ?? 0;
   }
 
-  /** Tokens a platform-model step spent, debited to the day `now` falls in. */
-  spentTokens(tokens: number, now: number): void {
-    this.sql.exec(
-      `INSERT INTO account_model_usage (day, tokens, steps) VALUES (?, ?, 1)
-       ON CONFLICT (day) DO UPDATE SET tokens = tokens + excluded.tokens, steps = steps + 1`,
-      isoDate(now), Math.max(0, Math.round(tokens)),
-    );
+  /** Whether the account's Workers AI ran on the deployment's account, and the person is still to say it may run on
+   *  their own: they say so once ({@link ownWorkersAi}), and nothing writes these rows since. */
+  asksWorkersAi(): boolean {
+    return (rows(CountRow, this.sql.exec('SELECT COUNT(*) AS n FROM account_model_usage'))[0]?.n ?? 0) > 0;
   }
 
-  /** Platform-model tokens spent on the day `now` falls in. */
-  tokensToday(now: number): number {
-    return rows(CountRow, this.sql.exec('SELECT tokens AS n FROM account_model_usage WHERE day = ?', isoDate(now)))[0]?.n ?? 0;
+  /** The person said Workers AI may run on their own Cloudflare account. */
+  ownWorkersAi(): void {
+    this.sql.exec('DELETE FROM account_model_usage');
   }
 
   /** Records the assistant's mention of `limit` near its end in `period`; whether this was the first. */

@@ -125,8 +125,8 @@ export function turnEndNotices(at: {
   const retry = { label: "Retry", icon: <ArrowsClockwiseIcon size={12} />, onClick: at.retry, disabled: at.live || at.retryOwed };
   const failure = at.newest === undefined || at.live ? null : turnFailure({ metadata: at.newest.metadata });
 
-  // The day's limit on Kinu's models is the turn's own notice in the transcript, with its way on: said once.
-  if (failure !== null && at.newest !== undefined && at.dismissed !== at.newest.id && limitRefusalOf({ cause: failure })?.limit !== "model_tokens") {
+  // Workers AI waiting on the person's yes is the turn's own notice in the transcript, with its way on: said once.
+  if (failure !== null && at.newest !== undefined && at.dismissed !== at.newest.id && limitRefusalOf({ cause: failure })?.limit !== "own_workers_ai") {
     const { provider, words, facts, raw } = turnFailureFacts(failure);
     const id = at.newest.id;
     const stopped = provider === null ? "This turn stopped before its answer was done" : `${provider} refused the model call, so this turn stopped`;
