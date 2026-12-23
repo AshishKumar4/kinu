@@ -10,7 +10,7 @@ import { sealRpcSurface } from '@nimbus-sh/fabric/sealed.js';
 import { ActivationGate, reportSocketCallFailures, startBeforeRpc } from '../activation-gate';
 
 import {
-  err, isEvalAccountEmail, objectNamed,
+  CLOUDFLARE_OAUTH_CRED_KEY, err, isEvalAccountEmail, objectNamed, OWN_WORKERS_AI_ASK,
   ownerCaller, callGoogle, GoogleCallSchema, type GoogleAnswer, type GoogleCall, readGitHub, GitHubReadSchema, type GitHubAnswer, type GitHubRead, type GoogleGrant, type AccessTokenMint, type AccessTokenRecord, DEVICE_CONNECT_PATH, DEVICE_TERMINAL_PATH, type Credential, type ExperienceEntry, type ExperienceKind, type ProfileCatalogEnvelope, type JsonValue, type EgressRequestFacts, type NameOrigin, initUserTables, requireTier, type UserCaller, type WorkspaceCapability, type ResolvedCaller, deviceIdFromSocket, terminalFromSocket, type AuthRequest, type AuthResolution, type EgressInjectionResult, type SecretSummary, type SecretInput, type SecretDestination, type GrantedSecrets, type DisconnectOutcome, initAccessTokenTable, type GitHubRefreshAnswer, type GitHubRefreshAsk, type MossaicVfs, recoveryBackoffMs, type WorkspaceOverview, type DeviceCheckpointHint, type DeviceExecOutput, type DeviceStatus, type DeviceTier, type DriveListing, type DriveUploadOutcome, type MarkedSkill, type RelayedProvider, type RosterPage, type CredentialSummary, type WorkspaceEntry, type UserProfile, DEVICE_FRAMES, DEVICE_SCREEN_PATH, screenFromSocket, readScreenData, statementText,   bookmarkNow, restartedForRestore, restoreArmed, type ArmedRestore, type RestoreTarget,
 } from '@kinu.run/core';
 
@@ -889,8 +889,13 @@ export class UserDO extends Agent<Env> {
     return this.credentials.getAuthHeaders(caller, key, opts);
   }
 
-  getAuth(caller: UserCaller, key: string, opts?: AuthRequest): Promise<AuthResolution | null> {
-    return this.credentials.getAuth(caller, key, opts);
+  async getAuth(caller: UserCaller, key: string, opts?: AuthRequest): Promise<AuthResolution | null> {
+    const auth = await this.credentials.getAuth(caller, key, opts);
+
+    // Workers AI's own login: the AI Gateway and web search, under keys of their own, were always the person's choice.
+    return auth !== null && opts?.spends === true && key === CLOUDFLARE_OAUTH_CRED_KEY && this.accountLimits.asksWorkersAi()
+      ? { headers: {}, withheld: OWN_WORKERS_AI_ASK }
+      : auth;
   }
 
   listAIGateways(caller: UserCaller): ReturnType<UserCredentials['listAIGateways']> {
@@ -1432,8 +1437,8 @@ export class UserDO extends Agent<Env> {
     return this.accountLimits.computerStopped(caller, workspace);
   }
 
-  limits_admitTurn(caller: UserCaller, workersAi: boolean): Promise<void> {
-    return this.accountLimits.admitTurn(caller, workersAi);
+  limits_admitTurn(caller: UserCaller): Promise<void> {
+    return this.accountLimits.admitTurn(caller);
   }
 
   limits_ownWorkersAi(caller: UserCaller): Promise<void> {

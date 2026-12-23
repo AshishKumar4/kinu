@@ -127,15 +127,11 @@ export function startSize({ klass, tier }: Pick<Admission, 'klass' | 'tier'>, si
   return COMPUTER_SIZE_ORDER.indexOf(size) > COMPUTER_SIZE_ORDER.indexOf(tier.computerSize) ? tier.computerSize : size;
 }
 
-/**
- * A Workers AI turn of an account whose Workers AI once ran on this deployment's Cloudflare account: refused until the
- * person says it may run on their own. A `budget` refusal, so the turn is never retried as a transient failure
- * (turn-failure.ts).
- */
-export function askOwnWorkersAi(): KinuError {
-  return refused('Request refused before submission: Workers AI now runs on your own Cloudflare account, and waits for you to say it may. '
-    + 'Cloudflare bills it to you, and its larger models, the default among them, need a paid plan or AI credits. Say yes in Kinu on the web, or pick another model in Settings under Models.');
-}
+/** What a call on Workers AI answers, for an account whose Workers AI once ran on this deployment's Cloudflare account, until
+ *  the person says it may run on their own. */
+export const OWN_WORKERS_AI_ASK = 'Workers AI now runs on your own Cloudflare account, and waits for you to say it may. '
+  + 'Cloudflare bills it to you, and its larger models, the default among them, need a paid plan or AI credits. '
+  + 'Say yes in Kinu on the web, or pick another model in Settings under Models.';
 
 /** What a refusal is about, as the person's page asks of it: the limit, or the account's suspension. */
 export type RefusedFor = 'workspaces' | 'stored_bytes' | 'computer' | 'own_workers_ai' | 'suspended';
@@ -181,7 +177,7 @@ export const LimitsReportSchema = v.object({
   computerSizeCap: v.nullable(v.picklist(COMPUTER_SIZE_ORDER)),
   /** Whether this deployment has a free tier at all: a self-hosted Kinu has none, and says nothing of limits. */
   freeTier: v.boolean(),
-  /** Whether the person is still to say Workers AI may run on their own account ({@link askOwnWorkersAi}). */
+  /** Whether the person is still to say Workers AI may run on their own account ({@link OWN_WORKERS_AI_ASK}). */
   asksWorkersAi: v.boolean(),
 });
 

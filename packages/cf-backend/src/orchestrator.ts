@@ -1890,9 +1890,9 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
     return claims;
   }
 
-  /** A turn on `spec`, admitted by the owner's limits (`WorkspaceAccounting.admitTurn`). */
-  admitModelTurn(spec: string): Promise<void> {
-    return settle(this.accounting.admitTurn(spec));
+  /** A turn, admitted by the owner's limits (`WorkspaceAccounting.admitTurn`). */
+  admitModelTurn(): Promise<void> {
+    return settle(this.accounting.admitTurn());
   }
 
   // EventsHub primitives. Spec: docs/ARCHITECTURE.md — "Events and ingress"
@@ -4278,7 +4278,7 @@ export class OrchestratorAgent extends Agent<Env> implements WorkspaceOwnerRpc {
       chatIdle: async (reference) => { await this.agentQuiet(reference.actorId); },
       frozen: async (reference, key) => await this.agentCall(reference.actorId, (isolate, snapshot) => isolate.frozen(snapshot, { turnId: key.turnId, runId: key.runId })),
       pricing: (spec) => this.modelCatalog.pricing(spec),
-      admitModel: (spec) => this.admitModelTurn(spec),
+      admitTurn: () => this.admitModelTurn(),
       accounts: () => this.config.getProviderAccounts(),
       noteRequest: (actorId, lastRequestAt) => this.warmingOf(actorId).noteRequest(lastRequestAt),
       openWork: (actorId) => this.openWorkOf(actorId),

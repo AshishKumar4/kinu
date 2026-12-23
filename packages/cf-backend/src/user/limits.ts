@@ -6,7 +6,7 @@ import { Effect } from 'effect';
 import { attempt, diagnostics, KinuError, settle, settleSync } from '@kinu.run/core/obs';
 import { ACCOUNT_DELETING_KEY } from './account-deletion';
 import {
-  accountClassOf, admitComputerStart, askOwnWorkersAi, admitStoredBytes, admitWorkspace, AccountLimitsStore,
+  accountClassOf, admitComputerStart, admitStoredBytes, admitWorkspace, AccountLimitsStore,
   deploymentPays, freeTierOf, isLimited, limitReadings, nearLimitNote, startSize, limitsReport, type AccountClass, type AccountLimits, type AccountUse,
   type Admission, type ComputerSize, type FreeTier, type LimitsReport, type StoredClass, type UserCaller,
 } from '@kinu.run/core';
@@ -195,18 +195,16 @@ export class UserLimits {
     this.store.forgetStore(source);
   }
 
-  /**
-   * A turn of one of the account's agents: refused in a suspended account, and, on Workers AI, until a person whose
-   * calls once ran on this deployment's account says they may run on theirs.
-   */
-  async admitTurn(caller: UserCaller, workersAi: boolean): Promise<void> {
+  /** A turn of one of the account's agents: refused in a suspended account. */
+  async admitTurn(caller: UserCaller): Promise<void> {
     await this.host.requireTier(caller, 'limits');
 
-    return settle(this.admit(() => (workersAi && this.asksWorkersAi() ? askOwnWorkersAi() : null)));
+    return settle(this.admit(() => null));
   }
 
-  /** An operator and an eval account decide this themselves: only another person is asked. */
-  private asksWorkersAi(): boolean {
+  /** Whether a person whose Workers AI once ran on this deployment's account is still to say it may run on theirs. An
+   *  operator and an eval account decide this themselves. */
+  asksWorkersAi(): boolean {
     const klass = this.klass();
 
     return !deploymentPays(this.host.env) && (klass === 'free' || klass === 'invited') && this.store.asksWorkersAi();

@@ -90,12 +90,16 @@ export interface AuthResolution {
   contextWindow?: number;
   /** The stored key that answered. */
   credentialKey?: string;
+  /** The account lends this login to no call that spends before its owner agrees: what to tell them. No header comes with it. */
+  withheld?: string;
 }
 
 /** `rejected`: the headers an upstream just refused. The resolver refreshes only while its login still yields them,
- *  so a caller refused on a token another caller already rotated gets the rotated one, and nothing refreshes twice. */
+ *  so a caller refused on a token another caller already rotated gets the rotated one, and nothing refreshes twice.
+ *  `spends`: the login signs a call its account is billed for. */
 export interface AuthRequest {
   readonly rejected?: Readonly<Record<string, string>>;
+  readonly spends?: boolean;
 }
 
 /** Returns null when no credential is configured for `key`. */

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { CliRoutesEnv } from '../src/cli/routes';
 import { aiProxyRoutes } from '../src/user/ai-proxy';
 import { cliAccount, unreachableAssets, unreachableKv, unreachableNamespace, workerContext } from './helpers/bindings';
+import { KinuError } from '@kinu.run/core/obs';
 import {
-  askOwnWorkersAi,
   parseJsonObject,
   type JsonObject,
   type JsonValue,
@@ -283,11 +283,11 @@ describe('AI proxy model → upstream selection', () => {
       const { env, directRuns } = setupEnv({ evalService });
       const upstream = captureUpstream((seen) => completionResponse('@cf/moonshotai/kimi-k2.6', seen));
 
-      Object.assign(env.UserDO.get('owner'), { async limits_admitTurn() { throw askOwnWorkersAi(); } });
+      Object.assign(env.UserDO.get('owner'), { async limits_admitTurn() { throw new KinuError('denied', 'This account is suspended: spam.'); } });
       const refused = await aiProxy(chatRequest(AI_TOKEN, { model: '@cf/moonshotai/kimi-k2.6', messages: [{ role: 'user', content: 'ping' }] }), env);
 
-      expect(refused?.status).toBe(413);
-      expect(await refused?.text()).toContain('your own Cloudflare account');
+      expect(refused?.status).toBe(403);
+      expect(await refused?.text()).toContain('This account is suspended');
       // Refused before it reached a model, whoever would have paid.
       expect([directRuns.length, upstream.length]).toEqual([0, 0]);
     }

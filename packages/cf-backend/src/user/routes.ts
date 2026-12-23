@@ -169,9 +169,11 @@ userRoutes.get('/api/user/profile', async (c) => accountProfile(c, await c.get('
 /** The account's class and each limit read now, for Settings → Usage and the near-limit banner (core limits/). */
 userRoutes.get('/api/user/limits', async (c) => json({ body: await c.get('stub').limits(c.get('owner')) }));
 
-/** The person says Workers AI may run on their own Cloudflare account; answers their limits as they stand after. */
+/** The person says Workers AI may run on their own Cloudflare account, which releases the work that waited on it;
+ *  answers their limits as they stand after. */
 userRoutes.post('/api/user/limits/workers-ai', async (c) => {
   await c.get('stub').limits_ownWorkersAi(c.get('owner'));
+  modelSettingsChanged(c);
 
   return json({ body: await c.get('stub').limits(c.get('owner')) });
 });

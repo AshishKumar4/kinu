@@ -1,6 +1,6 @@
 import {
   activeOperationProfile, currentOperationProfile, isAccountName, priceCall, pricedModelCallEvent, recordModelOperations,
-  specProvider, splitSpec, WORKERS_AI_PROVIDER_ID, WORKSPACE_RUN_ID, type BoundActor, type ModelAttemptInfo, type ModelCallReport,
+  splitSpec, WORKSPACE_RUN_ID, type BoundActor, type ModelAttemptInfo, type ModelCallReport,
   type ModelCatalogSession, type ModelOperationSink, type ProviderWaitInfo, type RunEventRecorder, type Usage,
   type UserCaller,
 } from '@kinu.run/core';
@@ -66,12 +66,9 @@ export class WorkspaceAccounting {
       : Effect.sync(() => { diagnostics.failure(LIMITS_UNASKED[asking], failure, { workspace: workspaceName() }); })));
   }
 
-  /**
-   * A turn on `spec`, admitted by the owner's limits: none starts in a suspended account, and one on Workers AI waits
-   * for a person who is still to say it may run on their own account.
-   */
-  admitTurn(spec: string): Effect.Effect<void, KinuError> {
-    return this.admittedByLimits('turn', (stub, caller) => stub.limits_admitTurn(caller, specProvider(spec) === WORKERS_AI_PROVIDER_ID));
+  /** A turn, admitted by the owner's limits: none starts in a suspended account. */
+  admitTurn(): Effect.Effect<void, KinuError> {
+    return this.admittedByLimits('turn', (stub, caller) => stub.limits_admitTurn(caller));
   }
 
   /** This workspace's stored bytes, as its own database reads them: the platform's number, sampled, never counted. */

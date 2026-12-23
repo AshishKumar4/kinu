@@ -6,14 +6,13 @@ import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { accountClassOf } from '../src/limits/class';
 import {
-  admitComputerStart, askOwnWorkersAi, admitStoredBytes, admitWorkspace, limitsReport, refusedFor, startSize, type AccountUse, type Admission,
+  admitComputerStart, OWN_WORKERS_AI_ASK, admitStoredBytes, admitWorkspace, limitsReport, refusedFor, startSize, type AccountUse, type Admission,
 } from '../src/limits/admit';
 import { freeTierOf, type FreeTier } from '../src/limits/policy';
 import { initAccountLimitTables } from '../src/limits/schema';
 import { AccountLimitsStore } from '../src/limits/store';
 import { evalAccountEmail } from '../src/cloud-wire';
 import { makeSqlExec } from './helpers';
-import { classifyTurnFailure } from '../src/turn-failure';
 
 const NOW = Date.UTC(2026, 9, 23, 12);
 
@@ -75,10 +74,6 @@ describe("a free account's limits refuse only something new", () => {
     expect(limitsReport(none, { suspended: null, asksWorkersAi: false }).limits.map((limit) => limit.id)).toEqual(['workspaces', 'stored_bytes']);
   });
 
-  test("a turn waiting on the person's yes is never retried as a passing failure", () => {
-    expect(classifyTurnFailure(new Error('the model call failed', { cause: askOwnWorkersAi() }))).toBe('admission_refused');
-  });
-
   test('an operator, an invited and an eval account meet none of them', () => {
     const full = use({ workspaces: 9, storedBytes: 9 * 1024 ** 3, computerSeconds: 99 * 3600 });
 
@@ -101,7 +96,7 @@ describe('a page knows which limit refused it, from the words alone', () => {
       admitComputerStart(free({ running }), 'here'),
       admitComputerStart(free({ computerSeconds: 21 * 3600 }), 'here'),
       admitComputerStart({ ...free(), tier: { ...OWNER_TIER, computerHoursPerMonth: 0 } }, 'here'),
-      askOwnWorkersAi(),
+      { message: OWN_WORKERS_AI_ASK },
     ].map((refusal) => refusedFor(`[refused -> refuse] ${refusal?.message ?? ''}`));
 
     expect(refusals).toEqual(['workspaces', 'stored_bytes', 'computer', 'computer', 'computer', 'own_workers_ai']);

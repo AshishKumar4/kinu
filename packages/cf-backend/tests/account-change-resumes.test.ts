@@ -46,6 +46,7 @@ const CHANGES: AccountChange[] = [
   { what: 'the web first sees a ChatGPT sign-in made on a machine', path: '/chatgpt', method: 'GET', planChanged: true },
   { what: 'the web reads a ChatGPT plan that has not changed', path: '/chatgpt', method: 'GET', planChanged: false, parks: true },
   { what: 'a Claude sign-in finishes', path: '/claude/finish', method: 'POST', body: { code: 'the-code#state' }, claudeConnected: true },
+  { what: 'the person lets Workers AI run on their own Cloudflare account', path: '/limits/workers-ai', method: 'POST' },
   { what: 'Claude refuses the sign-in exchange', path: '/claude/finish', method: 'POST', body: { code: 'the-code#state' }, claudeConnected: false, parks: true },
 ];
 
@@ -82,6 +83,8 @@ test.each(CHANGES)('when $what, a sleep-time compute parked on a refusal the own
       async setCredential() {},
       async deleteCredential() { return { unrevoked: null }; },
       async disconnectCodex() { return { unrevoked: null }; },
+      async limits_ownWorkersAi() {},
+      async limits() { return { class: 'free' as const, suspended: null, limits: [], computerSizeCap: null, freeTier: true, asksWorkersAi: false }; },
       async putProfileCatalog(_caller: UserCaller, _catalog: JsonValue, expectedVersion: number): Promise<ProfileCatalogWriteResult> {
         return expectedVersion === 28
           ? { ok: true, envelope: { authority: { kind: 'account', accountId: 'acc' }, version: 29, digest: 'd', catalog: BUILTIN_PROFILE_CATALOG } }

@@ -54,7 +54,10 @@ export function createCloudflareAIFetch(opts: CloudflareAIFetchOptions): typeof 
   const baseFetch = opts.fetch ?? fetch;
 
   return asFetchFunction(async (input, init) => {
-    const auth = await opts.getAuth(opts.credKey);
+    const auth = await opts.getAuth(opts.credKey, { spends: true });
+
+    // As a provider refuses for want of payment: background work parks on it until its owner acts.
+    if (auth?.withheld !== undefined) return errorResponse(402, auth.withheld);
 
     if (!auth?.baseURL) return errorResponse(401, opts.missingCredentialMessage);
 
@@ -87,7 +90,7 @@ export function createCloudflareAIFetch(opts: CloudflareAIFetchOptions): typeof 
     const answer = await authenticatedSend({
       key: opts.credKey, auth, send,
       getAuth: async (key, request) => {
-        const renewed = await opts.getAuth(key, request);
+        const renewed = await opts.getAuth(key, { ...request, spends: true });
 
         return renewed?.baseURL ? renewed : null;
       },

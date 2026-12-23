@@ -92,11 +92,11 @@ aiProxyRoutes.all(`${USER_AI_PROXY_PATH}/*`, beneath(USER_AI_PROXY_PATH, async (
   errorResponse(404, `No such AI proxy route: ${c.req.method} ${c.req.path.slice(USER_AI_PROXY_PATH.length)}`)));
 
 /**
- * A Workers AI call as the owner's limits admit it: their refusal (a suspended account, a person still to say it may run
- * on their own) in their words and status; null to go on, as also when the account could not be asked (logged).
+ * A Workers AI call as the owner's limits admit it: their refusal (a suspended account) in their words and status; null to
+ * go on, as also when the account could not be asked (logged).
  */
 function workersAiRefusal(limits: LimitsHub, env: OwnerCapabilityEnv): Effect.Effect<Response | null> {
-  const asked = attemptInItsWords('unavailable', async () => { await limits.limits_admitTurn(await ownerCaller(env), true); });
+  const asked = attemptInItsWords('unavailable', async () => { await limits.limits_admitTurn(await ownerCaller(env)); });
 
   return Effect.match(asked, {
     onSuccess: () => null,
