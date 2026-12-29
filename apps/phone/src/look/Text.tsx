@@ -24,7 +24,7 @@ export type TextKind = keyof typeof KINDS;
 const READ: ReadonlySet<TextKind> = new Set(['body', 'chat', 'quiet', 'mono']);
 
 export function useTextStyle(kind: TextKind): TextStyle {
-  const size = Number(sizeSetting.use());
+  const size = Number(sizeSetting.useValue());
   const style = KINDS[kind];
 
   return size === 1 || !READ.has(kind) ? style : { ...style, fontSize: style.fontSize * size, lineHeight: style.lineHeight * size };

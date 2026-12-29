@@ -15,13 +15,16 @@ await withTestChrome(async (browser) => {
     const page = await browser.newPage();
     const client = await page.createCDPSession();
 
-    page.on('pageerror', (error) => { console.log(path, 'ERROR', String(error).slice(0, 400)); });
+    page.on('pageerror', (error) => { console.log(path, 'ERROR', String(error.stack ?? error).slice(0, 900)); });
     page.on('console', (line) => { if (line.type() === 'error') console.log(path, 'console', line.text().slice(0, 300)); });
     await page.setViewport({ width: 440, height: 956, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await client.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: mode }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.goto(`${at}${path}`, { waitUntil: 'load' });
     await Bun.sleep(Number(process.env['WAIT'] ?? 6000));
+    // The page reads its safe areas as it loads, before Chrome has them; a resize has it read them again.
+    await page.evaluate(() => { window.dispatchEvent(new Event('resize')); });
+    await Bun.sleep(700);
     await page.evaluate(() => {
       const island = document.createElement('div');
 

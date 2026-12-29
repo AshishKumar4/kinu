@@ -95,7 +95,7 @@ export function ChatScreen(props: ChatScreenProps): ReactNode {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: head } = useHead();
-  const detail = detailSetting.use();
+  const detail = detailSetting.useValue();
   const list = useRef<FlashListRef<Row>>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [held, setHeld] = useState<UIMessage | null>(null);

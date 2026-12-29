@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 export interface Setting<T extends string> {
   readonly get: () => T;
   readonly set: (value: T) => void;
-  readonly use: () => T;
+  readonly useValue: () => T;
 }
 
 export function setting<T extends string>(key: string, choices: readonly T[], fallback: T): Setting<T> {
@@ -27,7 +27,7 @@ export function setting<T extends string>(key: string, choices: readonly T[], fa
 
       for (const listener of listeners) listener();
     },
-    use: () => useSyncExternalStore(subscribe, get, get),
+    useValue: () => useSyncExternalStore(subscribe, get, get),
   };
 }
 

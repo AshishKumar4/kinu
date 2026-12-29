@@ -2,13 +2,18 @@ import '~/start';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { detachPromise, WorkspaceRosterProvider } from 'kinu';
 import { usePalette } from '~/look/theme';
 import { useServer } from '~/session/server';
 import { useUpdatesOnReturn } from '~/session/updates';
+
+/** The router knows the phone's safe areas, and gives a browser none. */
+const Room = Platform.OS === 'web' ? SafeAreaProvider : Fragment;
 
 export default function App() {
   const palette = usePalette();
@@ -36,7 +41,7 @@ export default function App() {
       <KeyboardProvider>
         <ThemeProvider value={{ ...base, colors: { ...base.colors, background: palette.bg, card: palette.bg, primary: palette.accent, text: palette.text, border: palette.border } }}>
           <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} hidden />
-          {server === null ? screens : <WorkspaceRosterProvider key={server}>{screens}</WorkspaceRosterProvider>}
+          <Room>{server === null ? screens : <WorkspaceRosterProvider key={server}>{screens}</WorkspaceRosterProvider>}</Room>
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

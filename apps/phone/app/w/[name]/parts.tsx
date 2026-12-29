@@ -37,7 +37,7 @@ export default function Parts() {
   const { agent } = useLocalSearchParams<{ agent?: string }>();
   const space = useWorkspace();
   const { rpc, name } = space;
-  const detail = detailSetting.use();
+  const detail = detailSetting.useValue();
   const models = useAsyncResource(useCallback(() => account.listAvailableModels(), []));
   const changes = useAsyncResource(useCallback(() => rpc('getExecutorChangeCount', ['workspace']), [rpc]));
   const agents = (space.workspaceAgents ?? []).filter(({ category }) => category !== 'main');

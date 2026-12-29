@@ -64,8 +64,8 @@ const PALETTES = {
 
 export function usePalette(): Palette {
   const device = useColorScheme();
-  const chosen = modeSetting.use();
-  const theme = paletteSetting.use();
+  const chosen = modeSetting.useValue();
+  const theme = paletteSetting.useValue();
   const own = device === 'light' ? 'light' : 'dark';
   const mode = chosen === 'system' ? own : chosen;
 

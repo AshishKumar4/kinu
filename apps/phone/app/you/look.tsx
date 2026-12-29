@@ -26,10 +26,10 @@ export default function Look() {
         <View style={{ alignSelf: 'flex-end', maxWidth: '84%', backgroundColor: palette.userBg, borderRadius: 20, borderBottomRightRadius: 7, paddingHorizontal: 15, paddingVertical: 9 }}><Text kind="chat">Which file starts the pool?</Text></View>
         <Markdown text={'It starts **once**, in `pool.ts`. Every file shares it.\n\n```ts\nexport const pool = createPool({ size: 8 }); // shared\n```'} />
       </View>
-      <Part title="Light or dark"><Choices value={modeSetting.use()} onChange={modeSetting.set} options={MODES.map((value) => ({ value, label: MODE_SAYS[value] }))} /></Part>
-      <Part title="Colours"><Choices value={paletteSetting.use()} onChange={paletteSetting.set} options={PALETTES.map((value) => ({ value, label: PALETTE_SAYS[value] }))} /></Part>
-      <Part title="Size of words"><Choices value={sizeSetting.use()} onChange={sizeSetting.set} options={SIZES.map((value) => ({ value, label: SIZE_SAYS[value] }))} /></Part>
-      <Part title="How much of the work a chat shows"><Choices value={detailSetting.use()} onChange={detailSetting.set} options={DETAILS.map((value) => ({ value, label: DETAIL_SAYS[value] }))} /></Part>
+      <Part title="Light or dark"><Choices value={modeSetting.useValue()} onChange={modeSetting.set} options={MODES.map((value) => ({ value, label: MODE_SAYS[value] }))} /></Part>
+      <Part title="Colours"><Choices value={paletteSetting.useValue()} onChange={paletteSetting.set} options={PALETTES.map((value) => ({ value, label: PALETTE_SAYS[value] }))} /></Part>
+      <Part title="Size of words"><Choices value={sizeSetting.useValue()} onChange={sizeSetting.set} options={SIZES.map((value) => ({ value, label: SIZE_SAYS[value] }))} /></Part>
+      <Part title="How much of the work a chat shows"><Choices value={detailSetting.useValue()} onChange={detailSetting.set} options={DETAILS.map((value) => ({ value, label: DETAIL_SAYS[value] }))} /></Part>
     </Page>
   );
 }
