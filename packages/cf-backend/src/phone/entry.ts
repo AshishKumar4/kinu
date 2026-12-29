@@ -5,7 +5,7 @@
 
 export { ApiError, posted, refusal, request, respond } from '@/lib/http';
 
-export { keepOn } from '@/lib/kept';
+export { keepOn } from '@kinu.run/core/utils/kept';
 
 export { nameServer, serverHeaders, serverUrl } from '@kinu.run/core/utils/server-address';
 
@@ -56,7 +56,7 @@ export {
   liveTailRow, mark, needsOnboarding, ownerAsks, partInput, partOutput, partProgramEffects, phaseCalls, phaseTitle, callFailed, readFailureText, redactPayload,
   redactSecrets, rollUpTurn, rowText, segmentBySteers, slatesChanged, splicesSeenOn, summarizeToolCall, systemEventTurn, THEME_TOKENS, threadLiveTail, timeAgo, toolCallRunning,
   ADVISOR_SEVERITY_LABEL, countOf, eventSourceLabel, eventVariantLabel, extractPreviewUrl, isBuiltinToolName, isSteeredMessage, keptAdvisorNote, MAIN_AGENT, messageSignalId, parseDrainedEvents, parseProvisionError, slateUiSegments, ASK_OWNER_TOOL, revealMisrepresenting, PLANE, formatContextWindow, providerName,
-  APP_ROUTES, MARK, MARK_TONES, PREVIEW_ENTRY_PATH, workspaceRoute, answerTree, messageTime, promoteSlateLinks, slatePreview, CLAUDE_CRED_KEY, CODEX_CRED_KEY, galleryPicturePath, limitHeading, limitWindowText, SPEND_SOURCE_LABEL, usageTotal, watchingLine, taskSettled, taskTreePhase, toolRunSummary, turnFailure, turnFailureFacts, workspaceDisplayTitle, writtenTitles,
+  APP_ROUTES, MARK, PREVIEW_ENTRY_PATH, workspaceRoute, answerTree, messageTime, promoteSlateLinks, slatePreview, CLAUDE_CRED_KEY, CODEX_CRED_KEY, galleryPicturePath, limitHeading, limitWindowText, SPEND_SOURCE_LABEL, usageTotal, watchingLine, taskSettled, taskTreePhase, toolRunSummary, turnFailure, turnFailureFacts, workspaceDisplayTitle, writtenTitles,
 } from '@kinu.run/core';
 
 export type {

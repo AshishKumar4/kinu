@@ -44,7 +44,7 @@ export type WorkspaceEnv = FamilyEnv<Env, WorkspaceVariables>;
  * The one ownership gate a workspace's routes pass, the API's and the agent socket's: the caller's claim on `name`,
  * then its use noted, and `request` rewritten to carry who asks. A refusal is the claim's own answer.
  */
-export async function ownedWorkspace<Id, Agent extends WorkspaceOwnerClaim>(
+async function ownedWorkspace<Id, Agent extends WorkspaceOwnerClaim>(
   c: { readonly env: WorkspaceOwnershipEnv<Id, Agent> & IndexFeedEnv<Id>; readonly executionCtx: RetainWork },
   identity: AuthIdentity,
   name: string,

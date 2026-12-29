@@ -12,7 +12,7 @@ let current = Platform.OS === 'web' ? 'here' : localStorage.getItem(KEY);
 
 if (current !== null && Platform.OS !== 'web') nameServer(current);
 
-if (Platform.OS !== 'web') keepShown();
+keepShown();
 
 export function connectTo(origin: string | null): void {
   current = origin;

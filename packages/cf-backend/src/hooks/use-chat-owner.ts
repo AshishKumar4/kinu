@@ -31,7 +31,7 @@ import {
   SNAPSHOT_SEEDED_SOURCES, type ErrorSource, type LiveRefreshAdmission, type LiveRefreshSource,
 } from "@kinu.run/core";
 import { PlanReviewSchema, PositionCursorSchema, UIMessageSchema } from "@kinu.run/core";
-import { keep, kept } from "@/lib/kept";
+import { keep, kept } from "@kinu.run/core/utils/kept";
 import { useRosterYield } from "@/hooks/use-workspace-roster";
 
 /** `stdout`/`stderr` are clipped by the server; `*_len` are the stored lengths, so the pane
@@ -77,7 +77,7 @@ const REVISITED_CHATS = 8;
 
 const revisited = new Map<string, UIMessage[]>();
 
-/** The last window the room sent a chat, as the client's own store keeps it (`lib/kept.ts`): the frame it came in. */
+/** The last window the room sent a chat, as the client's own store keeps it (`utils/kept.ts`): the frame it came in. */
 const KeptWindowSchema = v.object({ messages: v.pipe(v.array(UIMessageSchema), v.minLength(1)), older: v.optional(v.nullable(PositionCursorSchema)) });
 
 const windowPath = ({ workspace, subagent }: KinuActorAddress): readonly string[] => ["chats", workspace, ...(subagent?.split("/") ?? [])];

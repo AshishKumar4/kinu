@@ -4,7 +4,7 @@
  * is on screen before its socket is.
  */
 import * as v from 'valibot';
-import { tolerate } from '@kinu.run/core/obs';
+import { tolerate } from '../obs';
 
 export interface KeptStore {
   /** The text kept at `path`, answered at once; null for none. */

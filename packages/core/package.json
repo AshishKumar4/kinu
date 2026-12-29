@@ -27,6 +27,7 @@
     "./web/inspector-layout": "./src/web/inspector-layout.ts",
     "./web/picture-src": "./src/web/picture-src.ts",
     "./utils/server-address": "./src/utils/server-address.ts",
+    "./utils/kept": "./src/utils/kept.ts",
     "./utils/client-address": "./src/utils/client-address.ts",
     "./web/stored": "./src/web/stored.ts"
   },

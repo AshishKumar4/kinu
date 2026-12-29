@@ -20,7 +20,7 @@ import {
   type KeptImportFact, type RosterFilterBucket,
 } from "@/lib/user-api";
 import { ApiError } from "@/lib/http";
-import { keep, kept } from "@/lib/kept";
+import { keep, kept } from "@kinu.run/core/utils/kept";
 import { socketUrl } from "@kinu.run/core/utils/client-address";
 import { detach, diagnostics, renderThrownChain, settle, settleSync, tolerate } from "@kinu.run/core/obs";
 
@@ -127,7 +127,7 @@ const EMPTY_PAGES: PagesState = { filter: null, entries: [], total: 0, counts: N
 
 const ALL: RosterFilter = {};
 
-/** Where this client keeps the whole roster as it last read it (`lib/kept.ts`). */
+/** Where this client keeps the whole roster as it last read it (`utils/kept.ts`). */
 const WHOLE_ROSTER = ["roster"] as const;
 
 function keptPages(at: readonly string[] | null, filter: RosterFilter): PagesState {

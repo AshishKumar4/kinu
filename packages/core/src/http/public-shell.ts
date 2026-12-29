@@ -2,23 +2,23 @@
 
 import { escapeHtml } from './http';
 import { MODE_BOOT } from '../utils/color-mode';
-import { MARK, MARK_TONES } from '../web/mark';
+import { MARK, MARK_WAVE } from '../web/mark';
 import { DEFAULT_THEME, THEME_CSS, THEME_TOKENS } from '../web/theme';
 
-/** Coloured from `currentColor`: the light and the shade of its silk are mixed from the one colour a page gives it. */
+/** Coloured by `currentColor`; the wave is a cut, so it shows the ground beneath. */
 export function mark(size: number): string {
-  return `<svg class="mark" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK.stem}" fill="color-mix(in srgb,currentColor 70%,#fff)"/><path d="${MARK.upper}" fill="currentColor"/><path d="${MARK.lower}" fill="color-mix(in srgb,currentColor 74%,#000)"/></svg>`;
+  return `<svg class="mark" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK}" fill="currentColor"/></svg>`;
 }
 
 function brand(): string {
   return `<a class="brand" href="/" aria-label="Kinu home">${mark(22)}<span>Kinu</span></a>`;
 }
 
-/** The favicon, in declared colours because a file has no cascade: the mark on the dark ground. */
+/** The favicon, in declared colours because a file has no cascade: the brass square, its wave in the dark ground. */
 export function markDocument(): string {
-  const { dark } = MARK_TONES;
+  const { '--c-accent': brass, '--c-bg': ground } = THEME_TOKENS[DEFAULT_THEME].dark;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="${THEME_TOKENS[DEFAULT_THEME].dark['--c-bg']}"/><g transform="translate(2.16 2.16) scale(.82)"><path d="${MARK.stem}" fill="${dark.stem}"/><path d="${MARK.upper}" fill="${dark.upper}"/><path d="${MARK.lower}" fill="${dark.lower}"/></g></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${MARK}${MARK_WAVE}" fill="${brass}"/><path d="${MARK_WAVE}" fill="${ground}"/></svg>\n`;
 }
 
 /** Self-hosted latin subsets (OFL in `public/assets/fonts/`). */

@@ -14,7 +14,7 @@ import {
   rpcMovesOverview, WorkspaceTerminalInputSchema, type AgentRpcMethod, type MediaRef, type StoragePredatesReleaseError, type StoredImage, type UserCaller,
 } from '@kinu.run/core';
 import { Effect } from 'effect';
-import { attempt, diagnostics, flight, refusalOf, settle, tolerate, type KinuError, type Refusal } from '@kinu.run/core/obs';
+import { attempt, detachPromise, diagnostics, flight, refusalOf, settle, tolerate, type KinuError, type Refusal } from '@kinu.run/core/obs';
 import {
   CLI_AUTHORITY_REVOKED, cliBearerFromTags, rejectOutOfScopeRpc, rpcFrameOf, SESSION_AUTHORITY_REVOKED, sessionBearerFromTags,
   WEBSOCKET_POLICY_CLOSE, type CliSocketBearer, type RpcFrame,
@@ -106,7 +106,12 @@ export function gatedClientHandlers(host: ClientSocketGateHost, base: ClientHand
 
   return {
     onMessage: async (connection, message) => { await gate.message(connection, message, base); },
-    onConnect: async (connection, ctx) => { await gate.connect(connection, ctx, base); },
+    // The admission this upgrade came with has just asked its authority (`front-routes.ts`), so the chat does not wait
+    // to ask again: the check runs beside its opening, whose first frames join it (`sessionChecks`).
+    onConnect: async (connection, ctx) => {
+      detachPromise(() => gate.standing(connection));
+      await gate.connect(connection, ctx, base);
+    },
     onClose: async (connection, code, reason, wasClean) => { await gate.close(connection, { code, reason, wasClean }, base); },
     onRequest: gate.requests(base),
   };
@@ -226,9 +231,13 @@ class ClientSocketGate {
     return true;
   }
 
-  /** Its authority was asked by the admission this upgrade came with (`front-routes.ts`); each of its frames asks again. */
   connect(connection: Connection, ctx: ConnectionContext, base: ClientHandlers): Promise<void> {
     return settle(this.handled(connection, 'opening the workspace shell', async () => { await this.admittedConnect(connection, ctx, base); }));
+  }
+
+  /** Ends a socket whose authority has ended. */
+  standing(connection: Connection): Promise<void> {
+    return settle(Effect.asVoid(this.refuseRevokedAuthority(connection, '')));
   }
 
   private async admittedConnect(connection: Connection, ctx: ConnectionContext, base: ClientHandlers): Promise<void> {
