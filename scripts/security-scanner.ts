@@ -51,7 +51,7 @@
 
 import { join } from 'node:path';
 import * as v from 'valibot';
-import { installRefusal } from './refuse-linked-install';
+import { installRefusal, installRoot } from './refuse-linked-install';
 
 /** npm's bulk advisory endpoint — the source `npm audit` reads, and the only
  *  one reachable without a vendor credential. One POST answers the whole tree. */
@@ -356,7 +356,7 @@ export const scanner: BunScanner = {
   async scan({ packages }) {
     // Bun consults the scanner before it writes anything, so this is where a
     // linked worktree's install is refused (scripts/refuse-linked-install.ts).
-    const refusal = installRefusal(join(import.meta.dir, '..'));
+    const refusal = installRefusal(installRoot(process.cwd(), join(import.meta.dir, '..')));
 
     if (refusal !== undefined) throw new Error(refusal);
     const scan = await queryAdvisories(packages);

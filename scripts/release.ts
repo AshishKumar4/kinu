@@ -108,6 +108,8 @@ function check(): void {
   // A release that reshapes a table empties it in every database: never by accident.
   step(['bun', 'scripts/reset.ts', 'stamps', 'production']);
   step(['bun', 'scripts/reset.ts', 'retirements', 'production']);
+  // The lint reads types, and the app's come with its own packages.
+  step(['bun', 'run', 'phone:setup']);
   step(['bun', 'scripts/ladder.ts', '--tier=local']);
   step(['bun', 'run', 'test:core']);
   step(['bun', 'run', 'test:spine']);
@@ -242,7 +244,6 @@ async function prove({ app, front }: Pair): Promise<void> {
  *  They spend no model money and leave no workspace behind. */
 function use(): void {
   step(['bash', 'scripts/product-flows-tier.sh']);
-  step(['bun', 'install', '--cwd', join('apps', 'phone'), '--frozen-lockfile', '--ignore-scripts']);
   step(['bun', 'run', 'phone:flows']);
 }
 

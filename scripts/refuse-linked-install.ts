@@ -19,7 +19,7 @@
  * the command is read off the parent's argv, and one nobody can read is refused.
  */
 import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export interface LinkedEntry {
   readonly name: string;
@@ -42,6 +42,14 @@ export function linkedOutside(root: string): readonly LinkedEntry[] {
       return { name, target: existsSync(literal) ? realpathSync(literal) : literal };
     })
     .filter(({ target }) => !target.startsWith(inside));
+}
+
+/** Where an install begun in `at` writes: the nearest folder up that holds a lock of its own, as the phone app does, whose
+ *  installs touch none of the workspaces' links; else `top`, the repository. */
+export function installRoot(at: string, top: string): string {
+  if (at === top || dirname(at) === at) return top;
+
+  return existsSync(join(at, 'bun.lock')) ? at : installRoot(dirname(at), top);
 }
 
 /** The bun command that spawned this process, as `ps` prints it, in words. */

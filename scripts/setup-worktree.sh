@@ -119,6 +119,9 @@ sdk_out="$(bun scripts/mossaic-sdk.ts 2>&1)" || { printf '%s\n' "$sdk_out"; exit
 resolution_out="$(bun scripts/ladder.ts --run bun test --timeout=0 --isolate packages/*/tests/workspace-resolution.test.ts 2>&1)" \
   || { printf '%s\n' "$resolution_out"; exit 1; }
 
+# The phone app keeps its own packages and lock, and the checks read its types.
+phone_out="$(bun run phone:setup 2>&1)" || { printf '%s\n' "$phone_out"; exit 1; }
+
 # The commit and push tiers are hooks, and a hook nobody installs is a hook that
 # does not exist — `core.hooksPath` defaults to the untracked, sample-only
 # `.git/hooks`, which is how both tiers came to be decorative. The value written

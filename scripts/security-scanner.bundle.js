@@ -348,7 +348,7 @@ function safeParse(schema, input, config$1) {
 }
 
 import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } from "fs";
-import { join, resolve } from "path";
+import { dirname, join, resolve } from "path";
 function linkedOutside(root) {
   const modules = join(root, "node_modules");
   if (!existsSync(modules))
@@ -358,6 +358,11 @@ function linkedOutside(root) {
     const literal = resolve(modules, readlinkSync(join(modules, name)));
     return { name, target: existsSync(literal) ? realpathSync(literal) : literal };
   }).filter(({ target }) => !target.startsWith(inside));
+}
+function installRoot(at, top) {
+  if (at === top || dirname(at) === at)
+    return top;
+  return existsSync(join(at, "bun.lock")) ? at : installRoot(dirname(at), top);
 }
 function parentCommand() {
   const ps = Bun.spawnSync(["ps", "-o", "args=", "-p", String(process.ppid)], { stdout: "pipe", stderr: "pipe" });
@@ -504,7 +509,7 @@ function advisoriesFor(scan) {
 var scanner = {
   version: "1",
   async scan({ packages }) {
-    const refusal = installRefusal(join2(import.meta.dir, ".."));
+    const refusal = installRefusal(installRoot(process.cwd(), join2(import.meta.dir, "..")));
     if (refusal !== undefined)
       throw new Error(refusal);
     const scan = await queryAdvisories(packages);

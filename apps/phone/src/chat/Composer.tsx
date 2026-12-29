@@ -5,7 +5,7 @@ import { detachPromise, serverUrl, type ShownAttachment } from 'kinu';
 import { feel } from '~/look/feel';
 import { Bare } from '~/look/Field';
 import { Glass } from '~/look/Glass';
-import { Icon } from '~/look/Icon';
+import { Icon, type IconName } from '~/look/Icon';
 import { IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { clear, usePalette } from '~/look/theme';
@@ -45,6 +45,30 @@ function Attached({ item, onRemove }: { item: ShownAttachment; onRemove: () => v
         : <View style={{ width: 44, alignItems: 'center' }}>{state.kind === 'uploading' ? <ActivityIndicator size="small" color={palette.accent} /> : <Icon name={state.kind === 'failed' ? 'failed' : icon} size={17} color={state.kind === 'failed' ? palette.danger : palette.text2} />}</View>}
       {item.preview === null && <View style={{ flexShrink: 1, paddingRight: 30 }}><Text kind="label" numberOfLines={1}>{item.name}</Text>{state.kind === 'uploading' && <Text kind="meta" ink="text3" tabular>{Math.round(state.share * 100)}%</Text>}</View>}
       <Press onPress={onRemove} accessibilityLabel={`Remove ${item.name}`} hitSlop={8} style={{ position: 'absolute', top: 4, right: 4, width: 21, height: 21, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: clear('#000000', 0.62) }}><Icon name="close" size={9} color="#ffffff" weight="bold" /></Press>
+    </View>
+  );
+}
+
+function TrayTile({ icon, label, tint, chosen = false, onPress }: { icon: IconName; label: string; tint: string; chosen?: boolean; onPress: () => void }) {
+  const palette = usePalette();
+
+  return (
+    <Press onPress={onPress} accessibilityState={{ selected: chosen }} accessibilityLabel={label} style={{ flex: 1, height: 66, gap: 5, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: chosen ? clear(tint, 0.2) : clear(palette.text, 0.055) }}>
+      <Icon name={icon} size={19} color={tint} /><Text kind="label" ink="text2">{label}</Text>
+    </Press>
+  );
+}
+
+/** What a message can take with it, and whether its work is planned first. */
+function Tray({ onPick, plan, onPlan }: { onPick: (from: () => Promise<readonly File[]>) => void; plan: boolean; onPlan: ((plan: boolean) => void) | undefined }) {
+  const palette = usePalette();
+
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 9, paddingBottom: 9 }}>
+      <TrayTile icon="photo" label="Photos" tint={palette.accent} onPress={() => { onPick(pickPhotos); }} />
+      <TrayTile icon="camera" label="Camera" tint={palette.accent} onPress={() => { onPick(takePhoto); }} />
+      <TrayTile icon="file" label="Files" tint={palette.accent} onPress={() => { onPick(pickFiles); }} />
+      {onPlan !== undefined && <TrayTile icon="plan" label="Plan first" tint={palette.info} chosen={plan} onPress={() => { onPlan(!plan); }} />}
     </View>
   );
 }
@@ -95,20 +119,7 @@ export function Composer(props: ComposerProps) {
               {props.busy === true ? <ActivityIndicator size="small" color={palette.accentOn} /> : <Icon name="send" size={17} color={empty ? palette.text3 : palette.accentOn} weight="bold" />}
             </Press>}
         </View>
-        {adding && (
-          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 9, paddingBottom: 9 }}>
-            {([['photo', 'Photos', pickPhotos], ['camera', 'Camera', takePhoto], ['file', 'Files', pickFiles]] as const).map(([icon, label, from]) => (
-              <Press key={label} onPress={() => { add(from); }} style={{ flex: 1, height: 66, gap: 5, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: clear(palette.text, 0.055) }}>
-                <Icon name={icon} size={19} color={palette.accent} /><Text kind="label" ink="text2">{label}</Text>
-              </Press>
-            ))}
-            {onPlan !== undefined && (
-              <Press onPress={() => { setAdding(false); onPlan(props.plan !== true); }} accessibilityState={{ selected: props.plan === true }} accessibilityLabel="Plan first" style={{ flex: 1, height: 66, gap: 5, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: clear(props.plan === true ? palette.info : palette.text, props.plan === true ? 0.2 : 0.055) }}>
-                <Icon name="plan" size={19} color={palette.info} /><Text kind="label" ink="text2">Plan first</Text>
-              </Press>
-            )}
-          </View>
-        )}
+        {adding && <Tray onPick={add} plan={props.plan === true} onPlan={onPlan === undefined ? undefined : (plan) => { setAdding(false); onPlan(plan); }} />}
       </Glass>
       {dictation.problem !== null && <Text kind="meta" ink="danger" style={{ paddingHorizontal: 16 }}>{dictation.problem}</Text>}
     </View>
