@@ -14,7 +14,7 @@ const app = resolve(import.meta.dir, '..');
 
 export interface Served { readonly url: string; readonly stop: () => Promise<void> }
 
-interface Relay { readonly to: string; upstream: WebSocket | null; readonly held: (string | Uint8Array)[] }
+interface Relay { readonly to: string; upstream: WebSocket | null; readonly held: (string | Uint8Array<ArrayBuffer>)[] }
 
 /** What Kinu answers; every other address is the app's. */
 const KINU = /^\/(api|agents|auth|login)(\/|$)/u;
@@ -76,7 +76,10 @@ export async function serve(at: { readonly origin: string; readonly account: str
     },
     websocket: {
       open(socket: ServerWebSocket<Relay>) {
-        const upstream = new WebSocket(socket.data.to, { headers: signed });
+        // Bun's socket takes headers; the browser's types, which puppeteer brings along, know of none.
+        const upstream: unknown = Reflect.construct(WebSocket, [socket.data.to, { headers: signed } satisfies Bun.WebSocketOptions]);
+
+        if (!(upstream instanceof WebSocket)) return;
 
         upstream.binaryType = 'arraybuffer';
         socket.data.upstream = upstream;
@@ -85,8 +88,8 @@ export async function serve(at: { readonly origin: string; readonly account: str
         upstream.addEventListener('close', ({ code, reason }) => { socket.close(code === 1005 || code === 1006 ? 1011 : code, reason); });
       },
       message(socket, data) {
-        if (socket.data.upstream?.readyState === WebSocket.OPEN) socket.data.upstream.send(data);
-        else socket.data.held.push(data);
+        if (socket.data.upstream?.readyState === WebSocket.OPEN) socket.data.upstream.send(typeof data === 'string' ? data : new Uint8Array(data));
+        else socket.data.held.push(typeof data === 'string' ? data : new Uint8Array(data));
       },
       close(socket) { socket.data.upstream?.close(); },
     },
