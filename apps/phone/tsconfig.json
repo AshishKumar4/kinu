@@ -128,6 +128,9 @@
       ],
       "@kinu.run/core/utils/server-address": [
         "./build/types/packages/core/src/utils/server-address.d.ts"
+      ],
+      "@kinu.run/core/utils/client-address": [
+        "./build/types/packages/core/src/utils/client-address.d.ts"
       ]
     }
   },

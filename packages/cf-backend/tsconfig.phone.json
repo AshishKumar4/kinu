@@ -113,6 +113,9 @@
       ],
       "@kinu.run/core/utils/server-address": [
         "../core/src/utils/server-address.ts"
+      ],
+      "@kinu.run/core/utils/client-address": [
+        "../core/src/utils/client-address.ts"
       ]
     }
   },

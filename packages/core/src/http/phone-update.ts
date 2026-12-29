@@ -1,5 +1,5 @@
 /**
- * The phone app's updates (`apps/phone/scripts/publish.ts`), as its shell asks for them: Expo Updates protocol 1
+ * The phone app's updates (`scripts/phone-publish.ts`), as its shell asks for them: Expo Updates protocol 1
  * (docs.expo.dev/technical-specs/expo-updates-1). One object per shell names the newest app as a manifest signed where it
  * was made; the shell holds the certificate, so whoever can write here or stand between still cannot change the app. Its
  * files are named by their own SHA-256.

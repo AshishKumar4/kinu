@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useAgent } from "agents/react";
 import { ORCHESTRATOR_AGENT_SLUG } from "@kinu.run/core";
 import { workspaceRpc } from "@/lib/workspace-rpc";
-import { socketAddress } from "@/lib/client-address";
+import { socketAddress } from "@kinu.run/core/utils/client-address";
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected" | "error";
 

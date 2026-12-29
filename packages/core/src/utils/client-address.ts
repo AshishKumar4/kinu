@@ -1,4 +1,4 @@
-import { namedServer } from '@kinu.run/core/utils/server-address';
+import { namedServer } from './server-address';
 
 /** The address a report names: the page's own. The phone app has none, so what it shows stands for it. */
 export function reportedPath(shown: string): string {
