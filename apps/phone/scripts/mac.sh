@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Builds the installed shell on the Mac, from the sources on this PC. Only the native side needs this: what the app shows
+# and does reaches the phone over the air (scripts/publish.ts).
+#   mac.sh prepare             once: Bun and CocoaPods on the Mac
+#   mac.sh sync                copy the sources, install the packages and pods
+#   mac.sh simulator           build for the simulator, start it there, save a picture to build/simulator.png
+#   mac.sh phone               sign with the owner's Apple account and install on the iPhone the Mac can reach
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mac=${KINU_MAC:?name the Mac that builds the app, as ssh knows it}
+at='kinu-build/phone'
+device=${DEVICE:-Kinu}
+# The Mac's network drops requests: a step that fetches is tried again.
+remote='set -o pipefail; again() { for n in 1 2 3 4 5 6; do "$@" && return; sleep $((n * 5)); done; return 1; }; export PATH=$HOME/kinu-build/bun/bin:/opt/homebrew/bin:$PATH LANG=en_US.UTF-8 EXPO_NO_TELEMETRY=1 NODE_ENV=production; '
+run() { ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 "$mac" "$remote$1"; }
+
+sync() {
+  bunx expo prebuild --platform ios --no-install --clean >/dev/null
+  run "mkdir -p $at"
+  rsync -az --delete --partial --exclude node_modules --exclude ios/Pods --exclude ios/Podfile.lock --exclude ios/build --exclude .expo --exclude build/types ./ "$mac:$at/"
+  run "cd $at && again bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -1 && cd ios && again pod install 2>&1 | tail -6"
+}
+
+build() { run "cd $at/ios && xcodebuild -workspace Kinu.xcworkspace -scheme Kinu -configuration Release -derivedDataPath \$HOME/kinu-build/derived $1 -quiet build 2>&1 | grep -vE 'warning:|note:|^\$' | tail -40"; }
+
+case ${1:-} in
+prepare)
+  run 'mkdir -p kinu-build/bun/bin && cd kinu-build && { [ -x bun/bin/bun ] || { curl -fsSL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.3/bun-darwin-aarch64.zip && unzip -qo bun.zip && mv bun-darwin-aarch64/bun bun/bin/ && ln -sf bun bun/bin/bunx && rm -r bun.zip bun-darwin-aarch64; }; } && bun --version
+    command -v pod >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install -q cocoapods 2>&1 | tail -3; pod --version
+    xcrun simctl list devices | grep -q " Kinu (" || xcrun simctl create Kinu "iPhone 18 Pro Max"'
+  ;;
+sync) sync ;;
+simulator)
+  sync
+  build "-destination 'platform=iOS Simulator,name=$device' CODE_SIGNING_ALLOWED=NO"
+  run "xcrun simctl boot '$device' 2>/dev/null; xcrun simctl bootstatus '$device' >/dev/null
+    xcrun simctl ui '$device' appearance ${2:-dark}
+    xcrun simctl install '$device' kinu-build/derived/Build/Products/Release-iphonesimulator/Kinu.app
+    xcrun simctl launch --terminate-running-process '$device' run.kinu.app && sleep 6 && xcrun simctl io '$device' screenshot kinu-build/simulator.png 2>/dev/null"
+  mkdir -p build && scp -q "$mac:kinu-build/simulator.png" build/simulator.png
+  ;;
+phone)
+  sync
+  team=$(run 'security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject' | sed -n 's/.*OU *= *\([A-Z0-9]*\).*/\1/p')
+  phone=$(run 'xcrun devicectl list devices --hide-headers 2>/dev/null' | grep physical | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+  [ -n "$team" ] || { echo 'No signing certificate on the Mac: Xcode > Settings > Accounts > Manage Certificates'; exit 1; }
+  [ -n "$phone" ] || { echo 'The Mac knows no iPhone.'; exit 1; }
+  build "-destination 'id=$phone' -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
+  run "xcrun devicectl device install app --device $phone kinu-build/derived/Build/Products/Release-iphoneos/Kinu.app >/dev/null && xcrun devicectl device process launch --terminate-existing --device $phone run.kinu.app >/dev/null && echo 'Installed and started.'"
+  ;;
+*) sed -n '2,8p' "$0"; exit 2 ;;
+esac

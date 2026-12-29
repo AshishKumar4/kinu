@@ -1,0 +1,126 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "kinu": [
+        "./build/types/apps/phone/shared/entry.d.ts"
+      ],
+      "~/*": [
+        "./src/*"
+      ],
+      "@/*": [
+        "./build/types/packages/cf-backend/src/*"
+      ],
+      "@kinu.run/core": [
+        "./build/types/packages/core/src/index.d.ts"
+      ],
+      "@kinu.run/core/analytics": [
+        "./build/types/packages/core/src/obs/analytics/index.d.ts"
+      ],
+      "@kinu.run/core/deploy": [
+        "./build/types/packages/core/src/deploy/index.d.ts"
+      ],
+      "@kinu.run/core/identity": [
+        "./build/types/packages/core/src/identity/index.d.ts"
+      ],
+      "@kinu.run/core/workspace-birth": [
+        "./build/types/packages/core/src/workspace-birth.d.ts"
+      ],
+      "@kinu.run/core/obs": [
+        "./build/types/packages/core/src/obs/index.d.ts"
+      ],
+      "@kinu.run/core/protocol": [
+        "./build/types/packages/core/src/protocol.d.ts"
+      ],
+      "@kinu.run/core/tui": [
+        "./build/types/packages/core/src/tui/index.d.ts"
+      ],
+      "@kinu.run/core/swarm-view": [
+        "./build/types/packages/core/src/read-models/swarm-view.d.ts"
+      ],
+      "@kinu.run/core/slates": [
+        "./build/types/packages/core/src/slates/index.d.ts"
+      ],
+      "@kinu.run/core/control-plane": [
+        "./build/types/packages/core/src/control-plane/index.d.ts"
+      ],
+      "@kinu.run/core/control-plane/store": [
+        "./build/types/packages/core/src/control-plane/store.d.ts"
+      ],
+      "@kinu.run/core/workspace": [
+        "./build/types/packages/core/src/vfs/nimbus-workspace.d.ts"
+      ],
+      "@kinu.run/core/web/art": [
+        "./build/types/packages/core/src/web/art.d.ts"
+      ],
+      "@kinu.run/core/web/neural-mesh": [
+        "./build/types/packages/core/src/web/neural-mesh.d.ts"
+      ],
+      "@kinu.run/core/web/ground-text": [
+        "./build/types/packages/core/src/web/ground-text.d.ts"
+      ],
+      "@kinu.run/core/web/hero-art": [
+        "./build/types/packages/core/src/web/hero-art.d.ts"
+      ],
+      "@kinu.run/core/web/hero-canvas": [
+        "./build/types/packages/core/src/web/hero-canvas.d.ts"
+      ],
+      "@kinu.run/core/web/inspector-layout": [
+        "./build/types/packages/core/src/web/inspector-layout.d.ts"
+      ],
+      "@kinu.run/core/web/picture-src": [
+        "./build/types/packages/core/src/web/picture-src.d.ts"
+      ],
+      "@kinu.run/core/web/stored": [
+        "./build/types/packages/core/src/web/stored.d.ts"
+      ],
+      "@kinu.run/core/src/*": [
+        "./build/types/packages/core/src/*"
+      ],
+      "@kinu.run/devbox": [
+        "./build/types/packages/devbox/src/index.d.ts"
+      ],
+      "@kinu.run/devbox/incidents": [
+        "./build/types/packages/devbox/src/incidents.d.ts"
+      ],
+      "@kinu.run/devbox/sizes": [
+        "./build/types/packages/devbox/src/sizes.d.ts"
+      ],
+      "@kinu.run/devbox/desktop": [
+        "./build/types/packages/devbox/src/desktop.d.ts"
+      ],
+      "@kinu.run/devbox/wire": [
+        "./build/types/packages/devbox/src/wire.d.ts"
+      ],
+      "@kinu.run/agent-utils": [
+        "./build/types/packages/agent-utils/src/index.d.ts"
+      ],
+      "@kinu.run/agent-utils/memory": [
+        "./build/types/packages/agent-utils/src/memory/index.d.ts"
+      ],
+      "@kinu.run/agent-utils/stores": [
+        "./build/types/packages/agent-utils/src/stores/index.d.ts"
+      ],
+      "@kinu.run/compaction": [
+        "./build/types/packages/compaction/src/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "app",
+    "src",
+    "native.json",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "ios",
+    "build"
+  ]
+}

@@ -16,25 +16,11 @@ import { Effect } from "effect";
 import { detach, showing } from "@kinu.run/core/obs";
 import type { WorkspaceRpc } from "@/lib/workspace-rpc";
 import { WorkspacePartHost } from "@/hooks/use-part-host";
+import { slatePreview, type SlatePreview } from "@/lib/slate-preview";
 import { Notice } from "@/components/ui/Notice";
 import { IconControl } from "@/components/ui/IconControl";
 import { Pressable } from "@/components/ui/Pressable";
 
-
-/** `sized`: the page reports its own height, as every page kinu:slate serves does; a slate's own server does not. */
-/** `broken`: its latest source does not build, and this URL serves the last that did. */
-const SlatePreviewSchema = v.strictObject({
-  url: v.string(),
-  port: v.number(),
-  sized: v.boolean(),
-  title: v.optional(v.string()),
-  broken: v.optional(v.string()),
-});
-
-/** Why a slate is not shown, said in the product's words: its own files at fault, or anything else as it came. */
-function refusalWords(id: string, refusal: { readonly reason: string; readonly error: string }): string {
-  return refusal.reason === 'bad_input' ? `${id} has a build error, and no working version to show yet.` : `${refusal.reason}: ${refusal.error}`;
-}
 
 /** Shown over a slate whose latest edit does not build: the version under it is the last that did. */
 function BrokenNotice({ title }: { title: string }) {
@@ -75,8 +61,6 @@ const UNSIZED_HEIGHT = 360;
 
 /** How long a loaded page that sizes itself is waited on before it is shown at the height of one that does not. */
 const SIZE_WAIT_MS = 4000;
-
-type SlatePreview = v.InferOutput<typeof SlatePreviewSchema>;
 
 /** Read inside effects only: `document` does not exist under the static renderer. */
 export function readThemeTokens() {
@@ -307,21 +291,15 @@ export function InlineSlate({ id, block, rpc, display, reloadKey = 0, onReady }:
     detach(Effect.catchCause(Effect.map(Effect.promise(() => rpc("previewSlate", [id])), (result) => {
       if (!live) return;
 
-      if (!result.ok) {
-        setRefusal(refusalWords(id, result));
+      const read = slatePreview(id, result);
+
+      if ("refusal" in read) {
+        setRefusal(read.refusal);
 
         return;
       }
 
-      const parsed = v.safeParse(SlatePreviewSchema, result.value);
-
-      if (!parsed.success) {
-        setRefusal(`The Slate "${id}" answered an invalid preview URL.`);
-
-        return;
-      }
-
-      setPreview(parsed.output);
+      setPreview(read.preview);
       notifyReady();
     }), showing((chain) => { if (live) setRefusal(chain); })));
 

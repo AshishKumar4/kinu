@@ -12,12 +12,13 @@ import type { FileUIPart, UIMessage } from "ai";
 import * as v from "valibot";
 import type { SendLanding, SendState } from "@kinu.run/core";
 import { workspaceRpc } from "@/lib/workspace-rpc";
+import { reportedPath, socketAddress } from "@/lib/server-address";
 import type { OrchestratorAgent } from "@/orchestrator";
 import { sendLanding } from "@kinu.run/core";
 import { attempt, attemptInItsWords, chainOf, detach, detachPromise, diagnostics, KinuError, settle } from "@kinu.run/core/obs";
 import {
   createSessionRecovery, fetchDeployedBuildSha, isNewerDeployedBuild, pageDeployedBuildSha, reportChatStreamFailure,
-  routeTemplateOf, type SessionRecovery,
+  routeTemplateOf, workspaceRoute, type SessionRecovery,
 } from "@kinu.run/core";
 import { abandonTurn, abandonTurnIfOwner, admitTurn, newSendLatch } from "@kinu.run/core";
 import { terminalChatError, turnFailure, type ChatTurnError } from "@kinu.run/core";
@@ -205,7 +206,7 @@ export function useChatOwner(target: KinuActorAddress, extension: RefObject<Work
   const agentOptions: Parameters<typeof useAgent>[0] = {
     agent: ORCHESTRATOR_AGENT_SLUG,
     name: actorAddress.workspace,
-    protocol: window.location.protocol === "https:" ? "wss" : "ws",
+    ...socketAddress(),
     // onOpen always wins: a successful reopen must recover from a prior onError.
     onOpen: useCallback(() => setConnectionStatus("connected"), []),
     onClose: useCallback(() => {
@@ -350,9 +351,9 @@ export function useChatOwner(target: KinuActorAddress, extension: RefObject<Work
     // Reported once per failure; a report that cannot be sent is a diagnostic, never the page's failure.
     detach(Effect.catchCause(Effect.promise(() => reportChatStreamFailure(failed, subagent === undefined ? "root" : "actor", {
       release: pageDeployedBuildSha(),
-      route: routeTemplateOf(location.pathname),
+      route: routeTemplateOf(reportedPath(workspaceRoute(workspace))),
     })), (unsent) => Effect.sync(() => { diagnostics.event("client_error.reporter_failed", { reason: chainOf(unsent) }); })));
-  }, [standingStreamError, subagent]);
+  }, [standingStreamError, subagent, workspace]);
 
   // Version skew: /api/health's build sha against the page's own (`pageDeployedBuildSha`), on each reconnect.
   const [newerDeployedBuild, setNewerDeployedBuild] = useState(false);

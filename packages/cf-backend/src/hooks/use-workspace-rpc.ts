@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useAgent } from "agents/react";
 import { ORCHESTRATOR_AGENT_SLUG } from "@kinu.run/core";
 import { workspaceRpc } from "@/lib/workspace-rpc";
+import { socketAddress } from "@/lib/server-address";
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected" | "error";
 
@@ -15,7 +16,7 @@ export function useWorkspaceRpc(agentId: string) {
   const agent = useAgent({
     agent: ORCHESTRATOR_AGENT_SLUG,
     name: agentId,
-    protocol: window.location.protocol === "https:" ? "wss" : "ws",
+    ...socketAddress(),
     onOpen: useCallback(() => setConnectionStatus("connected"), []),
     onClose: useCallback(() => setConnectionStatus("disconnected"), []),
     onError: useCallback(() => setConnectionStatus("error"), []),

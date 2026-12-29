@@ -7,6 +7,7 @@ import type { JsonValue } from '@kinu.run/core';
 import { tolerateAsync } from '@kinu.run/core/obs';
 import { DEFAULT_CALL_TIMEOUT_MS } from 'agents/client';
 import * as v from 'valibot';
+import { serverHeaders, serverUrl } from './server-address';
 
 /** A route's refusal, in the server's own words when it gave any. */
 export class ApiError extends Data.TaggedError('ApiError')<{ readonly message: string; readonly status: number }> {}
@@ -34,7 +35,9 @@ function watched(url: string, method: string, asked: HttpRequest, sent: (bytes: 
     const xhr = new XMLHttpRequest();
     const stop = (): void => { xhr.abort(); };
 
-    xhr.open(method, url);
+    xhr.open(method, serverUrl(url));
+
+    for (const [name, value] of Object.entries(serverHeaders())) xhr.setRequestHeader(name, value);
     xhr.responseType = 'blob';
     xhr.upload.addEventListener('progress', (event) => { sent(event.loaded); });
     xhr.addEventListener('load', () => {
@@ -61,9 +64,10 @@ export function respond(url: string, asked: HttpRequest = {}): Effect.Effect<Res
   const method = asked.method ?? 'GET';
   const read = method === 'GET';
 
-  const ask = asked.sent === undefined ? Effect.promise(() => fetch(url, {
+  const ask = asked.sent === undefined ? Effect.promise(() => fetch(serverUrl(url), {
     method,
-    ...(asked.json !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(asked.json) }),
+    headers: { ...serverHeaders(), ...(asked.json !== undefined && { 'content-type': 'application/json' }) },
+    ...(asked.json !== undefined && { body: JSON.stringify(asked.json) }),
     ...(asked.body !== undefined && { body: asked.body }),
     ...(asked.redirect !== undefined && { redirect: asked.redirect }),
     signal: asked.signal ?? (read ? AbortSignal.timeout(DEFAULT_CALL_TIMEOUT_MS) : undefined),

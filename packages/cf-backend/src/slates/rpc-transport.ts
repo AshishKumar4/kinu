@@ -1,4 +1,4 @@
-import { RpcSession, type RpcTransport } from 'capnweb';
+import { RpcSession, type RpcStub, type RpcTransport } from 'capnweb';
 import { Effect } from 'effect';
 import { settle } from '@kinu.run/core/obs';
 import type { ResidentSlateProcess } from './resident';
@@ -60,6 +60,6 @@ class FacetBatchTransport implements RpcTransport {
   }
 }
 
-export function slateBatchStub<T>(process: Pick<ResidentSlateProcess, 'request'>, invocation: string) {
+export function slateBatchStub<T>(process: Pick<ResidentSlateProcess, 'request'>, invocation: string): RpcStub<T> {
   return new RpcSession<T>(new FacetBatchTransport(process, invocation)).getRemoteMain();
 }

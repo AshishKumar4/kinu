@@ -7,7 +7,8 @@ import type { UIMessage } from "ai";
 import { ArrowUpRightIcon, CheckCircleIcon, ClockIcon, UserPlusIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { SubagentActivityEvent } from "@kinu.run/core";
 import { EventRow, foldRepeats } from "@/components/ProgrammaticTurnCard";
-import { eventTurnKey, messageTime } from "@/components/MessageView";
+import { eventTurnKey } from "@/components/MessageView";
+import { messageTime } from "@/lib/message-time";
 import { IconLink } from "@/components/ui/IconControl";
 import { agentRoute } from "@kinu.run/core";
 

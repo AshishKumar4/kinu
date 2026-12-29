@@ -40,10 +40,11 @@ import {
   type AnyToolPart, type PartBlock,
 } from "@kinu.run/core";
 import { drawnText, toolCallRunning, type LiveTail } from "@kinu.run/core";
-import { RECORDED_AT_METADATA_KEY, redactPayload, redactSecrets, segmentBySteers, splicesSeenOn, type SeenSplice, type SignalCard } from "@kinu.run/core";
+import { redactPayload, redactSecrets, segmentBySteers, splicesSeenOn, type SeenSplice, type SignalCard } from "@kinu.run/core";
 import { classifyProgrammaticTurn, endedMidWork, isSteeredMessage, systemEventTurn, turnFailure, turnFailureFacts } from "@kinu.run/core";
 import { EventRow, foldRepeats, ProgrammaticTurnCard, type CardState } from "@/components/ProgrammaticTurnCard";
 import { useToggledSet } from "@/hooks/use-toggled-set";
+import { messageTime } from "@/lib/message-time";
 import { StatePill, type StatePillTone } from "@/components/ui/Status";
 import { Dot } from "@/components/ui/Dot";
 import { ChatDisclosure, ToolRun, TurnRollup, usePhaseLinesOnSeen, useSeenRunning, WorkLabel } from "@/components/ChatDisclosure";
@@ -55,16 +56,6 @@ import { Pressable } from "@/components/ui/Pressable";
 import { IconControl } from "@/components/ui/IconControl";
 import { InlineAction } from "@/components/ui/InlineAction";
 import { Surface } from "@/components/ui/Surface";
-
-const RecordedAtSchema = v.looseObject({ [RECORDED_AT_METADATA_KEY]: v.number() });
-
-/** When the message's row was recorded, in ms since the epoch; undefined for one the store has not drawn yet (a turn's
- *  live answer, a message only just sent). */
-export function messageTime(message: UIMessage): number | undefined {
-  const parsed = v.safeParse(RecordedAtSchema, message.metadata);
-
-  return parsed.success ? parsed.output[RECORDED_AT_METADATA_KEY] : undefined;
-}
 
 /** What a turn nobody typed draws as, to fold the same one in a row; null for a turn a person wrote. */
 export function eventTurnKey(message: UIMessage): string | null {

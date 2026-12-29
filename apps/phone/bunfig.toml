@@ -1,0 +1,6 @@
+[install]
+linker = "hoisted"
+
+# The same scanner the workspaces install through.
+[install.security]
+scanner = "../../scripts/security-scanner.bundle.js"

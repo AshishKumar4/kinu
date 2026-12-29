@@ -20,6 +20,7 @@ import {
   type KeptImportFact, type RosterFilterBucket,
 } from "@/lib/user-api";
 import { ApiError } from "@/lib/http";
+import { socketUrl } from "@/lib/server-address";
 import { detach, diagnostics, renderThrownChain, settle, settleSync, tolerate } from "@kinu.run/core/obs";
 
 const ROSTER_PAGE = 50;
@@ -230,7 +231,7 @@ interface RosterSocket extends EventTarget {
 type RosterLive = (() => RosterSocket) | null;
 
 function openRosterSocket(): RosterSocket {
-  return new WebSocket(`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}${ROSTER_SOCKET_ROUTE}`);
+  return new WebSocket(socketUrl(ROSTER_SOCKET_ROUTE));
 }
 
 /** A refused upgrade closes like any failure; only a read tells a refused session. */
@@ -326,11 +327,11 @@ export function WorkspaceRosterProvider({ children, live = openRosterSocket }: {
 
     let stopped = false;
     let attempts = 0;
-    let timer: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let socket: RosterSocket | null = null;
 
     const reconnect = (): void => {
-      timer = window.setTimeout(begin, Math.min(30_000, 1_000 * 2 ** attempts));
+      timer = setTimeout(begin, Math.min(30_000, 1_000 * 2 ** attempts));
       attempts += 1;
     };
 
@@ -402,7 +403,7 @@ export function WorkspaceRosterProvider({ children, live = openRosterSocket }: {
     return () => {
       stopped = true;
       parked.current = null;
-      window.clearTimeout(timer);
+      clearTimeout(timer);
       socket?.close();
     };
   }, [live]);
