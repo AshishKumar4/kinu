@@ -226,9 +226,9 @@ class ClientSocketGate {
     return true;
   }
 
+  /** Its authority was asked by the admission this upgrade came with (`front-routes.ts`); each of its frames asks again. */
   connect(connection: Connection, ctx: ConnectionContext, base: ClientHandlers): Promise<void> {
-    return settle(Effect.flatMap(this.refuseRevokedAuthority(connection, ''),
-      (refused) => (refused ? Effect.void : this.handled(connection, 'opening the workspace shell', async () => { await this.admittedConnect(connection, ctx, base); }))));
+    return settle(this.handled(connection, 'opening the workspace shell', async () => { await this.admittedConnect(connection, ctx, base); }));
   }
 
   private async admittedConnect(connection: Connection, ctx: ConnectionContext, base: ClientHandlers): Promise<void> {

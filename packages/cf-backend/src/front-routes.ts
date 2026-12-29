@@ -6,11 +6,12 @@
  * connection's TLS handshake (front.ts).
  */
 import { Hono, type Context } from 'hono';
+import { Result } from 'effect';
 import * as v from 'valibot';
 import { routeAgentRequest } from 'agents/routing';
 import {
-  ACCESS_TOKEN_SCOPES, APP_ROUTES, err, extractOrchestratorAgentName, HOSTED_ACTOR_ID_HEADER, isForeignAgentNamespacePath, markDocument,
-  serveApp,
+  ACCESS_TOKEN_SCOPES, APP_ROUTES, err, ERROR_STATUS, extractOrchestratorAgentName, HOSTED_ACTOR_ID_HEADER, hostedActorRoute, isForeignAgentNamespacePath,
+  markDocument, serveApp,
 } from '@kinu.run/core';
 import { landingPage, type LandingEnv } from './landing-route';
 import { ROSTER_SOCKET_ROUTE } from './user/roster-socket';
@@ -19,6 +20,7 @@ import { appendIdentityHeaders } from './cli/rpc-gate';
 import { beneath, rawPath, type FamilyEnv } from './api/context';
 import type { RequestAccount } from './auth/session';
 import { accountNamed } from './user/workspace-placement';
+import { claimAdmittedWorkspace } from './user/workspace-ownership';
 
 export type FrontRoutesEnv = Pick<Env, 'ASSETS' | 'UserDO' | 'OrchestratorAgent' | 'CLI_PUBLIC_ORIGIN' | 'PREVIEW_HOST_SUFFIX' | 'PREVIEW_HOST_PORT'>
   & LandingEnv;
@@ -28,22 +30,23 @@ export type FrontRoutesEnv = Pick<Env, 'ASSETS' | 'UserDO' | 'OrchestratorAgent'
 const ACCOUNT_PAGES = ['/', `${APP_ROUTES.workspace}/*`, ROSTER_SOCKET_ROUTE] as const;
 
 /** The account's object's answer to a Worker that asks whether an agent socket may open (user/account-pages.ts): who
- *  asks, and the hosted actor the socket is for. */
+ *  asks, and what the account's registry holds of the workspace: null where it holds no such name. */
 const AgentSocketAdmissionSchema = v.object({
   userId: v.string(),
   sessionTokenHash: v.optional(v.string()),
   cliScopes: v.optional(v.array(v.picklist(ACCESS_TOKEN_SCOPES))),
   cliBearer: v.optional(v.object({ tokenHash: v.string(), generation: v.number() })),
-  hostedActorId: v.optional(v.string()),
+  workspace: v.nullable(v.object({ capabilityHash: v.nullable(v.string()) })),
 });
 
 export type AgentSocketAdmission = v.InferOutput<typeof AgentSocketAdmissionSchema>;
 
-/** The socket's request as its workspace's object takes it: every identity header written from the admission. */
-function admittedSocket(request: Request, admission: AgentSocketAdmission): Request {
+/** The socket's request as its workspace's object takes it: every identity header written from the admission, and the
+ *  hosted actor the socket is for. */
+function admittedSocket(request: Request, admission: AgentSocketAdmission, hostedActorId: string | undefined): Request {
   const headers = appendIdentityHeaders(request.headers, admission);
 
-  if (admission.hostedActorId !== undefined) headers.set(HOSTED_ACTOR_ID_HEADER, admission.hostedActorId);
+  if (hostedActorId !== undefined) headers.set(HOSTED_ACTOR_ID_HEADER, hostedActorId);
 
   return new Request(withoutCliAgentTicket(request), { headers });
 }
@@ -76,7 +79,9 @@ export function frontRoutes<B extends FrontRoutesEnv>(accountOf: (request: Reque
     // DO binding by slug, and this keeps every object but the workspace's unreachable.
     if (isForeignAgentNamespacePath(c.req.path)) return err(404, 'Not found');
 
-    if (extractOrchestratorAgentName(c.req.path) === null) return next();
+    const name = extractOrchestratorAgentName(c.req.path);
+
+    if (name === null) return next();
     const ticket = cliAgentTicketOf(c.req.raw);
 
     if (ticket instanceof Response) return ticket;
@@ -86,14 +91,23 @@ export function frontRoutes<B extends FrontRoutesEnv>(accountOf: (request: Reque
 
     // The account's object admits it before the workspace's object is reached, so a name the account does not hold
     // wakes nothing (workspace-ownership.ts). It is asked with the request's method and headers but no body, which the
-    // workspace's object still takes; a HEAD is asked as a GET, whose answer has the admission's body.
+    // workspace's object still takes; a HEAD is asked as a GET, whose answer has the admission's body. It is the one
+    // trip to that object: the claim and the hosted actor are asked of the workspace from here.
     const admitted = await accountNamed(c.env.UserDO, account.id).fetch(new Request(c.req.url, {
       method: c.req.method === 'HEAD' ? 'GET' : c.req.method, headers: c.req.raw.headers,
     }));
 
     if (!admitted.ok) return admitted;
+    const admission = v.parse(AgentSocketAdmissionSchema, await admitted.json());
+    const claimed = await claimAdmittedWorkspace(c.env, admission.userId, name, admission.workspace);
 
-    return (await routeAgentRequest(admittedSocket(c.req.raw, v.parse(AgentSocketAdmissionSchema, await admitted.json())), c.env)) ?? next();
+    if (Result.isFailure(claimed)) return err(claimed.failure.status, claimed.failure.error);
+    const hosted = hostedActorRoute(c.req.path);
+    const target = hosted === null ? null : await claimed.success.resolveHostedActorRoute(hosted.name);
+
+    if (target !== null && 'reason' in target) return Response.json(target, { status: ERROR_STATUS[target.reason] });
+
+    return (await routeAgentRequest(admittedSocket(c.req.raw, admission, target?.actorId), c.env)) ?? next();
   });
 
   return routes;

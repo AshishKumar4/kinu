@@ -7,16 +7,16 @@
 import { Hono, type Context } from 'hono';
 import { Effect, Result } from 'effect';
 import {
-  accountTheme, APP_ROUTES, DEFAULT_THEME, ERROR_STATUS, err, extractOrchestratorAgentName, hostedActorRoute, ownerCaller,
+  accountTheme, APP_ROUTES, DEFAULT_THEME, err, extractOrchestratorAgentName, ownerCaller,
   THEME_CONFIG_KEY, serveApp, type ObjectNamespace, type OwnerCapabilityEnv, type ThemeName, type UserCaller,
 } from '@kinu.run/core';
 import { settle, settleLogged, type KinuError } from '@kinu.run/core/obs';
 import { sessionRouteGate } from '../auth/request-gate';
 import { crossSiteRejection, sessionGate } from '../auth/session';
 import { authenticateCliAgentTicketRequest, type CliAgentTicketEnv } from '../auth/cli-agent-ticket';
-import { observeIdentity } from '../control-plane/index-feed';
-import { addressedWorkspace, ownedWorkspace } from '../api/workspace';
-import { claimOwnedWorkspace, type WorkspaceOwnershipEnv } from './workspace-ownership';
+import { observeIdentity, observeWorkspaceUse } from '../control-plane/index-feed';
+import { addressedWorkspace } from '../api/workspace';
+import { claimOwnedWorkspace, workspaceAdmissionOf, type WorkspaceOwnershipEnv } from './workspace-ownership';
 import { ROSTER_SOCKET_ROUTE, rosterSocket, type RosterSocketEnv } from './roster-socket';
 import { landingRoutes, type LandingEnv } from '../landing-route';
 import { appShell, type AgentSocketAdmission } from '../front-routes';
@@ -82,8 +82,9 @@ async function workspacePage(c: AccountPagesContext): Promise<Response> {
 
 /**
  * An agent socket's gate, asked by the Worker that passes the socket on: a CLI's connect ticket or the browser session,
- * the cross-site rule, the caller's claim on the workspace, then its hosted actor's route. The answer is who asks, which
- * the Worker writes over the socket's identity headers; a refusal is the Worker's answer too.
+ * the cross-site rule, then what the account's registry holds of the workspace. The answer is who asks and that
+ * admission: the Worker claims the workspace and finds its hosted actor (`front-routes.ts`), since this object may run
+ * an ocean from the workspace and the person both (production, 2026-12-29: 160 ms a call). A refusal is its answer too.
  */
 function admitAgentSocket(c: AccountPagesContext): Effect.Effect<Response, KinuError> {
   return Effect.gen(function* () {
@@ -95,22 +96,20 @@ function admitAgentSocket(c: AccountPagesContext): Effect.Effect<Response, KinuE
     const identity = cliAgentTicket === null ? yield* sessionGate(request, c.env, addressedWorkspace(request)) : (crossSiteRejection(request) ?? cliAgentTicket.identity);
 
     if (identity instanceof Response) return identity;
-    // After CSRF so cross-site requests never feed the index; workspaces are indexed only after the ownership check.
+    // After CSRF so cross-site requests never feed the index; workspaces are indexed only once the registry holds them.
     observeIdentity(c.env, identity, { retain: c.executionCtx });
     const name = extractOrchestratorAgentName(c.req.path);
 
     if (name === null) return err(404, 'Not found');
-    const owned = yield* Effect.promise(async () => ownedWorkspace(c, identity, name, request));
 
-    if (Result.isFailure(owned)) return owned.failure;
-    const hosted = hostedActorRoute(c.req.path);
-    const target = hosted === null ? null : yield* Effect.promise(async () => owned.success.agent.resolveHostedActorRoute(hosted.name));
+    const workspace = identity.workspace?.name === name
+      ? identity.workspace.admission
+      : yield* Effect.promise(async () => workspaceAdmissionOf(c.env, identity.userId, name));
 
-    if (target !== null && 'reason' in target) return Response.json(target, { status: ERROR_STATUS[target.reason] });
+    if (workspace !== null) observeWorkspaceUse(c.env, identity, name, { retain: c.executionCtx });
 
     const admission: AgentSocketAdmission = {
-      userId: identity.userId, sessionTokenHash: identity.sessionTokenHash, cliScopes: identity.cliScopes, cliBearer: identity.cliBearer,
-      hostedActorId: target?.actorId,
+      userId: identity.userId, sessionTokenHash: identity.sessionTokenHash, cliScopes: identity.cliScopes, cliBearer: identity.cliBearer, workspace,
     };
 
     return Response.json(admission);
