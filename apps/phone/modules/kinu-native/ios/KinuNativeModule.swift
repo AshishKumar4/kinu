@@ -16,7 +16,7 @@ public final class KinuNativeModule: Module {
       if #available(iOS 27.0, *) { true } else { false }
     }
 
-    AsyncFunction("startDictation") { @MainActor [self] (names: [String]) in
+    AsyncFunction("startDictation") { @MainActor [self] (names: [String]) async in
       guard #available(iOS 27.0, *) else { return }
       let dictation = (self.dictation as? Dictation) ?? Dictation()
       self.dictation = dictation
@@ -31,7 +31,7 @@ public final class KinuNativeModule: Module {
     }
 
     /// Opens a file on the phone in the system's own viewer: pictures, PDF, documents, sheets, sound, film.
-    AsyncFunction("lookAt") { @MainActor [self] (file: URL, title: String) in
+    AsyncFunction("lookAt") { @MainActor [self] (file: URL, title: String) async throws in
       guard let top = self.appContext?.utilities?.currentViewController() else { throw Exception(name: "NoScreen", description: "There is no screen to show this on.") }
       let shown = ShownFile(file: file, title: title)
       let viewer = QLPreviewController()
