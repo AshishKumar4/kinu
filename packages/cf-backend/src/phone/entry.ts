@@ -31,6 +31,8 @@ export { useSteerActions } from '@/hooks/use-steer-actions';
 
 export { useTurnAnnotations } from '@/hooks/use-turn-annotations';
 
+export { useWakeLastOpened, wakeAhead } from '@/hooks/use-wake-ahead';
+
 export { uploadAttachment, uploadHref, uploadOfPart } from '@/lib/attachments-api';
 
 

@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
-import { timeAgo, useWorkspaceRoster, workspaceDisplayTitle, type RosterEntry } from 'kinu';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { AppState, RefreshControl, ScrollView, View } from 'react-native';
+import { detachPromise, timeAgo, useWakeLastOpened, useWorkspaceRoster, wakeAhead, workspaceDisplayTitle, type RosterEntry } from 'kinu';
 import { Ears, useHead } from '~/look/Ears';
 import { Glass } from '~/look/Glass';
 import { Trouble } from '~/look/Page';
@@ -13,6 +13,9 @@ import { Text } from '~/look/Text';
 import { Tile } from '~/look/Tiles';
 import { WorkspaceTile } from '~/look/Tile';
 import { SPACE, usePalette } from '~/look/theme';
+
+/** A finger on a workspace readies it: by the time its chat is asked for, it is awake. */
+const waking = (name: string) => ({ onPressIn: () => { detachPromise(() => wakeAhead(name)); } });
 
 /** What a workspace is about now, in one line. */
 interface Line { readonly text: string; readonly ink: 'text2' | 'text3' | 'danger' }
@@ -45,7 +48,7 @@ export function WorkspaceRow({ entry, onOpen }: { entry: RosterEntry; onOpen: ()
   const title = workspaceDisplayTitle(entry);
 
   return (
-    <Press look="row" onPress={onOpen} testID={`workspace-${entry.name}`} accessibilityLabel={`${title}, ${working ? 'working' : 'ready'}, ${line.text}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: SPACE.edge, paddingVertical: 9 }}>
+    <Press look="row" onPress={onOpen} {...waking(entry.name)} testID={`workspace-${entry.name}`} accessibilityLabel={`${title}, ${working ? 'working' : 'ready'}, ${line.text}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: SPACE.edge, paddingVertical: 9 }}>
       <WorkspaceTile name={entry.name} title={title} logo={entry.logo} working={working} />
       <View style={{ flex: 1, gap: 1.5 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -64,7 +67,7 @@ function Waiting({ entry, onOpen }: { entry: RosterEntry; onOpen: () => void }) 
   const title = workspaceDisplayTitle(entry);
 
   return (
-    <Press onPress={onOpen} testID={`waiting-${entry.name}`} accessibilityLabel={`${title} waits on you`}
+    <Press onPress={onOpen} {...waking(entry.name)} testID={`waiting-${entry.name}`} accessibilityLabel={`${title} waits on you`}
       style={{ marginHorizontal: SPACE.edge - 4, padding: 14, gap: 12, borderRadius: 22, borderCurve: 'continuous', backgroundColor: palette.warningTint, flexDirection: 'row', alignItems: 'center' }}>
       <WorkspaceTile name={entry.name} title={title} logo={entry.logo} />
       <View style={{ flex: 1, gap: 2 }}><Text kind="row" numberOfLines={1}>{title}</Text><Text kind="quiet" ink="warning" numberOfLines={1}>{entry.decisions === 1 ? 'Waits on your answer' : `${String(entry.decisions)} things wait on you`}</Text></View>
@@ -82,7 +85,7 @@ function Assistant({ entry, onOpen }: { entry: RosterEntry; onOpen: () => void }
   const words = entry.decisions > 0 ? 'Waits on your answer' : now;
 
   return (
-    <Press onPress={onOpen} testID="assistant" accessibilityLabel={`${title}, your assistant. ${words}`} style={{ marginHorizontal: SPACE.edge - 4, padding: 15, borderRadius: 24, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: palette.surface }}>
+    <Press onPress={onOpen} {...waking(entry.name)} testID="assistant" accessibilityLabel={`${title}, your assistant. ${words}`} style={{ marginHorizontal: SPACE.edge - 4, padding: 15, borderRadius: 24, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: palette.surface }}>
       <WorkspaceTile name={entry.name} title={title} logo={entry.logo} size={46} working={working} />
       <View style={{ flex: 1, gap: 2 }}><Text kind="head" numberOfLines={1}>{title}</Text><Text kind="quiet" ink={entry.decisions > 0 ? 'warning' : 'text2'} numberOfLines={2}>{words}</Text></View>
       <Icon name="next" size={12} color={palette.text3} weight="bold" />
@@ -97,6 +100,14 @@ export function Home() {
   const { height: head } = useHead();
   const roster = useWorkspaceRoster();
   const [pulled, setPulled] = useState(false);
+  const last = useWakeLastOpened();
+
+  // The app is come back to far more often than it is started.
+  useFocusEffect(useCallback(() => {
+    const back = AppState.addEventListener('change', (state) => { if (state === 'active' && last !== undefined) detachPromise(() => wakeAhead(last)); });
+
+    return () => { back.remove(); };
+  }, [last]));
 
   const assistant = roster.entries.find(({ home }) => home === true);
 

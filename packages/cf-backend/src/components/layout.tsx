@@ -3,6 +3,7 @@ import { LimitBanner } from "@/components/limits/LimitBanner";
 import { SetupFinishBar } from "@/components/account/SetupFinishBar";
 import { LimitRefusalProvider } from "@/components/limits/LimitRefusal";
 import { Link, Outlet, useLocation, useMatch } from "react-router-dom";
+import { APP_ROUTES } from "@kinu.run/core";
 import { ListIcon } from "@phosphor-icons/react";
 import Sidebar from "./Sidebar";
 import { SidebarRail } from "./SidebarRail";
@@ -10,7 +11,7 @@ import { FeedbackButton } from "./FeedbackButton";
 import { KinuLogo } from "./ui/KinuLogo";
 import { NewWorkspaceIconButton } from "./workspaces/NewWorkspaceButton";
 import { WorkspaceRosterProvider } from "@/hooks/use-workspace-roster";
-import { WakeLastOpened } from "@/hooks/use-wake-ahead";
+import { useWakeLastOpened } from "@/hooks/use-wake-ahead";
 import { OwnerAlerts } from "@/hooks/use-owner-alerts";
 import { AgentsNavProvider, useAgentsNav } from "@/hooks/use-agents-nav";
 import { DESKTOP_QUERY } from "@/hooks/use-media-query";
@@ -21,6 +22,13 @@ import { Drawer } from "@/components/ui/Drawer";
 
 /** Opens the phone's menu drawer, for a page that draws its own top bar; null outside the shell. */
 const DrawerContext = createContext<(() => void) | null>(null);
+
+/** Under the roster's provider, which the layout itself stands above. */
+function WakeLastOpened() {
+  useWakeLastOpened(useMatch({ path: APP_ROUTES.workspace, end: false })?.params.agentId);
+
+  return null;
+}
 
 export function useLayoutDrawer(): (() => void) | null {
   return useContext(DrawerContext);
