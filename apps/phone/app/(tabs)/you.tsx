@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { account, countOf, lastValue, limits, useAsyncResource, type LimitReading } from 'kinu';
+import { account, APP_ROUTES, countOf, lastValue, limits, serverUrl, useAsyncResource, type LimitReading } from 'kinu';
 import { Bar } from '~/look/Bar';
 import { bytes, span } from '~/look/format';
 import { Group, Item, Page, Toggle, Trouble } from '~/look/Page';
@@ -70,6 +70,7 @@ export default function You() {
       <Group title="This app">
         <Toggle icon="bell" title="Tell me" about="When something waits on you or ends while Kinu is closed. The iPhone decides how often it looks." on={watching} busy={busy} onChange={(on) => { act(async () => { if (!(await setWatch(on))) throw new Error('Let Kinu send notices in the iPhone\u2019s Settings first.'); }); }} />
         <Item icon="look" title="Look" about="Colours and the size of words" onPress={() => { router.push('/you/look'); }} />
+        <Item icon="link" title="Everything else" about="The website's settings, signed in as you" onPress={() => { router.push({ pathname: '/shared', params: { url: serverUrl(APP_ROUTES.userSettings), title: 'Settings' } }); }} />
         <Item icon="update" iconColor={ready ? palette.accent : undefined} title="Updates" value={ready ? 'ready' : null} onPress={() => { router.push('/you/updates'); }} />
       </Group>
       <Group><Item icon="out" title="Sign out" danger onPress={() => { setLeaving(true); }} /></Group>

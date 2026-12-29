@@ -27,6 +27,8 @@ export interface ComposerProps {
   /** Drawn on top of the box: what the chat has to say, what waits on its person. */
   readonly above?: ReactNode;
   readonly plan?: boolean;
+  /** Absent where there is nobody yet to plan. */
+  readonly onPlan?: (plan: boolean) => void;
   readonly autoFocus?: boolean;
   readonly busy?: boolean;
 }
@@ -52,7 +54,7 @@ export function Composer(props: ComposerProps) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const [adding, setAdding] = useState(false);
-  const { draft, onDraft, attachments, onStop } = props;
+  const { draft, onDraft, attachments, onStop, onPlan } = props;
   const dictation = useDictation({ names: props.names, draft, onDraft });
   const empty = draft.trim() === '' && attachments.length === 0;
 
@@ -100,6 +102,11 @@ export function Composer(props: ComposerProps) {
                 <Icon name={icon} size={19} color={palette.accent} /><Text kind="label" ink="text2">{label}</Text>
               </Press>
             ))}
+            {onPlan !== undefined && (
+              <Press onPress={() => { setAdding(false); onPlan(props.plan !== true); }} accessibilityState={{ selected: props.plan === true }} accessibilityLabel="Plan first" style={{ flex: 1, height: 66, gap: 5, borderRadius: 18, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', backgroundColor: clear(props.plan === true ? palette.info : palette.text, props.plan === true ? 0.2 : 0.055) }}>
+                <Icon name="plan" size={19} color={palette.info} /><Text kind="label" ink="text2">Plan first</Text>
+              </Press>
+            )}
           </View>
         )}
       </Glass>

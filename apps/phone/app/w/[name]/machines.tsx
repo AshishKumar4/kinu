@@ -1,6 +1,7 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { lastValue, useAsyncResource, type ExecutorInfo } from 'kinu';
+import { lastValue, serverUrl, useAsyncResource, workspaceRoute, type ExecutorInfo } from 'kinu';
 import { bytes } from '~/look/format';
 import { Choices, Group, Item, Page, Trouble } from '~/look/Page';
 import { Button, useAct } from '~/look/Press';
@@ -23,7 +24,8 @@ function titleOf(machine: ExecutorInfo): string {
 
 export default function Machines() {
   const palette = usePalette();
-  const { rpc, executors } = useWorkspace();
+  const router = useRouter();
+  const { rpc, name, executors } = useWorkspace();
   const size = useAsyncResource(useCallback(() => rpc('getComputerSize', []), [rpc]));
   const sessions = useAsyncResource(useCallback(() => rpc('listComputerSessions', []), [rpc]));
   const [shown, setShown] = useState<ExecutorInfo | null>(null);
@@ -53,6 +55,7 @@ export default function Machines() {
           {(lastValue(sessions.resource) ?? []).map((session) => <Item key={session.id} icon="run" title={session.name} about={session.running ?? session.last?.command ?? null} value={session.needsInput ? 'asks' : session.running && 'running'} />)}
         </Group>
       )}
+      <Group note="On Kinu's own page, inside this app."><Item icon="link" title="Its screen and terminals" onPress={() => { router.push({ pathname: '/shared', params: { url: serverUrl(workspaceRoute(name)), title: 'Machines' } }); }} /></Group>
       <Sheet open={shown !== null} onClose={() => { setShown(null); }} title={shown === null ? undefined : titleOf(shown)}>
         {shown !== null && (
           <View style={{ paddingHorizontal: 20, paddingBottom: 14, gap: 10 }}>

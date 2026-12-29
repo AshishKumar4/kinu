@@ -11,9 +11,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as v from 'valibot';
 import { PHONE_FILES_PATH, PHONE_UPDATE_PATH, phoneFileKey, phoneUpdateKey, type PhoneUpdate } from '@kinu.run/core';
-import config from '../apps/phone/app.config';
 import native from '../apps/phone/native.json';
-import { shellNow } from '../apps/phone/scripts/shell';
 import { REPO_ROOT } from './repo-root';
 
 const app = join(REPO_ROOT, 'apps/phone');
@@ -44,7 +42,7 @@ function put(name: string, file: string, type: string) {
 
 if ((await $`git status --porcelain -- ${app}`.text()).trim() !== '') throw new Error('Commit the app first: what a phone runs must be found again.');
 
-if (native.shell !== await shellNow()) throw new Error('The native side changed since the app was installed. Install it from the Mac first (apps/phone/scripts/mac.sh phone).');
+if (native.shell !== (await $`bun scripts/shell.ts`.cwd(app).text()).trim()) throw new Error('The native side changed since the app was installed. Install it from the Mac first (apps/phone/scripts/mac.sh phone).');
 
 await $`bun run phone:flows`.cwd(REPO_ROOT);
 
@@ -62,6 +60,8 @@ const fileOf = (path: string, contentType: string, fileExtension: string) => {
 const launch = fileOf(ios.bundle, 'application/javascript', '.bundle');
 
 const assets = ios.assets.map(({ path, ext }) => fileOf(path, TYPES.get(ext) ?? 'application/octet-stream', `.${ext}`));
+
+const config = v.parse(v.looseObject({ name: v.string() }), await $`bunx expo config --json --type public`.cwd(app).json());
 
 const commit = (await $`git rev-parse --short HEAD`.text()).trim();
 

@@ -2,10 +2,10 @@
 /**
  * Releases this commit to https://kinu.run, from one machine.
  *
- *   bun run release              checks, builds, publishes, and proves the site serves it; a red proof puts the site back
+ *   bun run release              checks, builds, publishes, proves the site serves it and uses it; a red puts the site back
  *   bun run release --rollback   puts back the pair kinu.run served before
  *   bun run release --check      runs the checks alone
- *   bun run release --prove      proves what kinu.run serves now, and changes nothing
+ *   bun run release --prove      proves and uses what kinu.run serves now, and changes nothing of it
  *
  * One release is two Workers: `kinu` holds the app and its objects, `kinu-front` answers the page and serves its files.
  * One without the other blanks the app (2026-11-25), so both go up, and both go back, together. Each version's message on
@@ -238,6 +238,14 @@ async function prove({ app, front }: Pair): Promise<void> {
   console.log('  a signed-in person gets the app, with no error');
 }
 
+/** Uses kinu.run as people do, as the test accounts whose model plays a script: the website's flows, then the phone app's.
+ *  They spend no model money and leave no workspace behind. */
+function use(): void {
+  step(['bash', 'scripts/product-flows-tier.sh']);
+  step(['bun', 'install', '--cwd', join('apps', 'phone'), '--frozen-lockfile', '--ignore-scripts']);
+  step(['bun', 'run', 'phone:flows']);
+}
+
 async function release(): Promise<void> {
   check();
   const sha = read(['git', 'rev-parse', '--short=9', 'HEAD']);
@@ -252,6 +260,7 @@ async function release(): Promise<void> {
     const live: Pair = { app, front: deploy(['-c', join('dist', 'front', 'wrangler.json')], sha, replaces(before)) };
 
     await prove(live);
+    use();
     console.log(`\nReleased ${sha}: ${APP} ${live.app}, ${FRONT} ${live.front}. Undo with: bun run release --rollback`);
   } catch (cause) {
     putBack(before);
@@ -268,7 +277,10 @@ if (rest.length > 0 || (mode !== undefined && mode !== '--rollback' && mode !== 
 
 if (mode === undefined) await release();
 else if (mode === '--check') check();
-else if (mode === '--prove') await prove(servedPair());
+else if (mode === '--prove') {
+  await prove(servedPair());
+  use();
+}
 else {
   const before = replacedBy(servedVersion(APP));
 
