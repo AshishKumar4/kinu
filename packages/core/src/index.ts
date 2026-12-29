@@ -2436,6 +2436,8 @@ export {
 
 export { MODE_KEY, modeFor, PREFERS_LIGHT } from './utils/color-mode';
 
+export { MARK, MARK_TONES } from './web/mark';
+
 export {
   accountTheme, avatarGround, DEFAULT_THEME, ILLUSTRATION, REDACTION_FILL, terminalPalette, THEME_CONFIG_KEY, THEME_CSS, THEME_NAMES, THEME_TOKENS, themeNamed,
   type Mode, type TerminalPalette, type ThemeName,

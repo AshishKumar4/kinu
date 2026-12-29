@@ -1,27 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { timeAgo, useWorkspaceRoster, workspaceDisplayTitle, type RosterEntry } from 'kinu';
 import { Ears, useHead } from '~/look/Ears';
 import { Glass } from '~/look/Glass';
 import { Trouble } from '~/look/Page';
 import { BOX, useOverTabs } from '~/look/Foot';
 import { Icon } from '~/look/Icon';
+import { Mark } from '~/look/Mark';
 import { IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { Tile } from '~/look/Tiles';
 import { WorkspaceTile } from '~/look/Tile';
 import { SPACE, usePalette } from '~/look/theme';
-
-/** Kinu's mark: a square of silk, cut by one wave. */
-export function Fold({ size, color }: { size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityLabel="Kinu">
-      <Path fill={color} d="M2.5 13.25V8.1A5.6 5.6 0 0 1 8.1 2.5H15.9A5.6 5.6 0 0 1 21.5 8.1V13.25C20 12.93 18.81 12.17 17.57 11.34C15.96 10.25 14.26 9 12 9C9.74 9 8.04 10.25 6.43 11.34C5.19 12.17 4 12.93 2.5 13.25ZM2.5 14.87V15.9A5.6 5.6 0 0 0 8.1 21.5H15.9A5.6 5.6 0 0 0 21.5 15.9V14.87C19.52 14.53 18 13.56 16.68 12.66C15.04 11.55 13.74 10.6 12 10.6C10.26 10.6 8.96 11.55 7.32 12.66C6 13.56 4.48 14.53 2.5 14.87Z" />
-    </Svg>
-  );
-}
 
 /** What a workspace is about now, in one line. */
 interface Line { readonly text: string; readonly ink: 'text2' | 'text3' | 'danger' }
@@ -135,7 +126,7 @@ export function Home() {
         {roster.loading && roster.error === null && <Tile rows={6} />}
         {!roster.loading && roster.entries.length === 0 && <Text kind="body" ink="text2" style={{ paddingHorizontal: SPACE.edge }}>Say what you want done, and Kinu makes a workspace for it: its own files, its own computer, and agents that keep going when you leave.</Text>}
       </ScrollView>
-      <Ears left={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 }}><Fold size={21} color={palette.accent} /><Text kind="head" maxFontSizeMultiplier={1.15}>Kinu</Text></View>}
+      <Ears left={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 }}><Mark size={21} /><Text kind="head" maxFontSizeMultiplier={1.15}>Kinu</Text></View>}
         right={<IconButton name="search" label="Search workspaces" size={34} onPress={() => { router.push('/search'); }} />} />
       <Glass style={{ position: 'absolute', left: BOX.side, right: BOX.side, bottom: overTabs, borderRadius: BOX.radius, borderCurve: 'continuous' }}>
         <Press onPress={() => { router.push('/new'); }} testID="start" accessibilityLabel="Start something new" felt style={{ flexDirection: 'row', alignItems: 'center', gap: BOX.words, padding: BOX.inset }}>

@@ -2,30 +2,23 @@
 
 import { escapeHtml } from './http';
 import { MODE_BOOT } from '../utils/color-mode';
+import { MARK, MARK_TONES } from '../web/mark';
 import { DEFAULT_THEME, THEME_CSS, THEME_TOKENS } from '../web/theme';
 
-/**
- * The mark is the Fold: a rounded square of silk cut by one soft wave. Outlines on a 24-unit grid, filled, so a page
- * can hold any number of copies with no mask or id between them; `WAVE` is the band the cut removes.
- */
-const FOLD = 'M2.5 13.25V8.1A5.6 5.6 0 0 1 8.1 2.5H15.9A5.6 5.6 0 0 1 21.5 8.1V13.25C20 12.93 18.81 12.17 17.57 11.34C15.96 10.25 14.26 9 12 9C9.74 9 8.04 10.25 6.43 11.34C5.19 12.17 4 12.93 2.5 13.25ZM2.5 14.87V15.9A5.6 5.6 0 0 0 8.1 21.5H15.9A5.6 5.6 0 0 0 21.5 15.9V14.87C19.52 14.53 18 13.56 16.68 12.66C15.04 11.55 13.74 10.6 12 10.6C10.26 10.6 8.96 11.55 7.32 12.66C6 13.56 4.48 14.53 2.5 14.87Z';
-
-const WAVE = 'M2.5 13.25C4 12.93 5.19 12.17 6.43 11.34C8.04 10.25 9.74 9 12 9C14.26 9 15.96 10.25 17.57 11.34C18.81 12.17 20 12.93 21.5 13.25V14.87C19.52 14.53 18 13.56 16.68 12.66C15.04 11.55 13.74 10.6 12 10.6C10.26 10.6 8.96 11.55 7.32 12.66C6 13.56 4.48 14.53 2.5 14.87Z';
-
-/** Coloured by `currentColor`; the wave is a cut, so it shows the ground beneath. */
+/** Coloured from `currentColor`: the light and the shade of its silk are mixed from the one colour a page gives it. */
 export function mark(size: number): string {
-  return `<svg class="mark" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" aria-hidden="true"><path d="${FOLD}" fill="currentColor"/></svg>`;
+  return `<svg class="mark" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK.stem}" fill="color-mix(in srgb,currentColor 70%,#fff)"/><path d="${MARK.upper}" fill="currentColor"/><path d="${MARK.lower}" fill="color-mix(in srgb,currentColor 74%,#000)"/></svg>`;
 }
 
 function brand(): string {
   return `<a class="brand" href="/" aria-label="Kinu home">${mark(22)}<span>Kinu</span></a>`;
 }
 
-/** The favicon, in declared colours because a file has no cascade: the brass square, its wave in the dark ground. */
+/** The favicon, in declared colours because a file has no cascade: the mark on the dark ground. */
 export function markDocument(): string {
-  const { '--c-accent': brass, '--c-bg': ground } = THEME_TOKENS[DEFAULT_THEME].dark;
+  const { dark } = MARK_TONES;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${FOLD}${WAVE}" fill="${brass}"/><path d="${WAVE}" fill="${ground}"/></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="${THEME_TOKENS[DEFAULT_THEME].dark['--c-bg']}"/><g transform="translate(2.16 2.16) scale(.82)"><path d="${MARK.stem}" fill="${dark.stem}"/><path d="${MARK.upper}" fill="${dark.upper}"/><path d="${MARK.lower}" fill="${dark.lower}"/></g></svg>\n`;
 }
 
 /** Self-hosted latin subsets (OFL in `public/assets/fonts/`). */

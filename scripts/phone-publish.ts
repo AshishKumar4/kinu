@@ -40,13 +40,20 @@ function put(name: string, file: string, type: string) {
   return $`bunx wrangler r2 object put ${`${BUCKET}/${name}`} --file ${file} --content-type ${type} --remote`.cwd(backend).quiet();
 }
 
-if ((await $`git status --porcelain -- ${app}`.text()).trim() !== '') throw new Error('Commit the app first: what a phone runs must be found again.');
+/** What a phone runs must be found again, so it is a commit's own files, from the first check to the bundle. */
+async function committed(): Promise<void> {
+  if ((await $`git status --porcelain`.cwd(REPO_ROOT).text()).trim() !== '') throw new Error('Commit first: the app is built from this tree, and it holds changes no commit has.');
+}
+
+await committed();
 
 if (native.shell !== (await $`bun scripts/shell.ts`.cwd(app).text()).trim()) throw new Error('The native side changed since the app was installed. Install it from the Mac first (apps/phone/scripts/mac.sh phone).');
 
 await $`bun run phone:flows`.cwd(REPO_ROOT);
 
 await $`bunx expo export --platform ios --output-dir build/ios`.cwd(app).quiet();
+
+await committed();
 
 const { fileMetadata: { ios } } = v.parse(MetadataSchema, JSON.parse(readFileSync(resolve(out, 'metadata.json'), 'utf8')));
 
