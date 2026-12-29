@@ -2,7 +2,7 @@
 import { Hono, type ExecutionContext as HonoExecutionContext } from 'hono';
 import { getAgentByName } from 'agents';
 import type { OrchestratorAgent } from '../orchestrator';
-import { CLIENT_ERROR_ENDPOINT, healthResponse, REAL_CLOCK, serveApp } from '@kinu.run/core';
+import { CLIENT_ERROR_ENDPOINT, healthResponse, PHONE_FILES_PATH, PHONE_UPDATE_PATH, phoneFile, phoneUpdate, REAL_CLOCK, serveApp } from '@kinu.run/core';
 import { crossSiteRejection, requestIdentity } from '../auth/session';
 import { sessionRouteGate } from '../auth/request-gate';
 import { authApiRoutes } from '../auth/routes';
@@ -60,6 +60,11 @@ mount(cliRoutes);
 mount(deployRoutes);
 
 app.get('/api/health', async (c) => healthResponse(c.req.raw, c.env));
+
+// Public, as the site's own files are: the phone checks who signed them.
+app.get(PHONE_UPDATE_PATH, async (c) => phoneUpdate(c.env.RELEASES_BUCKET, c.req.raw.headers));
+
+app.get(`${PHONE_FILES_PATH}/:sha256`, async (c) => phoneFile(c.env.RELEASES_BUCKET, c.req.param('sha256')));
 
 mount(sharedPublicRoutes);
 

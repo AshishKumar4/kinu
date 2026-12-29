@@ -108,6 +108,18 @@ export class UserSessions {
     );
   }
 
+  /** Another session of the sign-in a live one holds; false when `from` is not live. */
+  async continueBrowserSession(caller: UserCaller, from: string, tokenHash: string, expiresAt: number): Promise<boolean> {
+    await this.host.requireTier(caller, 'auth_tokens.mint');
+    refuseSuspended(this.host.suspension());
+
+    return this.host.ctx.storage.sql.exec(
+      `INSERT INTO user_browser_sessions (token_hash, expires_at, email, display_name, provider, provider_sub, auth_time)
+       SELECT ?, ?, email, display_name, provider, provider_sub, auth_time FROM user_browser_sessions WHERE token_hash = ? AND expires_at > ? RETURNING token_hash`,
+      tokenHash, expiresAt, from, Date.now(),
+    ).toArray().length > 0;
+  }
+
   /** This cookie's session, or null when not live. Expired rows are deleted in the same
    * transaction as the read, so expiry needs no sweeper or alarm. */
   async verifyBrowserSession(caller: UserCaller, tokenHash: string): Promise<LiveBrowserSession | null> {

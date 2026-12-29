@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mac=${KINU_MAC:?name the Mac that builds the app, as ssh knows it}
-at='kinu-build/phone'
+at='kinu-build/apps/phone'
 device=${DEVICE:-Kinu}
 # The Mac's network drops requests: a step that fetches is tried again.
 remote='set -o pipefail; again() { for n in 1 2 3 4 5 6; do "$@" && return; sleep $((n * 5)); done; return 1; }; export PATH=$HOME/kinu-build/bun/bin:/opt/homebrew/bin:$PATH LANG=en_US.UTF-8 EXPO_NO_TELEMETRY=1 NODE_ENV=production; '
@@ -16,7 +16,8 @@ run() { ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o S
 
 sync() {
   bunx expo prebuild --platform ios --no-install --clean >/dev/null
-  run "mkdir -p $at"
+  # The scanner every install runs through stands where the app's bunfig.toml looks for it.
+  run "mkdir -p $at kinu-build/scripts" && scp -q ../../scripts/security-scanner.bundle.js "$mac:kinu-build/scripts/"
   rsync -az --delete --partial --exclude node_modules --exclude ios/Pods --exclude ios/Podfile.lock --exclude ios/build --exclude .expo --exclude build/types ./ "$mac:$at/"
   run "cd $at && again bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -1 && cd ios && again pod install 2>&1 | tail -6"
 }
@@ -47,6 +48,7 @@ phone)
   [ -n "$phone" ] || { echo 'The Mac knows no iPhone.'; exit 1; }
   build "-destination 'id=$phone' -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
   run "xcrun devicectl device install app --device $phone kinu-build/derived/Build/Products/Release-iphoneos/Kinu.app >/dev/null && xcrun devicectl device process launch --terminate-existing --device $phone run.kinu.app >/dev/null && echo 'Installed and started.'"
+  bun scripts/shell.ts keep
   ;;
 *) sed -n '2,8p' "$0"; exit 2 ;;
 esac

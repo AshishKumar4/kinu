@@ -935,12 +935,18 @@ export class UserDO extends Agent<Env> {
   }
 
   registerBrowserSession(caller: UserCaller, tokenHash: string, expiresAt: number, identity: BrowserSessionIdentity & { credentialGeneration?: number }): Promise<void> {
-    // A sign-in while its deletion runs would open an account about to be gone.
-    if (this.ctx.storage.kv.get(ACCOUNT_DELETING_KEY) !== undefined) {
-      return settle(Effect.fail(new KinuError('unavailable', 'This account is being deleted. Sign in again once it is gone, in a minute or two.')));
-    }
+    return this.signingIn(() => this.sessions.registerBrowserSession(caller, tokenHash, expiresAt, identity));
+  }
 
-    return this.sessions.registerBrowserSession(caller, tokenHash, expiresAt, identity);
+  continueBrowserSession(caller: UserCaller, from: string, tokenHash: string, expiresAt: number): Promise<boolean> {
+    return this.signingIn(() => this.sessions.continueBrowserSession(caller, from, tokenHash, expiresAt));
+  }
+
+  /** A sign-in while its deletion runs would open an account about to be gone. */
+  private signingIn<Made>(make: () => Promise<Made>): Promise<Made> {
+    if (this.ctx.storage.kv.get(ACCOUNT_DELETING_KEY) === undefined) return make();
+
+    return settle(Effect.fail(new KinuError('unavailable', 'This account is being deleted. Sign in again once it is gone, in a minute or two.')));
   }
 
   /** The cookie's session, and with it, when the request names a workspace, its admission: one read for both. */

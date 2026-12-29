@@ -215,6 +215,28 @@ export function createSession<Id>(env: AuthStoreEnv<Id>, profile: OAuthProfile, 
   }));
 }
 
+/** What makes a session from a session: the accounts' objects. */
+export interface ContinuingEnv<Id = DurableObjectId> extends AuthStoreEnv<Id> {
+  UserDO: ObjectNamespace<Id, SessionAuthority & Pick<UserDO, 'continueBrowserSession'>>;
+}
+
+/**
+ * A session of its own for another app of the same person, from the live one they approved it in: the same sign-in, so
+ * the same proof of who they are and when; its own token and end, so either is signed out alone. Null when that session
+ * ended meanwhile.
+ */
+export function continueSession<Id>(env: ContinuingEnv<Id>, userId: string, from: string): Promise<Omit<BrowserSession, 'identity'> | null> {
+  return settle(Effect.gen(function* () {
+    const issuedAt = Date.now();
+    const token = `ps_${userId}_${randomToken(48)}`;
+    const expiresAt = issuedAt + SESSION_TTL_MS;
+    const caller = yield* Effect.promise(async () => ownerCaller(env));
+    const made = yield* Effect.promise(async () => accountNamed(env.UserDO, userId).continueBrowserSession(caller, from, sha256Hex(token), expiresAt));
+
+    return made ? { token, issuedAt, expiresAt } : null;
+  }));
+}
+
 /** A session that cannot be checked is not an invalid one: answering 401 during an outage would sign
  *  everyone out into a sign-in that also fails. Raised only at the store boundaries. */
 export class SessionAuthorityUnavailableError extends Data.TaggedError('SessionAuthorityUnavailableError')<{ readonly message: string; readonly cause?: unknown }> {

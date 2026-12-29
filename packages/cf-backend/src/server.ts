@@ -24,6 +24,7 @@ import { AGENT_BUNDLE_DIRECTORY } from "./agent-facets";
 import { mcpAgentResolver, mcpRoutes } from "./mcp-server";
 import { cliPageRoutes } from "./cli/routes";
 import { deployCallbackRoutes } from "./deploy/routes";
+import { appSignInRoutes } from "./auth/app-sign-in";
 import { authPageRoutes } from "./auth/routes";
 import { pcRoutes } from "./pc-routes";
 import { opsRoutes } from "./ops-routes";
@@ -228,6 +229,8 @@ mount(opsRoutes);
 worker.use(CONTROL_PLANE_UI_ROUTE, controlPlaneAccess);
 
 mount(authPageRoutes);
+
+mount(appSignInRoutes);
 
 mount(cliPageRoutes);
 
