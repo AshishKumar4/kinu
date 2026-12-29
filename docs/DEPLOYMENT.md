@@ -507,8 +507,9 @@ A push to `main` or `next-rc` is of a commit kinu.run serves, or runs the releas
 `apps/phone` is an Expo app with its own packages and lock. It uses the website's own hooks and typed calls, bundled by `bun run phone:bundle` from `packages/cf-backend/src/phone/entry.ts`. Two things reach the phone, by two paths:
 
 ```bash
-KINU_MAC=<ssh name> bash apps/phone/scripts/mac.sh phone   # the shell: built on a Mac, installed on the iPhone it can reach
-bun run phone:publish "what changed"                       # everything it shows and does: over the air, no Mac
+KINU_MAC=<ssh name> bash apps/phone/scripts/mac.sh phone     # the shell: built and signed on a Mac
+KINU_MAC=<ssh name> bash apps/phone/scripts/mac.sh install   # that build, put on the iPhone the Mac can reach
+bun run phone:publish "what changed"                         # everything it shows and does: over the air, no Mac
 ```
 
 - **An update** is signed with a key that stays on the publishing machine, stored in the `kinu-releases` bucket, and served by `/api/app/update`. `phone:publish` runs the app's flow first and then asks kinu.run for the update as a phone would.

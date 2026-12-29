@@ -4,7 +4,8 @@
 #   mac.sh prepare             once: Bun and CocoaPods on the Mac
 #   mac.sh sync                copy the sources, install the packages and pods
 #   mac.sh simulator           build for the simulator, start it there, save a picture to build/simulator.png
-#   mac.sh phone               sign with the owner's Apple account and install on the iPhone the Mac can reach
+#   mac.sh phone               build for the iPhone, signed with the owner's Apple account
+#   mac.sh install             put that build on the iPhone the Mac can reach, and start it
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mac=${KINU_MAC:?name the Mac that builds the app, as ssh knows it}
@@ -43,12 +44,15 @@ simulator)
 phone)
   sync
   team=$(run 'security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject' | sed -n 's/.*OU *= *\([A-Z0-9]*\).*/\1/p')
-  phone=$(run 'xcrun devicectl list devices --hide-headers 2>/dev/null' | grep physical | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
   [ -n "$team" ] || { echo 'No signing certificate on the Mac: Xcode > Settings > Accounts > Manage Certificates'; exit 1; }
-  [ -n "$phone" ] || { echo 'The Mac knows no iPhone.'; exit 1; }
-  build "-destination 'id=$phone' -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
+  build "-destination 'generic/platform=iOS' -allowProvisioningUpdates DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
+  echo 'Built for the iPhone.'
+  ;;
+install)
+  phone=$(run 'xcrun devicectl list devices --hide-headers 2>/dev/null' | grep physical | grep -v unavailable | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+  [ -n "$phone" ] || { echo 'The Mac reaches no iPhone: unlock it, on the same Wi-Fi.'; exit 1; }
   run "xcrun devicectl device install app --device $phone kinu-build/derived/Build/Products/Release-iphoneos/Kinu.app >/dev/null && xcrun devicectl device process launch --terminate-existing --device $phone run.kinu.app >/dev/null && echo 'Installed and started.'"
   bun scripts/shell.ts keep
   ;;
-*) sed -n '2,8p' "$0"; exit 2 ;;
+*) sed -n '2,9p' "$0"; exit 2 ;;
 esac
