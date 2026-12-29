@@ -41,7 +41,7 @@
     "phone:setup": "bun install --cwd apps/phone --frozen-lockfile --ignore-scripts && bun run phone:bundle",
     "phone:bundle": "bun scripts/phone-bundle.ts && tsrs -p packages/cf-backend/tsconfig.phone.json",
     "phone:flows": "bun run phone:bundle && tsrs --noEmit -p apps/phone && bun scripts/phone-flows.ts",
-    "e2e": "bun run release --prove && bun run gate:first-run && bun run gate:infra",
+    "e2e": "bun run release --prove && bun run gate:infra",
     "phone:publish": "bun scripts/phone-publish.ts",
     "dev": "bun run --cwd packages/cf-backend start",
     "cli": "bun run packages/cli/bin/cli.ts",

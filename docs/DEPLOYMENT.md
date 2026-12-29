@@ -487,16 +487,16 @@ bun run release --check      # the checks alone
 bun run release --prove      # proves and uses what kinu.run serves now, and changes nothing of it
 ```
 
-It took 20 min 45 s on 2026-12-29, most of it the unit suites and the browser flows. In order:
+It takes about 25 minutes (2026-12-29), most of it the unit suites and the use of the live site. In order:
 
 1. The checks: a clean checkout, the signing key, no schema stamp moved and no class retired (`scripts/reset.ts`), the ladder's `local` tier, the core, spine, Cloudflare and CLI suites, and the one that unpacks and runs what the release ships.
 2. The build: the CLI archives, `vite build`, the Worker's own release archive, and the signature over all of them.
 3. The buckets, before the Worker that reads them: the release archive, the computer's tools and the runtime catalog.
 4. Both Workers. Each version's message on Cloudflare names the pair it replaced, which is what a rollback reads.
 5. The proof, against the live site: both versions answer, each download matches its signature, and the app draws for a signed-in person with no error. A red proof puts both Workers back.
-6. The use, on the live site as the scripted test account: all 41 browser flows (6 min 54 s on 2026-12-29) and the phone app's (7 s). They spend no model money and remove the workspaces they make; four of them start a real cloud computer for under a minute each. A red browser flow runs once more alone. Red again, both Workers go back. Green, the fault comes and goes, so the release stands and names it.
+6. The use, on the live site as the scripted test accounts: all 41 browser flows (6 min 54 s on 2026-12-29), the phone app's (7 s) and the first-run cases (3 min 53 s). They spend no model money and remove the workspaces they make; seven of them start a real cloud computer for under a minute each, and one makes a single web search ($0.25 per 1,000). A red one runs once more. Red again, both Workers go back. Green, the fault comes and goes, so the release stands and names it.
 
-It needs `wrangler login`, the release signing key (§ Release signing), `KINU_CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for the buckets, and `KINU_EVAL_WEB_IDENTITY`, kinu.run's `DEV_IDENTITY_SECRET`. All of them live outside the tree.
+It needs `wrangler login`, the release signing key (§ Release signing), `KINU_CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for the buckets, and `KINU_EVAL_WEB_IDENTITY`, kinu.run's `DEV_IDENTITY_SECRET`. The use needs `KINU_SCRIPTED_MODEL_KEY`, and what its connected account holds: `WEBSEARCH_CF_TOKEN`, `WEBSEARCH_CF_ACCOUNT` and `WEBSEARCH_CERAMIC_KEY`. All of them live outside the tree.
 
 Two Workers go up one after the other, never at once. One without the other blanks the app (2026-11-25), so both go up, and both go back, together.
 

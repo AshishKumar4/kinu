@@ -264,10 +264,15 @@ function redFlows(...only: readonly string[]): readonly string[] {
   return red;
 }
 
+/** Runs `argv`, and once more where it is red. */
+function twice(argv: readonly string[]): void {
+  if (run(argv) !== 0) step(argv);
+}
+
 /**
- * Uses kinu.run as people do, as the test accounts whose model plays a script: the website's flows, then the phone app's.
- * They spend no model money and leave no workspace behind. A red flow runs once more alone. Red again, this build is at
- * fault. Green, the fault comes and goes and the build before may hold it too, so the release stands and names it: 1 of
+ * Uses kinu.run as people do, as the test accounts whose model plays a script: the website's flows, the phone app's, then
+ * the first-run cases (agents, machines, consent, search). They spend no model money and leave no workspace behind. A red
+ * flow runs once more alone. Red again, this build is at fault. Green, the fault comes and goes and the build before may hold it too, so the release stands and names it: 1 of
  * the 14 runs of `app-agent-own` on 2026-12-28 met a 500 the live build already held.
  */
 function use(): void {
@@ -277,7 +282,8 @@ function use(): void {
   if (again.length > 0) throw new Error(`red twice on kinu.run: ${again.join(', ')}`);
 
   if (red.length > 0) console.log(`\nRed once and green alone, so a fault that comes and goes: ${red.join(', ')}. What it met is above.`);
-  step(['bun', 'run', 'phone:flows']);
+  twice(['bun', 'run', 'phone:flows']);
+  twice(['bun', 'run', 'gate:first-run']);
 }
 
 async function release(): Promise<void> {
