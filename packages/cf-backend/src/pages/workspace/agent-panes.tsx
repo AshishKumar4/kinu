@@ -223,7 +223,7 @@ function SubagentChatColumn({
         : undefined}
       empty={
         <div className="flex h-full flex-col items-center justify-center text-center">
-          <KinuMark size={30} className="mb-3 p-accent opacity-60" />
+          <KinuMark size={30} className="mb-3 opacity-60" />
           <p className="t-body p-text-3">This agent's conversation starts here.</p>
         </div>
       }

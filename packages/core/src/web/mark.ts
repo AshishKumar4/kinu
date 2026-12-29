@@ -1,9 +1,13 @@
 /**
- * Kinu's mark, the Fold: a rounded square of silk cut by one soft wave. Filled outlines on a 24-unit grid, so a page can
- * hold any number of copies with no mask or id between them; the site, its tab, the computer's desktop and the phone app
- * all draw these.
+ * Kinu's mark: a silk moth from the side as it opens its wings, three leaves of silk from one point, on a 100-unit grid.
+ * The site, its tab, the computer's desktop and the phone app all draw these. Each leaf's silk runs `from` its tip `to`
+ * its root, in even steps.
  */
-export const MARK = 'M2.5 13.25V8.1A5.6 5.6 0 0 1 8.1 2.5H15.9A5.6 5.6 0 0 1 21.5 8.1V13.25C20 12.93 18.81 12.17 17.57 11.34C15.96 10.25 14.26 9 12 9C9.74 9 8.04 10.25 6.43 11.34C5.19 12.17 4 12.93 2.5 13.25ZM2.5 14.87V15.9A5.6 5.6 0 0 0 8.1 21.5H15.9A5.6 5.6 0 0 0 21.5 15.9V14.87C19.52 14.53 18 13.56 16.68 12.66C15.04 11.55 13.74 10.6 12 10.6C10.26 10.6 8.96 11.55 7.32 12.66C6 13.56 4.48 14.53 2.5 14.87Z';
-
-/** The band the cut removes. */
-export const MARK_WAVE = 'M2.5 13.25C4 12.93 5.19 12.17 6.43 11.34C8.04 10.25 9.74 9 12 9C14.26 9 15.96 10.25 17.57 11.34C18.81 12.17 20 12.93 21.5 13.25V14.87C19.52 14.53 18 13.56 16.68 12.66C15.04 11.55 13.74 10.6 12 10.6C10.26 10.6 8.96 11.55 7.32 12.66C6 13.56 4.48 14.53 2.5 14.87Z';
+export const MARK = [
+  // The far wing, in shade.
+  { d: 'M15.6 74.2C3.1 52.5 6.4 24.2 26.5 8.6C33.6 3.4 41.8 6.4 43.1 14.9C44 20.5 44 26.4 42.9 32.5C30.3 43.3 21.2 57.5 15.6 74.2Z', from: [36.8, 9], to: [17.3, 74.2], silk: ['#B587C6', '#5E57B4'] },
+  // The near wing, in the light.
+  { d: 'M19.9 78.1C26.6 47.7 48.1 22.5 77.7 14.7C86.8 12.3 93.3 18.3 91.4 27.5C85.1 56.8 54.9 77.3 19.9 78.1Z', from: [86.8, 15.5], to: [21.6, 78.6], silk: ['#FFE3CF', '#F3B49E', '#B587C6'] },
+  // The small wing under it.
+  { d: 'M22.3 83.1C40.7 82.5 56 78.6 69 71.4C76.4 71.6 80.7 77.5 78.1 84C72.7 96.4 43.3 98.6 22.3 83.1Z', from: [80.3, 76.4], to: [22.7, 85.1], silk: ['#F3B49E', '#B587C6', '#5E57B4'] },
+] as const;

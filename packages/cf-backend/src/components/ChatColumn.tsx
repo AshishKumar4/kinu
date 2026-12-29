@@ -66,7 +66,7 @@ export function EmptyConversation({ mission }: { mission: string }) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <KinuMark size={34} className="mb-4 p-accent opacity-70" />
+      <KinuMark size={34} className="mb-4 opacity-70" />
       {brief && (
         <>
           <p className="t-label">Mission</p>

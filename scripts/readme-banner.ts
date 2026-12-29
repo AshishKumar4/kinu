@@ -39,7 +39,6 @@ ${face('Fragment Mono', 'fragmentmono-latin.woff2', '400')}
 html,body{margin:0;width:${String(WIDTH)}px;height:${String(HEIGHT)}px;background:${tokens['--c-bg']};color:${tokens['--c-text']}}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;position:relative}
 .lockup{display:flex;align-items:center;gap:30px;font:500 112px/1 "Schibsted Grotesk";letter-spacing:-.01em}
-.lockup .mark{color:${tokens['--c-accent']}}
 .tagline{display:flex;align-items:center;gap:22px;font:400 19px "Fragment Mono";letter-spacing:.26em;color:${tokens['--c-text-3']}}
 .tagline::before,.tagline::after{content:"";width:58px;height:1px;background:${tokens['--c-border-strong']}}
 .corner{position:absolute;width:36px;height:36px;border:2px solid ${tokens['--c-border-strong']}}

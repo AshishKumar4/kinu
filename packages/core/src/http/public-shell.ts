@@ -2,23 +2,28 @@
 
 import { escapeHtml } from './http';
 import { MODE_BOOT } from '../utils/color-mode';
-import { MARK, MARK_WAVE } from '../web/mark';
-import { DEFAULT_THEME, THEME_CSS, THEME_TOKENS } from '../web/theme';
+import { MARK } from '../web/mark';
+import { THEME_CSS } from '../web/theme';
 
-/** Coloured by `currentColor`; the wave is a cut, so it shows the ground beneath. */
+/** The mark as a file of its own: a leaf's silk is a gradient, which a page would have to name once for every copy. */
+export function markDocument(): string {
+  const leaves = MARK.map(({ d, from, to, silk }, at) => {
+    const stops = silk.map((colour, step) => `<stop offset="${String(step / (silk.length - 1))}" stop-color="${colour}"/>`).join('');
+
+    return `<linearGradient id="${String(at)}" gradientUnits="userSpaceOnUse" x1="${String(from[0])}" y1="${String(from[1])}" x2="${String(to[0])}" y2="${String(to[1])}">${stops}</linearGradient><path d="${d}" fill="url(#${String(at)})"/>`;
+  }).join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${leaves}</svg>\n`;
+}
+
+const MARK_SOURCE = `data:image/svg+xml,${encodeURIComponent(markDocument().trim())}`;
+
 export function mark(size: number): string {
-  return `<svg class="mark" width="${String(size)}" height="${String(size)}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK}" fill="currentColor"/></svg>`;
+  return `<img class="mark" width="${String(size)}" height="${String(size)}" alt="" src="${MARK_SOURCE}">`;
 }
 
 function brand(): string {
   return `<a class="brand" href="/" aria-label="Kinu home">${mark(22)}<span>Kinu</span></a>`;
-}
-
-/** The favicon, in declared colours because a file has no cascade: the brass square, its wave in the dark ground. */
-export function markDocument(): string {
-  const { '--c-accent': brass, '--c-bg': ground } = THEME_TOKENS[DEFAULT_THEME].dark;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${MARK}${MARK_WAVE}" fill="${brass}"/><path d="${MARK_WAVE}" fill="${ground}"/></svg>\n`;
 }
 
 /** Self-hosted latin subsets (OFL in `public/assets/fonts/`). */
@@ -60,7 +65,7 @@ display:flex;align-items:center;justify-content:space-between;gap:24px}
 .brand{display:inline-flex;align-items:center;gap:9px;font-family:var(--font-ui);
 font-size:19px;font-weight:500;color:var(--c-text)}
 .brand:hover{color:var(--c-text)}
-.brand .mark{color:var(--c-accent);flex:none}
+.brand .mark{flex:none}
 .brand .kana,.kana{font-family:var(--font-mono);font-size:10px;letter-spacing:.2em;
 color:var(--c-text-3)}
 .nav{display:flex;align-items:center;gap:18px;font-family:var(--font-mono);
@@ -189,7 +194,6 @@ border-top:var(--rule);background:var(--c-sidebar);color:var(--c-text-3);font-si
 footer nav{display:flex;gap:18px}
 footer a:hover{color:var(--c-text)}
 .lockup{display:inline-flex;align-items:center;gap:8px;color:var(--c-text-2)}
-.lockup .mark{color:var(--c-accent)}
 
 @media (max-width:880px){
 .page{border-inline:0}
