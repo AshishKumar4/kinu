@@ -13,13 +13,14 @@ import {
   type ReactNode,
 } from "react";
 
-import { rosterBucket, rosterMatches, AccountForegroundFrameSchema, AccountMemoryFrameSchema, RosterFrameSchema, type RosterCounts, type RosterEntry, type RosterFrame, type RosterPage, type WorkspaceEntry, rosterComesBefore } from "@kinu.run/core";
+import { rosterBucket, rosterMatches, AccountForegroundFrameSchema, AccountMemoryFrameSchema, RosterFrameSchema, RosterPageSchema, type RosterCounts, type RosterEntry, type RosterFrame, type RosterPage, type WorkspaceEntry, rosterComesBefore } from "@kinu.run/core";
 import type { AccountMemoryProposal, ForegroundReport } from "@kinu.run/core";
 import {
   decideAccountMemory, getAccountMemory, listWorkspaces, registerWorkspace, ROSTER_SOCKET_ROUTE,
   type KeptImportFact, type RosterFilterBucket,
 } from "@/lib/user-api";
 import { ApiError } from "@/lib/http";
+import { keep, kept } from "@/lib/kept";
 import { socketUrl } from "@kinu.run/core/utils/client-address";
 import { detach, diagnostics, renderThrownChain, settle, settleSync, tolerate } from "@kinu.run/core/obs";
 
@@ -124,20 +125,32 @@ interface PagesState {
 
 const EMPTY_PAGES: PagesState = { filter: null, entries: [], total: 0, counts: NO_COUNTS, nextCursor: null };
 
-/** A frame that lands during a read is applied again over its answer, which may predate it. */
-function useRosterPages(filter: RosterFilter | null, subscribe: WorkspaceRosterValue["subscribe"], epoch: number) {
-  const [state, setState] = useState<PagesState>(EMPTY_PAGES);
+const ALL: RosterFilter = {};
+
+/** Where this client keeps the whole roster as it last read it (`lib/kept.ts`). */
+const WHOLE_ROSTER = ["roster"] as const;
+
+function keptPages(at: readonly string[] | null, filter: RosterFilter): PagesState {
+  const page = at === null ? undefined : kept(at, RosterPageSchema);
+
+  return page === undefined ? EMPTY_PAGES : { filter, ...page };
+}
+
+/** A frame that lands during a read is applied again over its answer, which may predate it. `keptAt`: where this client
+ *  keeps the pages, shown until the first read answers. */
+function useRosterPages(filter: RosterFilter | null, subscribe: WorkspaceRosterValue["subscribe"], epoch: number, keptAt: readonly string[] | null = null) {
+  const active = filter !== null;
+  const bucket = filter?.bucket;
+  const q = filter?.q;
+  const stable = useMemo<RosterFilter>(() => ({ bucket, q }), [bucket, q]);
+  const [state, setState] = useState<PagesState>(() => keptPages(keptAt, stable));
   const [error, setError] = useState<string | null>(null);
   /** A retired read counts until its reply is consumed. */
   const [reading, setReading] = useState(0);
   /** Bumped by every read and every local edit, so an older reply never publishes over either. */
   const generation = useRef(0);
   const framesDuringRead = useRef<RosterFrame[]>([]);
-  const loaded = useRef(0);
-  const active = filter !== null;
-  const bucket = filter?.bucket;
-  const q = filter?.q;
-  const stable = useMemo<RosterFilter>(() => ({ bucket, q }), [bucket, q]);
+  const loaded = useRef(state.entries.length);
 
   const publish = useCallback((current: number, answer: RosterPage, merge: (answer: RosterPage) => PagesState): void => {
     if (current !== generation.current) return;
@@ -154,7 +167,9 @@ function useRosterPages(filter: RosterFilter | null, subscribe: WorkspaceRosterV
     loaded.current = entries.length;
     setState({ ...merged, entries, total, counts });
     setError(null);
-  }, [stable]);
+
+    if (keptAt !== null) keep(keptAt, JSON.stringify({ entries, total, counts, nextCursor: merged.nextCursor }));
+  }, [stable, keptAt]);
 
   const read = useCallback((cursor: string | null, limit: number, merge: (answer: RosterPage) => PagesState): void => {
     const current = ++generation.current;
@@ -246,8 +261,6 @@ function sessionRefused(): Effect.Effect<boolean> {
   });
 }
 
-const ALL: RosterFilter = {};
-
 export function WorkspaceRosterProvider({ children, live = openRosterSocket }: { readonly children: ReactNode; readonly live?: RosterLive }) {
   const listeners = useRef(new Set<FrameListener>());
   const [epoch, setEpoch] = useState(0);
@@ -294,7 +307,7 @@ export function WorkspaceRosterProvider({ children, live = openRosterSocket }: {
     return () => { listeners.current.delete(listener); };
   }, []);
 
-  const { pages, reload: refresh, edit, pending } = useRosterPages(ALL, subscribe, epoch);
+  const { pages, reload: refresh, edit, pending } = useRosterPages(ALL, subscribe, epoch, WHOLE_ROSTER);
 
   // The chats connecting now (`useRosterYield`), and the connect that waits for them.
   const holds = useRef(0);

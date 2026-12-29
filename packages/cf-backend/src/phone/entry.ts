@@ -5,6 +5,8 @@
 
 export { ApiError, posted, refusal, request, respond } from '@/lib/http';
 
+export { keepOn } from '@/lib/kept';
+
 export { nameServer, serverHeaders, serverUrl } from '@kinu.run/core/utils/server-address';
 
 export { useChatOwner, type SendAdmission } from '@/hooks/use-chat-owner';

@@ -30,7 +30,8 @@ import {
   createLiveRefreshAdmission, formatWorkspaceError, loadWorkspaceSnapshot, readFailureText, refreshLiveResource,
   SNAPSHOT_SEEDED_SOURCES, type ErrorSource, type LiveRefreshAdmission, type LiveRefreshSource,
 } from "@kinu.run/core";
-import { PlanReviewSchema } from "@kinu.run/core";
+import { PlanReviewSchema, PositionCursorSchema, UIMessageSchema } from "@kinu.run/core";
+import { keep, kept } from "@/lib/kept";
 import { useRosterYield } from "@/hooks/use-workspace-roster";
 
 /** `stdout`/`stderr` are clipped by the server; `*_len` are the stored lengths, so the pane
@@ -76,6 +77,18 @@ const REVISITED_CHATS = 8;
 
 const revisited = new Map<string, UIMessage[]>();
 
+/** The last window the room sent a chat, as the client's own store keeps it (`lib/kept.ts`): the frame it came in. */
+const KeptWindowSchema = v.object({ messages: v.pipe(v.array(UIMessageSchema), v.minLength(1)), older: v.optional(v.nullable(PositionCursorSchema)) });
+
+const windowPath = ({ workspace, subagent }: KinuActorAddress): readonly string[] => ["chats", workspace, ...(subagent?.split("/") ?? [])];
+
+/** What a chat showed last: in this page, else on this device. */
+function lastWindow(address: KinuActorAddress, actorKey: string): v.InferOutput<typeof KeptWindowSchema> | undefined {
+  const messages = revisited.get(actorKey);
+
+  return messages === undefined ? kept(windowPath(address), KeptWindowSchema) : { messages };
+}
+
 /** Hoisted, so a chat with no stamped rows keeps one map across renders. */
 const NO_AMENDED: ReadonlyMap<string, UIMessage> = new Map();
 
@@ -87,6 +100,11 @@ function keepRevisited(actorKey: string, messages: UIMessage[]): void {
     if (revisited.size <= REVISITED_CHATS) break;
     revisited.delete(oldest);
   }
+}
+
+/** Where a window's scroll-back reads on from; null for one that does not say. */
+function edgeOf(window: { readonly messages?: readonly { readonly id: string }[] | undefined; readonly older?: SeedEdge["older"] | undefined } | undefined): SeedEdge | null {
+  return window?.older === undefined ? null : { from: window.messages?.[0]?.id ?? null, older: window.older };
 }
 
 /** A turn's wait on its provider as the composer counts it down: `untilMs` is this browser's clock, and `retry` which
@@ -188,16 +206,16 @@ export function useChatOwner(target: KinuActorAddress, extension: RefObject<Work
    *  socket close; the notice itself ends at `untilMs`, the wait's end on this browser's clock. */
   const [providerWait, setProviderWait] = useState<ProviderWaitShown | null>(null);
   const [activePlan, setActivePlan] = useState<PlanReview | null>(null);
-  // What this chat showed when it was last open in this page, drawn until its connect frame lands.
-  const [lastShown] = useState(() => revisited.get(actorKey));
+  // What this chat showed when it was last open here, drawn until its connect frame lands.
+  const [lastShown] = useState(() => lastWindow(actorAddress, actorKey));
   // Set by the connect frame, or by a revisited chat's last transcript, which is never empty; the only things that
   // entitle the pane to draw a conversation. False is "not yet", never "nothing".
   const [transcriptSeeded, setTranscriptSeeded] = useState(lastShown !== undefined);
   // Where each window the room sent starts reading older rows from: scroll-back continues from the one it shows first.
-  const [seedEdge, setSeedEdge] = useState<SeedEdge | null>(null);
+  const [seedEdge, setSeedEdge] = useState<SeedEdge | null>(() => edgeOf(lastShown));
   // The rows the room's newest window holds, a revisited chat's last ones until it lands: what a finished turn drew. A
   // turn a signal opened draws into the last row none of them is (`liveTailRow`).
-  const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set(lastShown?.map((message) => message.id)));
+  const [stored, setStored] = useState<ReadonlySet<string>>(() => new Set(lastShown?.messages.map((message) => message.id)));
   // Rows the room stamped after they ended, by id, latest stamp each: drawn over whichever copy the tab holds.
   const [amended, setAmended] = useState<ReadonlyMap<string, UIMessage>>(NO_AMENDED);
 
@@ -282,7 +300,7 @@ export function useChatOwner(target: KinuActorAddress, extension: RefObject<Work
     agent,
     // The connect frame seeds the transcript; `transcriptSeeded` holds the skeleton until it, or a revisit's last one.
     getInitialMessages: null,
-    ...(lastShown !== undefined && { messages: lastShown }),
+    ...(lastShown !== undefined && { messages: lastShown.messages }),
     // Matches the SDK default (cloudflare/agents#2058), pinned so an upstream change cannot move it.
     throttle: 50,
     // A submit's own message is its newest. A Retry's window keeps them: the room reruns its newest user message, and
@@ -491,12 +509,13 @@ export function useChatOwner(target: KinuActorAddress, extension: RefObject<Work
     setActivePlan(plan);
   };
 
-  const paneFrame = async (msg: SocketFrame): Promise<void> => {
+  const paneFrame = async (msg: SocketFrame, text: string): Promise<void> => {
     if (msg.type === "cf_agent_chat_messages") {
       setTranscriptSeeded(true);
       setStored(new Set(msg.messages?.map((message) => message.id)));
 
-      if (msg.older !== undefined) setSeedEdge({ from: msg.messages?.[0]?.id ?? null, older: msg.older });
+      if (msg.older !== undefined) setSeedEdge(edgeOf(msg));
+      keep(windowPath(actorAddress), text);
     } else if (msg.type === "model_fallback") {
       setModelFallbacks((prev) => [...prev, msg.message]);
     } else if (msg.type === "steer_status") {

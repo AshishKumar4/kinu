@@ -38,7 +38,7 @@ function parseSocketMessage(data: MessageEvent["data"]) {
     tolerate<unknown>(() => JSON.parse(text.output), "malformed-input"),
   );
 
-  return decoded.success ? decoded.output : null;
+  return decoded.success ? { frame: decoded.output, text: text.output } : null;
 }
 
 /**
@@ -54,24 +54,26 @@ function admitsActorFrame(msg: SocketFrame, pane: PaneIdentity): boolean {
   return pane.isSubagent && pane.ownActorId === msg.actorId;
 }
 
-/** The socket's one reader: one parse per frame, then `paneFrame` only for what the pane may see. Never re-subscribes. */
+/** The socket's one reader: one parse per frame, then `paneFrame` only for what the pane may see, with the frame's text
+ *  as it came. Never re-subscribes. */
 export function useSocketFrames(socket: EventTarget, pane: () => PaneIdentity, receivers: {
   readonly everyFrame: (frame: SocketFrame) => void;
-  readonly paneFrame: (frame: SocketFrame) => Promise<void>;
+  readonly paneFrame: (frame: SocketFrame, text: string) => Promise<void>;
 }): void {
   const latest = useRef({ pane, receivers });
   latest.current = { pane, receivers };
 
   useEffect(() => {
     const received = (event: Event) => detachPromise(async () => {
-      const frame = event instanceof MessageEvent ? parseSocketMessage(event.data) : null;
+      const message = event instanceof MessageEvent ? parseSocketMessage(event.data) : null;
 
-      if (frame === null) return;
+      if (message === null) return;
+      const { frame, text } = message;
       const { receivers: now, pane: identity } = latest.current;
 
       now.everyFrame(frame);
 
-      if (admitsActorFrame(frame, identity())) await now.paneFrame(frame);
+      if (admitsActorFrame(frame, identity())) await now.paneFrame(frame, text);
     });
 
     socket.addEventListener("message", received);
