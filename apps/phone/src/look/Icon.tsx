@@ -7,7 +7,7 @@ type Material = NonNullable<Extract<ComponentProps<typeof SymbolView>['name'], o
 /** Apple's symbol on the phone; its nearest kin where the app is looked at in a browser. */
 const ICONS = {
   home: ['house.fill', 'home'], library: ['folder.fill', 'folder'], mail: ['envelope.fill', 'mail'], you: ['person.crop.circle.fill', 'account_circle'],
-  back: ['chevron.left', 'chevron_left'], next: ['chevron.right', 'chevron_right'], down: ['chevron.down', 'keyboard_arrow_down'], close: ['xmark', 'close'],
+  offline: ['wifi.slash', 'wifi_off'], back: ['chevron.left', 'chevron_left'], next: ['chevron.right', 'chevron_right'], down: ['chevron.down', 'keyboard_arrow_down'], close: ['xmark', 'close'],
   plus: ['plus', 'add'], send: ['arrow.up', 'arrow_upward'], stop: ['stop.fill', 'stop'], microphone: ['mic.fill', 'mic'], keyboard: ['keyboard', 'keyboard'],
   photo: ['photo.on.rectangle', 'photo_library'], camera: ['camera.fill', 'photo_camera'], file: ['doc', 'description'], folder: ['folder', 'folder'], attach: ['paperclip', 'attach_file'],
   check: ['checkmark', 'check'], more: ['ellipsis', 'more_horiz'], search: ['magnifyingglass', 'search'], copy: ['doc.on.doc', 'content_copy'], share: ['square.and.arrow.up', 'ios_share'],

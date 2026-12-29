@@ -19,3 +19,44 @@ if (!('withResolvers' in Promise)) {
     },
   });
 }
+
+if (!('toSorted' in Array.prototype)) {
+  Object.defineProperty(Array.prototype, 'toSorted', {
+    configurable: true,
+    writable: true,
+    value: function toSorted<T>(this: readonly T[], order?: (one: T, other: T) => number): T[] {
+      return [...this].sort(order);
+    },
+  });
+}
+
+/** React Native's sockets deliver messages as a class it does not name; the web client asks for this one by name. */
+class SocketMessage extends Event {
+  readonly data: string | ArrayBuffer | undefined;
+
+  constructor(type: string, given?: EventInit & { readonly data?: string | ArrayBuffer }) {
+    super(type, given);
+    this.data = given?.data;
+  }
+
+  static [Symbol.hasInstance](event: Event): boolean {
+    return 'data' in event;
+  }
+}
+
+class SocketClosed extends Event {
+  readonly code: number;
+  readonly reason: string;
+  readonly wasClean: boolean;
+
+  constructor(type: string, given?: EventInit & { readonly code?: number; readonly reason?: string; readonly wasClean?: boolean }) {
+    super(type, given);
+    this.code = given?.code ?? 0;
+    this.reason = given?.reason ?? '';
+    this.wasClean = given?.wasClean ?? false;
+  }
+}
+
+if (!('MessageEvent' in globalThis)) Object.defineProperty(globalThis, 'MessageEvent', { value: SocketMessage, configurable: true });
+
+if (!('CloseEvent' in globalThis)) Object.defineProperty(globalThis, 'CloseEvent', { value: SocketClosed, configurable: true });

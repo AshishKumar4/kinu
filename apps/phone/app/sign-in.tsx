@@ -26,7 +26,7 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: palette.bg, paddingHorizontal: 26, paddingTop: insets.top, paddingBottom: insets.bottom + 18 }}>
       <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
-        <Fold size={62} color={palette.accent} />
+        <View style={{ marginLeft: -6 }}><Fold size={62} color={palette.accent} /></View>
         <Text kind="hero" style={{ fontSize: 40, lineHeight: 45 }}>Kinu</Text>
         <Text kind="chat" ink="text2">Agents with their own files and computers. They keep working when you put the phone away.</Text>
       </View>

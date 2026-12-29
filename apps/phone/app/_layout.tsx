@@ -1,6 +1,5 @@
 import '~/start';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { Fragment, useEffect } from 'react';
@@ -32,10 +31,9 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.bg }}>
       <KeyboardProvider>
         <ThemeProvider value={{ ...base, colors: { ...base.colors, background: palette.bg, card: palette.bg, primary: palette.accent, text: palette.text, border: palette.border } }}>
-          <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} hidden />
           <Room>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'fade' }}>
-              <Stack.Protected guard={server !== null}><Stack.Screen name="(in)" /></Stack.Protected>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'fade', statusBarStyle: palette.mode === 'dark' ? 'light' : 'dark' }}>
+              <Stack.Protected guard={server !== null}><Stack.Screen name="(in)" options={{ statusBarHidden: true }} /></Stack.Protected>
               <Stack.Protected guard={server === null}><Stack.Screen name="sign-in" /></Stack.Protected>
             </Stack>
           </Room>

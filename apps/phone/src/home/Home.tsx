@@ -6,8 +6,9 @@ import Svg, { Path } from 'react-native-svg';
 import { timeAgo, useWorkspaceRoster, workspaceDisplayTitle, type RosterEntry } from 'kinu';
 import { Ears, useHead } from '~/look/Ears';
 import { Glass } from '~/look/Glass';
+import { Trouble } from '~/look/Page';
 import { Icon } from '~/look/Icon';
-import { Button, IconButton, Press } from '~/look/Press';
+import { IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { Tile } from '~/look/Tiles';
 import { WorkspaceTile } from '~/look/Tile';
@@ -126,7 +127,7 @@ export function Home() {
         refreshControl={<RefreshControl refreshing={pulled && roster.pending} progressViewOffset={head} tintColor={palette.accent} onRefresh={() => { setPulled(true); roster.refresh(); }} />}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => { if (roster.hasMore && contentSize.height - contentOffset.y < layoutMeasurement.height * 2) roster.loadMore(); }} scrollEventThrottle={100}>
         <Text kind="hero" style={{ paddingHorizontal: SPACE.edge }}>{working.length > 0 ? `${String(working.length)} ${working.length === 1 ? 'workspace is' : 'workspaces are'} at work` : 'What do you\nwanna work on?'}</Text>
-        {roster.error !== null && <View style={{ marginHorizontal: SPACE.edge, padding: 14, borderRadius: 17, backgroundColor: palette.dangerTint, gap: 10 }}><Text kind="quiet">{roster.error}</Text><Button label="Try again" onPress={roster.refresh} style={{ alignSelf: 'flex-start' }} /></View>}
+        {roster.error !== null && <Trouble words={roster.error} retry={roster.refresh} />}
         {assistant !== undefined && <Assistant entry={assistant} onOpen={() => { open(assistant.name); }} />}
         {waiting.length > 0 && <Section title="Needs you" count={waiting.length}><View style={{ gap: 8 }}>{waiting.map((entry) => <Waiting key={entry.name} entry={entry} onOpen={() => { open(entry.name); }} />)}</View></Section>}
         {working.length > 0 && <Section title="Working" count={working.length}>{working.map(row)}</Section>}

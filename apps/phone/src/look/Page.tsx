@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AsyncResource } from 'kinu';
@@ -98,8 +98,24 @@ export function Loaded<T>({ from, retry, children, rows = 5 }: { from: AsyncReso
   return <>{from.last !== null && children(from.last)}<Trouble words={from.message} retry={retry} /></>;
 }
 
+/** What Expo's `fetch` says of a request that reached nobody. */
+const CUT_OFF = /^fetch failed/u;
+
+const AGAIN_MS = 4000;
+
+/** Why something is not here. Cut off, it asks again by itself until the signal is back. */
 export function Trouble({ words, retry }: { words: string; retry?: () => void }) {
   const palette = usePalette();
+  const cutOff = CUT_OFF.test(words) && retry !== undefined;
+
+  useEffect(() => {
+    if (!cutOff) return undefined;
+    const asking = setInterval(retry, AGAIN_MS);
+
+    return () => { clearInterval(asking); };
+  }, [cutOff, retry]);
+
+  if (cutOff) return <Empty icon="offline" words="No connection to Kinu. This comes back by itself." />;
 
   return (
     <View style={{ marginHorizontal: SPACE.edge - 4, padding: 15, gap: 11, borderRadius: 21, borderCurve: 'continuous', backgroundColor: palette.dangerTint }}>

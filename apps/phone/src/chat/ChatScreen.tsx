@@ -112,11 +112,14 @@ function Dock({ list, chat, live, ui, ...props }: ChatScreenProps & { list: Reac
   if (props.views === true) return <Say text={live ? 'You are watching this agent work.' : 'This agent is done. Its chat is kept.'} {...(live && { action: 'Stop', onAction: stop })} />;
 
   return (
-    <Composer draft={ui.draft} onDraft={ui.setDraft} plan={ui.mode === 'plan'} onPlan={(plan) => { ui.setMode(plan ? 'plan' : 'build'); }} names={props.names} placeholder={live ? 'Add to this turn' : `Message ${props.title}`}
+    <Composer draft={ui.draft} onDraft={ui.setDraft} plan={ui.mode === 'plan'} onPlan={(plan) => { ui.setMode(plan ? 'plan' : 'build'); }} names={props.names} placeholder={live ? 'Add to this turn' : invitation(props.title)}
       above={<Above chat={chat} refusal={attachments.refusal} notice={notice} queued={queued}>{props.beside}<Attention asks={props.asks} acts={props.acts} /></Above>}
       onSend={send} onStop={live ? () => { queued.stopped(); stop(); } : undefined} busy={attachments.uploading} attachments={attachments.items} onAttach={add} onDetach={attachments.remove} />
   );
 }
+
+/** The message box holds one line of it. */
+const invitation = (title: string) => (title.length > 24 ? 'Message' : `Message ${title}`);
 
 export function ChatScreen(props: ChatScreenProps): ReactNode {
   const { workspace, agent, chat, workers, rate, asked } = props;
