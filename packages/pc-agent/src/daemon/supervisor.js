@@ -619,27 +619,47 @@ child.once('exit', (code, signal) => {
 });
 `;
 
+/** What a system answers whose user has every file watcher in use: Ubuntu gives one person 128, desktop and all. */
+const NO_WATCHERS = new Set(['EMFILE', 'ENOSPC']);
+
+/** Calls `changed` with the name of what changes in the directory of `file`, or, with no watcher left, looks at the file ten times a second. */
+function watchPath(file, changed, failed) {
+  try {
+    const watcher = fs.watch(path.dirname(file), (_event, name) => changed(name));
+
+    watcher.once('error', failed);
+
+    return () => watcher.close();
+  } catch (err) {
+    if (!NO_WATCHERS.has(err.code)) throw err;
+    const look = () => changed(null);
+
+    fs.watchFile(file, { interval: 100 }, look);
+
+    return () => fs.unwatchFile(file, look);
+  }
+}
+
 function waitForPath(file, exists, signal) {
   if (fs.existsSync(file) === exists) return Promise.resolve();
 
   return new Promise((resolve, reject) => {
-    const directory = path.dirname(file);
     const name = path.basename(file);
-    let watcher;
+    let unwatch;
     let settled = false;
 
     const finish = (error) => {
       if (settled) return;
       settled = true;
 
-      if (watcher) watcher.close();
+      unwatch?.();
       signal?.removeEventListener('abort', onAbort);
 
       if (error) reject(error);
       else resolve();
     };
 
-    const check = (_event, changed) => {
+    const check = (changed) => {
       if (changed !== null && String(changed) !== name) return;
 
       if (fs.existsSync(file) === exists) finish();
@@ -648,8 +668,7 @@ function waitForPath(file, exists, signal) {
     const onAbort = () => finish(signal.reason instanceof Error ? signal.reason : new Error('file watch aborted'));
 
     try {
-      watcher = fs.watch(directory, check);
-      watcher.once('error', finish);
+      unwatch = watchPath(file, check, finish);
       signal?.addEventListener('abort', onAbort, { once: true });
     } catch (err) {
       finish(err);

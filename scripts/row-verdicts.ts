@@ -5,7 +5,7 @@
  * break and end go to the run's log under the suite's name, so a run a tier's
  * deadline ends still names the row it was in.
  */
-import { appendFileSync, existsSync, readFileSync, watch } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs';
 import { renderThrownChain } from '@kinu.run/core/obs';
 import { ROW_NOTICES_ENV, SILENCE_NOTICE_ENV } from './deadline';
 
@@ -43,7 +43,10 @@ export async function endedNearSilence<Value>(work: Promise<Value>, end: () => P
 
   if (path === undefined || path === '') return await work;
   const near = Promise.withResolvers<string>();
-  const watcher = watch(path, () => { near.resolve(waiting()); });
+  const notice = () => { near.resolve(waiting()); };
+
+  // Read by time: a desktop can hold every watcher the system gives one person (128 on Ubuntu, 2026-12-29).
+  watchFile(path, { interval: 1000 }, notice);
 
   const silenced = near.promise.then(async (named) => {
     await end();
@@ -55,7 +58,7 @@ export async function endedNearSilence<Value>(work: Promise<Value>, end: () => P
   try {
     return await Promise.race([work, silenced]);
   } finally {
-    watcher.close();
+    unwatchFile(path, notice);
   }
 }
 

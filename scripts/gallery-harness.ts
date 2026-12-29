@@ -20,7 +20,7 @@
  */
 
 import { Effect } from 'effect';
-import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
+import { existsSync, mkdirSync, statSync, unwatchFile, watchFile } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -449,9 +449,11 @@ export async function withGallery<T>(body: (gallery: Gallery) => Promise<T>, opt
     const noticePath = process.env[SILENCE_NOTICE_ENV];
 
     // The row's runner appends a line when its silence nears the bound: each open wait not yet reported says why.
-    const notices = noticePath === undefined ? null : watch(noticePath, () => detach(Effect.promise(async () => {
+    const reportNotice = () => detach(Effect.promise(async () => {
       await Promise.all([...pendingWaits].filter((open) => !open.reported).map(reportStuck));
-    })));
+    }));
+
+    if (noticePath !== undefined) watchFile(noticePath, { interval: 1000 }, reportNotice);
 
     // Under `bun test` the preload's own listener ends the process first and the browser goes with its release
     // (test-chrome.ts). Under a bare `bun scripts/…` run (computed-style, plan-demo-film) there is no
@@ -602,7 +604,7 @@ export async function withGallery<T>(body: (gallery: Gallery) => Promise<T>, opt
     try {
       return await body({ newPage, origin, dist });
     } finally {
-      notices?.close();
+      if (noticePath !== undefined) unwatchFile(noticePath, reportNotice);
       process.off('SIGTERM', endOnSignal);
       await chrome.close();
     }
