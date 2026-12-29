@@ -8,14 +8,14 @@ export interface FieldProps extends TextInputProps {
   readonly kind?: TextKind;
 }
 
-/** Where one writes, without what is around it. A line height on it would push its words off their middle on an iPhone. */
-export function Bare({ label, kind = 'chat', style, multiline = false, ...rest }: FieldProps) {
+/** Where one writes, without what is around it. It has no line height: an iPhone hangs the words at the bottom of one, and the cursor at its top. */
+export function Bare({ label, kind = 'chat', style, ...rest }: FieldProps) {
   const palette = usePalette();
   const face = useTextStyle(kind);
 
   return (
-    <TextInput accessibilityLabel={label} placeholderTextColor={palette.text3} selectionColor={palette.accent} keyboardAppearance={palette.mode} multiline={multiline} {...rest}
-      style={[face, { color: palette.text }, !multiline && { lineHeight: undefined }, Platform.OS === 'web' && { outlineWidth: 0 }, style]} />
+    <TextInput accessibilityLabel={label} placeholderTextColor={palette.text3} selectionColor={palette.accent} keyboardAppearance={palette.mode} {...rest}
+      style={[face, { color: palette.text, lineHeight: undefined }, Platform.OS === 'web' && { outlineWidth: 0 }, style]} />
   );
 }
 

@@ -1,9 +1,8 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, View, type NativeScrollEvent } from 'react-native';
-import { KeyboardStickyView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   detachPromise, useConversationUiState, usePendingAttachments, usePlanApprovedMode, useQueuedSends, useSteerActions,
   type AskedQuestions, type OwnerAsk, type SignalCard, type SubagentActivityEvent, type UIMessage,
@@ -11,6 +10,7 @@ import {
 import { useHead } from '~/look/Ears';
 import type { Worker } from '~/look/Face';
 import { feel } from '~/look/feel';
+import { Foot, useFoot } from '~/look/Foot';
 import { IconButton } from '~/look/Press';
 import { SPACE, usePalette } from '~/look/theme';
 import { Wings } from '~/look/Wings';
@@ -124,7 +124,7 @@ const invitation = (title: string) => (title.length > 24 ? 'Message' : `Message 
 export function ChatScreen(props: ChatScreenProps): ReactNode {
   const { workspace, agent, chat, workers, rate, asked } = props;
   const palette = usePalette();
-  const insets = useSafeAreaInsets();
+  const { under } = useFoot();
   const list = useRef<FlashListRef<Row>>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [held, setHeld] = useState<UIMessage | null>(null);
@@ -152,7 +152,7 @@ export function ChatScreen(props: ChatScreenProps): ReactNode {
   }), [workspace, toggle, asked, chat.retryLastMessage, rate]);
 
   const { progress, height: keyboard } = useReanimatedKeyboardAnimation();
-  const lift = useAnimatedStyle(() => ({ transform: [{ translateY: keyboard.value + progress.value * insets.bottom }] }));
+  const lift = useAnimatedStyle(() => ({ transform: [{ translateY: keyboard.value + progress.value * under }] }));
   const none = read.rows.length === 0;
 
   return (
@@ -165,12 +165,10 @@ export function ChatScreen(props: ChatScreenProps): ReactNode {
         </Animated.View>
         <Wings workers={workers} onOpen={props.onAgents} />
         <Head workspace={workspace} title={props.title} chat={chat} wide={workers.length > 0} fill={props.fill} onMore={props.onMore} />
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom - 6 }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-          <View onLayout={({ nativeEvent }) => { setDock(nativeEvent.layout.height); }} style={{ paddingHorizontal: 10, paddingBottom: Math.max(insets.bottom - 6, 10), gap: 9 }}>
-            {away && <IconButton name="down" label="To the newest" size={38} ground={palette.overlay} style={{ alignSelf: 'center', borderWidth: 0.67, borderColor: palette.border }} onPress={() => { list.current?.scrollToEnd({ animated: true }); }} />}
-            <Dock {...props} list={list} live={live} ui={ui} />
-          </View>
-        </KeyboardStickyView>
+        <Foot onLayout={({ nativeEvent }) => { setDock(nativeEvent.layout.height); }} style={{ gap: 9 }}>
+          {away && <IconButton name="down" label="To the newest" size={38} ground={palette.overlay} style={{ alignSelf: 'center', borderWidth: 0.67, borderColor: palette.border }} onPress={() => { list.current?.scrollToEnd({ animated: true }); }} />}
+          <Dock {...props} list={list} live={live} ui={ui} />
+        </Foot>
         <Held message={held} onClose={() => { setHeld(null); }} rpc={chat.rpc} own={agent === undefined} onDraft={ui.setDraft} onReverted={read.history.reset} />
       </View>
     </OpenWorkspace.Provider>

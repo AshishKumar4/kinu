@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { detachPromise, serverUrl, type ShownAttachment } from 'kinu';
 import { feel } from '~/look/feel';
 import { Bare } from '~/look/Field';
+import { BOX } from '~/look/Foot';
 import { Glass } from '~/look/Glass';
 import { Icon, type IconName } from '~/look/Icon';
 import { IconButton, Press } from '~/look/Press';
@@ -101,21 +102,23 @@ export function Composer(props: ComposerProps) {
   return (
     <View style={{ gap: 8 }}>
       {props.above}
-      <Glass line={dictation.listening ? palette.accent : clear(palette.text, focused ? 0.2 : 0.1)} style={{ borderRadius: 26, borderCurve: 'continuous' }}>
+      <Glass line={dictation.listening ? palette.accent : clear(palette.text, focused ? 0.2 : 0.1)} style={{ borderRadius: BOX.radius, borderCurve: 'continuous' }}>
         {attachments.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, padding: 10, paddingBottom: 2 }}>
             {attachments.map((item, at) => <Attached key={item.key} item={item} onRemove={() => { props.onDetach(at); }} />)}
           </ScrollView>
         )}
         {props.plan === true && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingTop: 11, paddingLeft: 17 }}><Icon name="plan" size={12} color={palette.info} /><Text kind="meta" ink="info" style={{ fontWeight: '600' }}>Plan first</Text></View>}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', padding: 7 }}>
-          <IconButton name={adding ? 'close' : 'plus'} label={adding ? 'Close' : 'Add a photo or file'} size={38} ground={clear(palette.text, 0.07)} color={palette.text2} onPress={() => { setAdding(!adding); }} />
-          <Bare label="Message" testID="composer" value={draft} onChangeText={onDraft} multiline placeholder={dictation.listening ? 'Listening…' : props.placeholder} autoFocus={props.autoFocus === true} onFocus={() => { setFocused(true); }} onBlur={() => { setFocused(false); }}
-            style={{ flex: 1, maxHeight: 176, minHeight: 38, paddingTop: 7, paddingBottom: 6, paddingHorizontal: 11 }} />
-          {dictation.can && <IconButton name="microphone" label={dictation.listening ? 'Stop dictating' : 'Dictate'} size={38} color={dictation.listening ? palette.accentOn : palette.text2} ground={dictation.listening ? palette.accentFill : undefined} onPress={dictation.toggle} />}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', padding: BOX.inset }}>
+          <IconButton name={adding ? 'close' : 'plus'} label={adding ? 'Close' : 'Add a photo or file'} size={BOX.round} ground={clear(palette.text, 0.07)} color={palette.text2} onPress={() => { setAdding(!adding); }} />
+          <View style={{ flex: 1, minHeight: BOX.round, justifyContent: 'center' }}>
+            <Bare label="Message" testID="composer" value={draft} onChangeText={onDraft} multiline placeholder={dictation.listening ? 'Listening…' : props.placeholder} autoFocus={props.autoFocus === true} onFocus={() => { setFocused(true); }} onBlur={() => { setFocused(false); }}
+              style={{ maxHeight: 176, paddingVertical: 8, paddingHorizontal: BOX.words }} />
+          </View>
+          {dictation.can && <IconButton name="microphone" label={dictation.listening ? 'Stop dictating' : 'Dictate'} size={BOX.round} color={dictation.listening ? palette.accentOn : palette.text2} ground={dictation.listening ? palette.accentFill : undefined} onPress={dictation.toggle} />}
           {onStop !== undefined && empty
-            ? <IconButton name="stop" label="Stop" size={38} ground={palette.danger} color={palette.dangerOn} onPress={() => { feel.stop(); onStop(); }} />
-            : <Press onPress={send} disabled={empty || props.busy === true} accessibilityLabel="Send" testID="send" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: empty ? clear(palette.text, 0.07) : palette.accentFill }}>
+            ? <IconButton name="stop" label="Stop" size={BOX.round} ground={palette.danger} color={palette.dangerOn} onPress={() => { feel.stop(); onStop(); }} />
+            : <Press onPress={send} disabled={empty || props.busy === true} accessibilityLabel="Send" testID="send" style={{ width: BOX.round, height: BOX.round, borderRadius: BOX.round / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: empty ? clear(palette.text, 0.07) : palette.accentFill }}>
               {props.busy === true ? <ActivityIndicator size="small" color={palette.accentOn} /> : <Icon name="send" size={17} color={empty ? palette.text3 : palette.accentOn} weight="bold" />}
             </Press>}
         </View>

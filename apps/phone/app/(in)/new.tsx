@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkspaceRoster, workspaceDisplayTitle, type ShownAttachment } from 'kinu';
 import { Composer } from '~/chat/Composer';
+import { Foot } from '~/look/Foot';
 import { IconButton, useAct } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { SPACE, usePalette } from '~/look/theme';
@@ -14,7 +13,6 @@ import { carry } from '~/session/carried';
 export default function New() {
   const palette = usePalette();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const roster = useWorkspaceRoster();
   const [words, setWords] = useState('');
   const [files, setFiles] = useState<readonly File[]>([]);
@@ -33,16 +31,18 @@ export default function New() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', padding: 12 }}><IconButton name="close" label="Close" size={36} ground={palette.fill} onPress={() => { router.back(); }} /></View>
-      <View style={{ paddingHorizontal: SPACE.edge, gap: 8 }}>
-        <Text kind="hero">What should it do?</Text>
+      <View style={{ paddingHorizontal: SPACE.edge, paddingTop: 20, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text kind="hero">What should it do?</Text>
+          <IconButton name="close" label="Close" size={36} ground={palette.fill} onPress={() => { router.back(); }} />
+        </View>
         <Text kind="body" ink="text2">Kinu makes a workspace for it, with its own files and computer, and starts.</Text>
       </View>
-      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom - 6 }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: Math.max(insets.bottom - 6, 10) }}>
+      <Foot>
         <Composer draft={words} onDraft={setWords} placeholder="Research, build, fix, write…" autoFocus busy={busy} names={roster.entries.map(workspaceDisplayTitle)} attachments={shown}
           onAttach={(more) => { setFiles((was) => [...was, ...more]); }} onDetach={(at) => { setFiles((was) => was.filter((_, each) => each !== at)); }} onSend={() => { if (words.trim() !== '') start(); }}
           above={problem !== null && <Text kind="quiet" ink="danger" style={{ paddingHorizontal: 14 }}>{problem}</Text>} />
-      </KeyboardStickyView>
+      </Foot>
     </View>
   );
 }

@@ -8,7 +8,7 @@ export default function Tabs() {
   const { decisions } = useRosterActivity();
 
   return (
-    <NativeTabs minimizeBehavior="onScrollDown" iconColor={{ default: palette.text3, selected: palette.accent }} labelStyle={{ default: { color: palette.text3 }, selected: { color: palette.accentFg } }} badgeBackgroundColor={palette.accentFill}>
+    <NativeTabs shadowColor="transparent" minimizeBehavior="onScrollDown" iconColor={{ default: palette.text3, selected: palette.accent }} labelStyle={{ default: { color: palette.text3 }, selected: { color: palette.accentFg } }} badgeBackgroundColor={palette.accentFill}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" /><NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         {decisions > 0 && <NativeTabs.Trigger.Badge>{String(decisions)}</NativeTabs.Trigger.Badge>}

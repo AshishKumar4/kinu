@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { timeAgo, useWorkspaceRoster, workspaceDisplayTitle, type RosterEntry } from 'kinu';
 import { Ears, useHead } from '~/look/Ears';
 import { Glass } from '~/look/Glass';
 import { Trouble } from '~/look/Page';
+import { BOX, useOverTabs } from '~/look/Foot';
 import { Icon } from '~/look/Icon';
 import { IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
@@ -102,7 +102,7 @@ function Assistant({ entry, onOpen }: { entry: RosterEntry; onOpen: () => void }
 export function Home() {
   const palette = usePalette();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const overTabs = useOverTabs();
   const { height: head } = useHead();
   const roster = useWorkspaceRoster();
   const [pulled, setPulled] = useState(false);
@@ -123,7 +123,7 @@ export function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: head + 22, paddingBottom: insets.bottom + 150, gap: 26 }} contentInsetAdjustmentBehavior="never"
+      <ScrollView contentContainerStyle={{ paddingTop: head + 22, paddingBottom: overTabs + BOX.round + BOX.inset * 2 + 24, gap: 26 }} contentInsetAdjustmentBehavior="never"
         refreshControl={<RefreshControl refreshing={pulled && roster.pending} progressViewOffset={head} tintColor={palette.accent} onRefresh={() => { setPulled(true); roster.refresh(); }} />}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => { if (roster.hasMore && contentSize.height - contentOffset.y < layoutMeasurement.height * 2) roster.loadMore(); }} scrollEventThrottle={100}>
         <Text kind="hero" style={{ paddingHorizontal: SPACE.edge }}>{working.length > 0 ? `${String(working.length)} ${working.length === 1 ? 'workspace is' : 'workspaces are'} at work` : 'What do you\nwanna work on?'}</Text>
@@ -137,9 +137,9 @@ export function Home() {
       </ScrollView>
       <Ears left={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 }}><Fold size={21} color={palette.accent} /><Text kind="head" maxFontSizeMultiplier={1.15}>Kinu</Text></View>}
         right={<IconButton name="search" label="Search workspaces" size={34} onPress={() => { router.push('/search'); }} />} />
-      <Glass style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 62, borderRadius: 27, borderCurve: 'continuous' }}>
-        <Press onPress={() => { router.push('/new'); }} testID="start" accessibilityLabel="Start something new" felt style={{ height: 54, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 8 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentFill }}><Icon name="plus" size={17} color={palette.accentOn} weight="bold" /></View>
+      <Glass style={{ position: 'absolute', left: BOX.side, right: BOX.side, bottom: overTabs, borderRadius: BOX.radius, borderCurve: 'continuous' }}>
+        <Press onPress={() => { router.push('/new'); }} testID="start" accessibilityLabel="Start something new" felt style={{ flexDirection: 'row', alignItems: 'center', gap: BOX.words, padding: BOX.inset }}>
+          <View style={{ width: BOX.round, height: BOX.round, borderRadius: BOX.round / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentFill }}><Icon name="plus" size={17} color={palette.accentOn} weight="bold" /></View>
           <Text kind="chat" ink="text3">Start something new</Text>
         </Press>
       </Glass>
