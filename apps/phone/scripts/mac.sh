@@ -45,13 +45,18 @@ phone)
   sync
   team=$(run 'security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject' | sed -n 's/.*OU *= *\([A-Z0-9]*\).*/\1/p')
   [ -n "$team" ] || { echo 'No signing certificate on the Mac: Xcode > Settings > Accounts > Manage Certificates'; exit 1; }
-  build "-destination 'generic/platform=iOS' -allowProvisioningUpdates DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
+  # Xcode asks Apple for a profile only with the owner's login, which it can read while the Mac's screen is unlocked. A
+  # profile it already holds signs without one, for the 7 days it lasts.
+  run 'ioreg -n Root -d1' | grep -q '"IOConsoleLocked" = No' && fresh=-allowProvisioningUpdates || fresh=
+  build "-destination 'generic/platform=iOS' $fresh DEVELOPMENT_TEAM=$team CODE_SIGN_STYLE=Automatic"
   echo 'Built for the iPhone.'
   ;;
 install)
   phone=$(run 'xcrun devicectl list devices --hide-headers 2>/dev/null' | grep physical | grep -v unavailable | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
   [ -n "$phone" ] || { echo 'The Mac reaches no iPhone: unlock it, on the same Wi-Fi.'; exit 1; }
-  run "xcrun devicectl device install app --device $phone kinu-build/derived/Build/Products/Release-iphoneos/Kinu.app >/dev/null && xcrun devicectl device process launch --terminate-existing --device $phone run.kinu.app >/dev/null && echo 'Installed and started.'"
+  run "xcrun devicectl device install app --device $phone kinu-build/derived/Build/Products/Release-iphoneos/Kinu.app >/dev/null"
+  # A locked iPhone takes an app and opens none.
+  run "xcrun devicectl device process launch --terminate-existing --device $phone run.kinu.app >/dev/null 2>&1" && echo 'Installed and started.' || echo 'Installed. Unlock the iPhone to open it.'
   bun scripts/shell.ts keep
   ;;
 *) sed -n '2,9p' "$0"; exit 2 ;;
