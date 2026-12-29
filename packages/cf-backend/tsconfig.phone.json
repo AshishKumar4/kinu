@@ -1,0 +1,128 @@
+{
+  "//": "The declarations the app reads: Kinu's client code under the web client's own globals, which a phone's do not match.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "lib": [
+      "ES2022",
+      "ES2024.Promise",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": false,
+    "rootDir": "../..",
+    "outDir": "../../apps/phone/build/types",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@kinu.run/core": [
+        "../core/src/index.ts"
+      ],
+      "@kinu.run/core/analytics": [
+        "../core/src/obs/analytics/index.ts"
+      ],
+      "@kinu.run/core/deploy": [
+        "../core/src/deploy/index.ts"
+      ],
+      "@kinu.run/core/identity": [
+        "../core/src/identity/index.ts"
+      ],
+      "@kinu.run/core/workspace-birth": [
+        "../core/src/workspace-birth.ts"
+      ],
+      "@kinu.run/core/obs": [
+        "../core/src/obs/index.ts"
+      ],
+      "@kinu.run/core/protocol": [
+        "../core/src/protocol.ts"
+      ],
+      "@kinu.run/core/tui": [
+        "../core/src/tui/index.ts"
+      ],
+      "@kinu.run/core/swarm-view": [
+        "../core/src/read-models/swarm-view.ts"
+      ],
+      "@kinu.run/core/slates": [
+        "../core/src/slates/index.ts"
+      ],
+      "@kinu.run/core/control-plane": [
+        "../core/src/control-plane/index.ts"
+      ],
+      "@kinu.run/core/control-plane/store": [
+        "../core/src/control-plane/store.ts"
+      ],
+      "@kinu.run/core/workspace": [
+        "../core/src/vfs/nimbus-workspace.ts"
+      ],
+      "@kinu.run/core/web/art": [
+        "../core/src/web/art.ts"
+      ],
+      "@kinu.run/core/web/neural-mesh": [
+        "../core/src/web/neural-mesh.ts"
+      ],
+      "@kinu.run/core/web/ground-text": [
+        "../core/src/web/ground-text.ts"
+      ],
+      "@kinu.run/core/web/hero-art": [
+        "../core/src/web/hero-art.ts"
+      ],
+      "@kinu.run/core/web/hero-canvas": [
+        "../core/src/web/hero-canvas.ts"
+      ],
+      "@kinu.run/core/web/inspector-layout": [
+        "../core/src/web/inspector-layout.ts"
+      ],
+      "@kinu.run/core/web/picture-src": [
+        "../core/src/web/picture-src.ts"
+      ],
+      "@kinu.run/core/web/stored": [
+        "../core/src/web/stored.ts"
+      ],
+      "@kinu.run/core/src/*": [
+        "../core/src/*"
+      ],
+      "@kinu.run/devbox": [
+        "../devbox/src/index.ts"
+      ],
+      "@kinu.run/devbox/incidents": [
+        "../devbox/src/incidents.ts"
+      ],
+      "@kinu.run/devbox/sizes": [
+        "../devbox/src/sizes.ts"
+      ],
+      "@kinu.run/devbox/desktop": [
+        "../devbox/src/desktop.ts"
+      ],
+      "@kinu.run/devbox/wire": [
+        "../devbox/src/wire.ts"
+      ],
+      "@kinu.run/agent-utils": [
+        "../agent-utils/src/index.ts"
+      ],
+      "@kinu.run/agent-utils/memory": [
+        "../agent-utils/src/memory/index.ts"
+      ],
+      "@kinu.run/agent-utils/stores": [
+        "../agent-utils/src/stores/index.ts"
+      ],
+      "@kinu.run/compaction": [
+        "../compaction/src/index.ts"
+      ],
+      "@kinu.run/core/web/server-address": [
+        "../core/src/web/server-address.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/phone/entry.ts",
+    "env.d.ts",
+    "src/**/*.d.ts"
+  ],
+  "exclude": [],
+  "files": [
+    "../core/src/prompts/markdown.d.ts"
+  ]
+}

@@ -267,6 +267,9 @@ const DESIGN_SYSTEM_SOURCE = /^packages\/cf-backend\/src\/.+\.tsx?$/u;
 
 const DESIGN_SYSTEM_ASIDE = /^packages\/cf-backend\/src\/(?:gallery|diff-design\/|components\/landing\/)/u;
 
+/** A screen of the phone app: Expo Router mounts every module under `app/` by its path, and nothing imports one. */
+export const isPhoneScreen = (file: string): boolean => /^apps\/phone\/app\/.+\.tsx$/u.test(file);
+
 /** The package a file belongs to: its directory under `packages/`, else its top-level directory (`scripts`, `tests`,
  *  `evals`, `tools`), or its own name at the root. */
 export function packageOf(file: string): string {

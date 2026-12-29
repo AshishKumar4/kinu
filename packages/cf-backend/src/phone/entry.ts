@@ -1,10 +1,11 @@
 /**
  * What the app takes from Kinu, and nothing else reaches the phone: the web client's own hooks and account calls, and
- * the read models both draw from. `scripts/bundle.ts` builds this into one module; the app imports it as `kinu`.
+ * the read models both draw from. `scripts/phone-bundle.ts` builds this into one module; the app imports it as `kinu`.
  */
-export { nameServer, serverHeaders, serverUrl, socketAddress } from '@/lib/server-address';
 
 export { ApiError, posted, refusal, request, respond } from '@/lib/http';
+
+export { nameServer, serverHeaders, serverUrl } from '@kinu.run/core/web/server-address';
 
 export { useChatOwner, type SendAdmission } from '@/hooks/use-chat-owner';
 
@@ -30,11 +31,9 @@ export { useTurnAnnotations } from '@/hooks/use-turn-annotations';
 
 export { uploadAttachment, uploadHref, uploadOfPart } from '@/lib/attachments-api';
 
-export { messageTime } from '@/lib/message-time';
 
 export { useLabelledStep } from '@/hooks/use-labelled-step';
 
-export { slatePreview, type SlatePreview } from '@/lib/slate-preview';
 
 export type { WorkspaceRpc } from '@/lib/workspace-rpc';
 
@@ -55,7 +54,7 @@ export {
   liveTailRow, mark, needsOnboarding, ownerAsks, partInput, partOutput, partProgramEffects, phaseCalls, phaseTitle, callFailed, readFailureText, redactPayload,
   redactSecrets, rollUpTurn, rowText, segmentBySteers, slatesChanged, splicesSeenOn, summarizeToolCall, systemEventTurn, THEME_TOKENS, threadLiveTail, timeAgo, toolCallRunning,
   ADVISOR_SEVERITY_LABEL, countOf, eventSourceLabel, eventVariantLabel, extractPreviewUrl, isBuiltinToolName, isSteeredMessage, keptAdvisorNote, MAIN_AGENT, messageSignalId, parseDrainedEvents, parseProvisionError, slateUiSegments, ASK_OWNER_TOOL, revealMisrepresenting, PLANE, formatContextWindow, providerName,
-  PREVIEW_ENTRY_PATH, CLAUDE_CRED_KEY, CODEX_CRED_KEY, galleryPicturePath, limitHeading, limitWindowText, SPEND_SOURCE_LABEL, usageTotal, watchingLine, taskSettled, taskTreePhase, toolRunSummary, turnFailure, turnFailureFacts, workspaceDisplayTitle, writtenTitles,
+  PREVIEW_ENTRY_PATH, answerTree, messageTime, promoteSlateLinks, slatePreview, CLAUDE_CRED_KEY, CODEX_CRED_KEY, galleryPicturePath, limitHeading, limitWindowText, SPEND_SOURCE_LABEL, usageTotal, watchingLine, taskSettled, taskTreePhase, toolRunSummary, turnFailure, turnFailureFacts, workspaceDisplayTitle, writtenTitles,
 } from '@kinu.run/core';
 
 export type {
@@ -66,4 +65,3 @@ export { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from 'ai';
 
 export { detachPromise } from '@kinu.run/core/obs';
 
-export { parseMarkdown, type MarkdownNode } from './markdown';

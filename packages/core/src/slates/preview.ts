@@ -1,6 +1,6 @@
 /** Where a slate is served and what is known of it, read from `previewSlate`'s answer. */
-import * as v from "valibot";
-import type { SlateCallResult } from "@kinu.run/core";
+import * as v from 'valibot';
+import type { SlateCallResult } from './rpc';
 
 /** `sized`: the page reports its own height, as every page kinu:slate serves does; a slate's own server does not. */
 /** `broken`: its latest source does not build, and this URL serves the last that did. */

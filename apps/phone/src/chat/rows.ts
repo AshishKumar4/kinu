@@ -148,6 +148,50 @@ function blockRow(key: string, block: PartBlock, { live, tail, titles, message }
   });
 }
 
+type Entry = Transcript['entries'][number];
+
+/** The rows of one answer, as its parts, the steers it read and the signals it saw come in it. */
+function answerRows(rows: Row[], { message, steers, landed = [] }: Pick<Entry, 'message' | 'steers' | 'landed'>, live: Live, newestId: string | undefined): void {
+  const at = messageTime(message);
+  const isLive = live.row === message.id;
+  const tail = isLive ? live.tail : null;
+  const titles = writtenTitles({ metadata: message.metadata });
+
+  const splices = [...splicesSeenOn({ metadata: message.metadata }), ...landed].filter((splice, index, all) => all.findIndex(({ id }) => id === splice.id) === index);
+  const segments = segmentBySteers(message.parts, steers, splices);
+
+  for (const [s, segment] of segments.entries()) {
+    const last = isLive && s === segments.length - 1;
+
+    if (segment.steer !== null) rows.push({ key: `${message.id}:s${segment.steer.id}`, kind: 'steer', steer: segment.steer });
+
+    if (segment.signal !== null) {
+      const event = classifyProgrammaticTurn({ metadata: segment.signal.metadata });
+
+      if (event !== null) pushEvents(rows, `${message.id}:x${segment.signal.id}`, eventLines(event, segment.signal.text, false));
+    }
+
+    for (const [b, block] of rollUpTurn(groupMessageParts(segment.parts), last).entries()) {
+      const key = `${message.id}:${String(s)}:${String(b)}`;
+
+      if (block.kind === 'turn') {
+        const calls = block.blocks.flatMap(callsOf);
+
+        rows.push({ key, kind: 'earlier', blocks: block.blocks, title: titles.turn ?? phaseTitle(calls), phases: block.blocks.filter(({ kind }) => kind === 'run').length });
+      } else {
+        rows.push(...blockRow(key, block, { live: last && block.kind === 'run', tail, titles, message }));
+      }
+    }
+  }
+
+  if (!isLive) {
+    rows.push({
+      key: `${message.id}:foot`, kind: 'foot', message, at, slates: slatesChanged({ metadata: message.metadata }), stopped: endedMidWork({ metadata: message.metadata }),
+      failure: turnFailure({ metadata: message.metadata }), newest: message.id === newestId,
+    });
+  }
+}
+
 export function chatRows({ thread, live, signals, subagents, trailing, thinking, newestId }: {
   readonly thread: Transcript;
   readonly live: Live;
@@ -194,43 +238,7 @@ export function chatRows({ thread, live, signals, subagents, trailing, thinking,
       continue;
     }
 
-    const isLive = live.row === message.id;
-    const tail = isLive ? live.tail : null;
-    const titles = writtenTitles({ metadata: message.metadata });
-
-    const splices = [...splicesSeenOn({ metadata: message.metadata }), ...landed].filter((splice, index, all) => all.findIndex(({ id }) => id === splice.id) === index);
-    const segments = segmentBySteers(message.parts, steers, splices);
-
-    for (const [s, segment] of segments.entries()) {
-      const last = isLive && s === segments.length - 1;
-
-      if (segment.steer !== null) rows.push({ key: `${message.id}:s${segment.steer.id}`, kind: 'steer', steer: segment.steer });
-
-      if (segment.signal !== null) {
-        const event = classifyProgrammaticTurn({ metadata: segment.signal.metadata });
-
-        if (event !== null) pushEvents(rows, `${message.id}:x${segment.signal.id}`, eventLines(event, segment.signal.text, false));
-      }
-
-      for (const [b, block] of rollUpTurn(groupMessageParts(segment.parts), last).entries()) {
-        const key = `${message.id}:${String(s)}:${String(b)}`;
-
-        if (block.kind === 'turn') {
-          const calls = block.blocks.flatMap(callsOf);
-
-          rows.push({ key, kind: 'earlier', blocks: block.blocks, title: titles.turn ?? phaseTitle(calls), phases: block.blocks.filter(({ kind }) => kind === 'run').length });
-        } else {
-          rows.push(...blockRow(key, block, { live: last && block.kind === 'run', tail, titles, message }));
-        }
-      }
-    }
-
-    if (!isLive) {
-      rows.push({
-        key: `${message.id}:foot`, kind: 'foot', message, at, slates: slatesChanged({ metadata: message.metadata }), stopped: endedMidWork({ metadata: message.metadata }),
-        failure: turnFailure({ metadata: message.metadata }), newest: message.id === newestId,
-      });
-    }
+    answerRows(rows, { message, steers, landed }, live, newestId);
   }
 
   for (const event of loose) pushEvents(rows, event.key, event.lines);

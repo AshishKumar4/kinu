@@ -487,12 +487,13 @@ const LockSchema = v.looseObject({
   packages: v.optional(v.record(v.string(), v.array(v.unknown())), {}),
 });
 
-export function readInstalled(lockText: string): Installed {
-  const lock = parseJsonc(lockText, LockSchema, 'bun.lock');
+/** `lockTexts`: the workspaces' lock, and one for each app that installs by itself. */
+export function readInstalled(lockTexts: readonly string[]): Installed {
+  const locks = lockTexts.map((text) => parseJsonc(text, LockSchema, 'bun.lock'));
   const binaries = new Map<string, readonly string[]>();
   const peerRequirers = new Map<string, string[]>();
 
-  for (const [name, row] of Object.entries(lock.packages)) {
+  for (const [name, row] of locks.flatMap(({ packages }) => Object.entries(packages))) {
     const parsed = v.safeParse(LockMeta, row[2]);
 
     if (!parsed.success) continue;
@@ -507,7 +508,7 @@ export function readInstalled(lockText: string): Installed {
     }
   }
 
-  for (const row of Object.values(lock.workspaces)) {
+  for (const row of locks.flatMap(({ workspaces }) => Object.values(workspaces))) {
     const parsed = v.safeParse(LockWorkspace, row);
 
     if (!parsed.success) continue;
@@ -685,7 +686,7 @@ if (import.meta.main) {
   // A vendored closure's manifest is upstream's declaration over upstream's
   // files, pinned by digest; it is not a statement about what this tree imports.
   const manifests = tracked.filter((file) => isManifest(file) && !isVendoredSource(file));
-  const installed = readInstalled(read(tracked.filter(isLockfile)[0] ?? 'bun.lock'));
+  const installed = readInstalled(tracked.filter(isLockfile).map(read));
 
   const dependencies = unusedDependencies({
     manifests, files: tracked, read,

@@ -4,13 +4,14 @@ import { View } from 'react-native';
 import { account, countOf, lastValue, limits, useAsyncResource, type LimitReading } from 'kinu';
 import { Bar } from '~/look/Bar';
 import { bytes, span } from '~/look/format';
-import { Group, Item, Page, Trouble } from '~/look/Page';
+import { Group, Item, Page, Toggle, Trouble } from '~/look/Page';
 import { Button, useAct } from '~/look/Press';
 import { Sheet } from '~/look/Sheet';
 import { Text } from '~/look/Text';
 import { clear, SPACE, usePalette } from '~/look/theme';
 import { useFresh } from '~/session/updates';
 import { signOut } from '~/session/sign-in';
+import { setWatch, watchSetting } from '~/session/watch';
 
 const LIMIT_SAYS = { workspaces: 'Workspaces', computer_hours: 'Cloud computer time', computers_running: 'Computers on', stored_bytes: 'Files kept' } as const satisfies Record<LimitReading['id'], string>;
 
@@ -36,6 +37,7 @@ export default function You() {
   const [leaving, setLeaving] = useState(false);
   const { act, busy, problem } = useAct();
   const { ready } = useFresh();
+  const watching = watchSetting.useValue() === 'on';
   const me = lastValue(profile.resource);
   const name = me?.displayName ?? me?.email.split('@')[0] ?? 'You';
   const online = (lastValue(devices.resource) ?? []).filter(({ connected, revokedAt }) => connected && revokedAt === null).length;
@@ -43,6 +45,7 @@ export default function You() {
 
   return (
     <Page title={name} back={false} about={me?.email} onRefresh={() => { profile.reload(); report.reload(); devices.reload(); providers.reload(); }}>
+      {problem !== null && !leaving && <Trouble words={problem} />}
       {profile.resource.status === 'error' && <Trouble words={profile.resource.message} retry={profile.reload} />}
       {(lastValue(report.resource)?.limits ?? []).length > 0 && (
         <View style={{ marginHorizontal: SPACE.edge - 4, padding: 16, gap: 15, borderRadius: 24, borderCurve: 'continuous', backgroundColor: palette.surface }}>
@@ -65,6 +68,7 @@ export default function You() {
         <Item icon="plugins" iconColor={palette.web} title="Connections" about="GitHub, Notion and other services" onPress={() => { router.push('/you/connections'); }} />
       </Group>
       <Group title="This app">
+        <Toggle icon="bell" title="Tell me" about="When something waits on you or ends while Kinu is closed. The iPhone decides how often it looks." on={watching} busy={busy} onChange={(on) => { act(async () => { if (!(await setWatch(on))) throw new Error('Let Kinu send notices in the iPhone\u2019s Settings first.'); }); }} />
         <Item icon="look" title="Look" about="Colours and the size of words" onPress={() => { router.push('/you/look'); }} />
         <Item icon="update" iconColor={ready ? palette.accent : undefined} title="Updates" value={ready ? 'ready' : null} onPress={() => { router.push('/you/updates'); }} />
       </Group>

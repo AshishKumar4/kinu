@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { detachPromise, serverUrl, type ShownAttachment } from 'kinu';
 import { feel } from '~/look/feel';
 import { Bare } from '~/look/Field';
+import { Glass } from '~/look/Glass';
 import { Icon } from '~/look/Icon';
 import { IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
@@ -74,10 +75,7 @@ export function Composer(props: ComposerProps) {
   return (
     <View style={{ gap: 8 }}>
       {props.above}
-      <View style={{
-        backgroundColor: palette.composerBg, borderRadius: 26, borderCurve: 'continuous', borderWidth: 1, borderColor: dictation.listening ? palette.accent : clear(palette.text, focused ? 0.2 : 0.1),
-        shadowColor: '#000000', shadowOpacity: palette.mode === 'dark' ? 0.45 : 0.12, shadowRadius: 22, shadowOffset: { width: 0, height: 9 },
-      }}>
+      <Glass line={dictation.listening ? palette.accent : clear(palette.text, focused ? 0.2 : 0.1)} style={{ borderRadius: 26, borderCurve: 'continuous' }}>
         {attachments.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, padding: 10, paddingBottom: 2 }}>
             {attachments.map((item, at) => <Attached key={item.key} item={item} onRemove={() => { props.onDetach(at); }} />)}
@@ -104,7 +102,7 @@ export function Composer(props: ComposerProps) {
             ))}
           </View>
         )}
-      </View>
+      </Glass>
       {dictation.problem !== null && <Text kind="meta" ink="danger" style={{ paddingHorizontal: 16 }}>{dictation.problem}</Text>}
     </View>
   );

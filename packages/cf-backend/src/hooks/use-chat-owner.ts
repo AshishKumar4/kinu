@@ -12,7 +12,7 @@ import type { FileUIPart, UIMessage } from "ai";
 import * as v from "valibot";
 import type { SendLanding, SendState } from "@kinu.run/core";
 import { workspaceRpc } from "@/lib/workspace-rpc";
-import { reportedPath, socketAddress } from "@/lib/server-address";
+import { reportedPath, socketAddress } from "@kinu.run/core/web/server-address";
 import type { OrchestratorAgent } from "@/orchestrator";
 import { sendLanding } from "@kinu.run/core";
 import { attempt, attemptInItsWords, chainOf, detach, detachPromise, diagnostics, KinuError, settle } from "@kinu.run/core/obs";

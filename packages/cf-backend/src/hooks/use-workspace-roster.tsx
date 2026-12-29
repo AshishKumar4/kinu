@@ -20,7 +20,7 @@ import {
   type KeptImportFact, type RosterFilterBucket,
 } from "@/lib/user-api";
 import { ApiError } from "@/lib/http";
-import { socketUrl } from "@/lib/server-address";
+import { socketUrl } from "@kinu.run/core/web/server-address";
 import { detach, diagnostics, renderThrownChain, settle, settleSync, tolerate } from "@kinu.run/core/obs";
 
 const ROSTER_PAGE = 50;

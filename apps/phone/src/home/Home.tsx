@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { timeAgo, useWorkspaceRoster, workspaceDisplayTitle, type RosterEntry } from 'kinu';
 import { Ears, useHead } from '~/look/Ears';
+import { Glass } from '~/look/Glass';
 import { Icon } from '~/look/Icon';
 import { Button, IconButton, Press } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { Tile } from '~/look/Tiles';
 import { WorkspaceTile } from '~/look/Tile';
-import { clear, SPACE, usePalette } from '~/look/theme';
+import { SPACE, usePalette } from '~/look/theme';
 
 /** Kinu's mark: a square of silk, cut by one wave. */
 export function Fold({ size, color }: { size: number; color: string }) {
@@ -135,11 +136,12 @@ export function Home() {
       </ScrollView>
       <Ears left={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 }}><Fold size={21} color={palette.accent} /><Text kind="head" maxFontSizeMultiplier={1.15}>Kinu</Text></View>}
         right={<IconButton name="search" label="Search workspaces" size={34} onPress={() => { router.push('/search'); }} />} />
-      <Press onPress={() => { router.push('/new'); }} testID="start" accessibilityLabel="Start something new" felt
-        style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 62, height: 54, borderRadius: 27, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 8, backgroundColor: palette.composerBg, borderWidth: 1, borderColor: clear(palette.text, 0.12), shadowColor: '#000', shadowOpacity: palette.mode === 'dark' ? 0.5 : 0.14, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } }}>
-        <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentFill }}><Icon name="plus" size={17} color={palette.accentOn} weight="bold" /></View>
-        <Text kind="chat" ink="text3">Start something new</Text>
-      </Press>
+      <Glass style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 62, borderRadius: 27, borderCurve: 'continuous' }}>
+        <Press onPress={() => { router.push('/new'); }} testID="start" accessibilityLabel="Start something new" felt style={{ height: 54, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 8 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accentFill }}><Icon name="plus" size={17} color={palette.accentOn} weight="bold" /></View>
+          <Text kind="chat" ink="text3">Start something new</Text>
+        </Press>
+      </Glass>
     </View>
   );
 }

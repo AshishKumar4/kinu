@@ -2406,8 +2406,15 @@ export {
 } from './http/release-artifact';
 
 export {
-  PHONE_FILES_PATH, PHONE_UPDATE_PATH, phoneFile, phoneFileKey, phoneUpdate, phoneUpdateKey, PhoneUpdateSchema, type PhoneUpdate, type PhoneUpdateStore,
+  PHONE_FILES_PATH, PHONE_UPDATE_PATH, phoneFile, phoneFileKey, phoneUpdate, phoneUpdateKey, type PhoneUpdate, type PhoneUpdateStore,
 } from './http/phone-update';
+
+export { answerTree } from './read-models/answer-tree';
+
+export { messageTime } from './read-models/message-time';
+
+export { slatePreview, type SlatePreview } from './slates/preview';
+
 
 export { RELEASE_SIGNING_PUBLIC_KEY, RELEASE_SIGNING_PUBLIC_KEY_ENV, artifactRefusal, releasePublicKey, verifyRelease } from './http/release-message';
 

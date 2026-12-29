@@ -1,6 +1,6 @@
-import type { UIMessage } from "ai";
-import * as v from "valibot";
-import { RECORDED_AT_METADATA_KEY } from "@kinu.run/core";
+import type { UIMessage } from 'ai';
+import * as v from 'valibot';
+import { RECORDED_AT_METADATA_KEY } from '../session/transcript';
 
 const RecordedAtSchema = v.looseObject({ [RECORDED_AT_METADATA_KEY]: v.number() });
 

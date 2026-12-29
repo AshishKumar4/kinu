@@ -86,10 +86,12 @@ export function readWorkspace(manifests: ReadonlyMap<string, string>): ReadonlyM
 export interface Alias {
   /** Directory (trailing slash, `''` for the root) whose files the alias governs. */
   readonly under: string;
-  /** The specifier prefix before the pattern's `*`. */
+  /** The specifier prefix before the pattern's `*`, or the whole specifier. */
   readonly prefix: string;
   /** Repo-relative replacement for that prefix. */
   readonly target: string;
+  /** The pattern has no `*`: it names one module. */
+  readonly whole: boolean;
 }
 
 const TsconfigSchema = v.object({
@@ -109,10 +111,13 @@ export function readAliases(tsconfigs: ReadonlyMap<string, string>): readonly Al
     const { compilerOptions } = parseJsonc(text, TsconfigSchema, file);
 
     for (const [pattern, targets] of Object.entries(compilerOptions.paths)) {
-      const [target] = targets;
+      // What a build writes is no source: the alias names the module it was built from beside it.
+      const target = targets.find((each) => !each.startsWith('./build/'));
 
-      if (target === undefined || !pattern.endsWith('*') || !target.endsWith('/*')) continue;
-      aliases.push({ under, prefix: pattern.slice(0, -1), target: collapsePath(`${under}${target.slice(0, -1)}`) });
+      if (target === undefined) continue;
+
+      if (!pattern.includes('*')) aliases.push({ under, prefix: pattern, target: collapsePath(`${under}${target}`), whole: true });
+      else if (pattern.endsWith('*') && target.endsWith('/*')) aliases.push({ under, prefix: pattern.slice(0, -1), target: collapsePath(`${under}${target.slice(0, -1)}`), whole: false });
     }
   }
 
@@ -121,7 +126,7 @@ export function readAliases(tsconfigs: ReadonlyMap<string, string>): readonly Al
 
 /** The alias governing `specifier` written in `from`, if any: the longest prefix declared by a tsconfig above it. */
 export function aliasFor(specifier: string, from: string, aliases: readonly Alias[]): Alias | undefined {
-  return aliases.find((entry) => specifier.startsWith(entry.prefix) && from.startsWith(entry.under));
+  return aliases.find((entry) => (entry.whole ? specifier === entry.prefix : specifier.startsWith(entry.prefix)) && from.startsWith(entry.under));
 }
 
 /** Extensions that are data, never a module to walk, when the universe does

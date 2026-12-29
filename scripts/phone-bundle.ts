@@ -1,18 +1,19 @@
 #!/usr/bin/env bun
-/** Builds `shared/entry.ts`, the part of Kinu the app uses, into one module Metro takes whole: Metro keeps every module
+/** Builds `packages/cf-backend/src/phone/entry.ts`, the part of Kinu the app uses, into one module Metro takes whole: Metro keeps every module
  *  a barrel names, and Kinu's core names its servers' too. React stays outside, the app's own. */
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { build } from 'vite';
+import { REPO_ROOT } from './repo-root';
 
-const app = resolve(import.meta.dir, '..');
+const app = join(REPO_ROOT, 'apps/phone');
 
-const web = resolve(app, '../../packages/cf-backend');
+const web = join(REPO_ROOT, 'packages/cf-backend');
 
-export async function bundle(watch = false): Promise<void> {
+async function bundle(watch = false): Promise<void> {
   await build({
     configFile: false,
     logLevel: 'error',
-    root: app,
+    root: web,
     resolve: {
       alias: [
         { find: /^@\//u, replacement: `${join(web, 'src')}/` },
@@ -31,7 +32,7 @@ export async function bundle(watch = false): Promise<void> {
       sourcemap: false,
       emptyOutDir: false,
       outDir: join(app, 'build'),
-      lib: { entry: join(app, 'shared/entry.ts'), formats: ['es'], fileName: () => 'kinu.mjs' },
+      lib: { entry: join(web, 'src/phone/entry.ts'), formats: ['es'], fileName: () => 'kinu.mjs' },
       rolldownOptions: { external: [/^react($|\/)/u], output: { codeSplitting: false } },
       ...(watch && { watch: {} }),
     },

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Publishes the app over the air: `bun scripts/publish.ts [what changed]`. It makes the JavaScript the phone runs, signs
+ * Publishes the app over the air: `bun run phone:publish [what changed]`. It makes the JavaScript the phone runs, signs
  * it with the key that only this PC holds, puts it where Kinu serves it from, and then asks Kinu for it as the phone does.
  * No Mac and no release of the Worker takes part.
  */
@@ -8,18 +8,19 @@ import { $ } from 'bun';
 import { createHash, createSign, createVerify, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import * as v from 'valibot';
 import { PHONE_FILES_PATH, PHONE_UPDATE_PATH, phoneFileKey, phoneUpdateKey, type PhoneUpdate } from '@kinu.run/core';
-import config from '../app.config';
-import native from '../native.json';
-import { shellNow } from './shell';
+import config from '../apps/phone/app.config';
+import native from '../apps/phone/native.json';
+import { shellNow } from '../apps/phone/scripts/shell';
+import { REPO_ROOT } from './repo-root';
 
-const app = resolve(import.meta.dir, '..');
+const app = join(REPO_ROOT, 'apps/phone');
 
 const out = resolve(app, 'build/ios');
 
-const backend = resolve(app, '../../packages/cf-backend');
+const backend = join(REPO_ROOT, 'packages/cf-backend');
 
 const ORIGIN = 'https://kinu.run';
 
@@ -43,9 +44,11 @@ function put(name: string, file: string, type: string) {
 
 if ((await $`git status --porcelain -- ${app}`.text()).trim() !== '') throw new Error('Commit the app first: what a phone runs must be found again.');
 
-if (native.shell !== await shellNow()) throw new Error('The native side changed since the app was installed. Install it from the Mac first (scripts/mac.sh phone).');
+if (native.shell !== await shellNow()) throw new Error('The native side changed since the app was installed. Install it from the Mac first (apps/phone/scripts/mac.sh phone).');
 
-await $`bun scripts/bundle.ts && bunx expo export --platform ios --output-dir build/ios`.cwd(app).quiet();
+await $`bun run phone:flows`.cwd(REPO_ROOT);
+
+await $`bunx expo export --platform ios --output-dir build/ios`.cwd(app).quiet();
 
 const { fileMetadata: { ios } } = v.parse(MetadataSchema, JSON.parse(readFileSync(resolve(out, 'metadata.json'), 'utf8')));
 

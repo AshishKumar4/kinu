@@ -1,9 +1,7 @@
 // The renderer's CommonMark/GFM grammar over an answer, apart from markdown-links.ts so it loads at the first preview
 // (background-event.ts `slatesToPreview`): every isolate's start compiled it, though only a turn's end reads it
 // (platform-catalog `worker.startup_ms`).
-import { fromMarkdown } from 'mdast-util-from-markdown';
-import { gfmFromMarkdown } from 'mdast-util-gfm';
-import { gfm } from 'micromark-extension-gfm';
+import { answerTree } from './answer-tree';
 import { slateUiSegments } from '../slates/ui-blocks';
 import { promoteSlateLinks } from './markdown-links';
 
@@ -13,7 +11,7 @@ export function promotedSlateIds(text: string): ReadonlySet<string> {
 
   for (const segment of slateUiSegments(text)) {
     if (segment.kind === 'slate') continue;
-    const tree = fromMarkdown(segment.text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+    const tree = answerTree(segment.text);
 
     promoteSlateLinks(tree, (id) => { ids.add(id); });
   }

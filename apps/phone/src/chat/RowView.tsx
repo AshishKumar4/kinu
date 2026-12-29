@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import {
   callFailed, clockTime, describeToolCall, extractPreviewUrl, getToolName, partInput, partOutput, redactPayload, redactSecrets, serverUrl, summarizeToolCall, toolCallRunning, turnFailureFacts,
-  type AnyToolPart, type AskedQuestions, type FileUIPart, type UIMessage, type JsonValue,
+  type AnyToolPart, type AskedQuestions, type FileUIPart, type UIMessage, type JsonValue, type InlineSteer,
 } from 'kinu';
 import { Icon, type IconName } from '~/look/Icon';
 import { useBreath } from '~/look/motion';
 import { Button, IconButton, Press } from '~/look/Press';
-import { MONO, Text } from '~/look/Text';
+import { Text } from '~/look/Text';
 import { clear, usePalette, type Palette } from '~/look/theme';
 import { Code, useCopied } from './Code';
 import { useOpenLink } from './links';
@@ -254,6 +254,41 @@ function Foot({ row, props }: { row: Extract<Row, { kind: 'foot' }>; props: RowP
   );
 }
 
+function SteerRow({ steer }: { steer: InlineSteer }) {
+  const palette = usePalette();
+  const queued = steer.state === 'queued';
+
+  return (
+    <View style={{ alignItems: 'flex-end', paddingVertical: 8, gap: 5 }}>
+      <View style={{ maxWidth: '88%', backgroundColor: clear(palette.userBg, 0.75), borderWidth: 0.67, borderColor: palette.userBorder, borderStyle: queued ? 'dashed' : 'solid', borderRadius: 21, borderBottomRightRadius: 7, borderCurve: 'continuous', paddingHorizontal: 15, paddingVertical: 9.5 }}>
+        <Text kind="chat">{steer.text}</Text>
+      </View>
+      <Mark icon={queued ? 'clock' : 'reply'} text={queued ? 'The agent reads it at its next step' : 'Read mid-turn'} />
+    </View>
+  );
+}
+
+/** A stretch of work under one line, open to its steps. */
+function PhaseRow({ row, props, open }: { row: Extract<Row, { kind: 'phase' }>; props: RowProps; open: boolean }) {
+  const palette = usePalette();
+  const first = row.steps.find((step) => step.kind === 'tool');
+  const [icon, ink] = workOf(first === undefined ? '' : getToolName(first.part));
+  const inside = { ...props, everything: false };
+
+  return (
+    <View style={{ paddingVertical: 2 }}>
+      <WorkLine icon={icon} ink={ink} title={row.live && row.now !== '' ? row.now : row.title} note={row.failed > 0 ? `${String(row.failed)} failed` : String(row.calls)} live={row.live} open={open} onPress={() => { props.acts.toggle(row.key); }} />
+      {open && (
+        <View style={{ marginLeft: 7, paddingLeft: 13, borderLeftWidth: 0.67, borderColor: palette.border }}>
+          {row.steps.map((step, at) => (step.kind === 'tool'
+            ? <CallRow key={step.part.toolCallId} part={step.part} row={`${row.key}/${step.part.toolCallId}`} props={inside} />
+            : <ThoughtRow key={at} row={{ key: `${row.key}/t${String(at)}`, kind: 'thought', live: false, text: step.parts.map(({ text }) => text).join('\n\n') }} props={inside} />))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const GAP: Partial<Record<Row['kind'], number>> = { said: 7, drawn: 9, file: 7 };
 
 /** Each row of a chat. A phase and an earlier stretch open to the rows inside them. */
@@ -274,34 +309,10 @@ export const RowView = memo(function RowView(props: RowProps): ReactNode {
     case 'call': return <CallRow part={row.part} row={row.key} props={props} />;
     case 'foot': return <Foot row={row} props={props} />;
 
-    case 'steer': return (
-      <View style={{ alignItems: 'flex-end', paddingVertical: 8, gap: 5 }}>
-        <View style={{ maxWidth: '88%', backgroundColor: clear(palette.userBg, 0.75), borderWidth: 0.67, borderColor: palette.userBorder, borderStyle: row.steer.state === 'queued' ? 'dashed' : 'solid', borderRadius: 21, borderBottomRightRadius: 7, borderCurve: 'continuous', paddingHorizontal: 15, paddingVertical: 9.5 }}>
-          <Text kind="chat">{row.steer.text}</Text>
-        </View>
-        <Mark icon={row.steer.state === 'queued' ? 'clock' : 'reply'} text={row.steer.state === 'queued' ? 'The agent reads it at its next step' : 'Read mid-turn'} />
-      </View>
-    );
-
+    case 'steer': return <SteerRow steer={row.steer} />;
     case 'thinking': return <Animated.View style={[{ paddingVertical: 9 }, breath]}><Text kind="quiet" ink="text3" style={{ fontStyle: 'italic' }}>Thinking…</Text></Animated.View>;
 
-    case 'phase': {
-      const [first] = row.steps.flatMap((step) => (step.kind === 'tool' ? [step.part] : []));
-      const [icon, ink] = workOf(first === undefined ? '' : getToolName(first));
-
-      return (
-        <View style={{ paddingVertical: 2 }}>
-          <WorkLine icon={icon} ink={ink} title={row.live && row.now !== '' ? row.now : row.title} note={row.failed > 0 ? `${String(row.failed)} failed` : String(row.calls)} live={row.live} open={isOpen} onPress={() => { acts.toggle(row.key); }} />
-          {isOpen && (
-            <View style={{ marginLeft: 7, paddingLeft: 13, borderLeftWidth: 0.67, borderColor: palette.border }}>
-              {row.steps.map((step, at) => (step.kind === 'tool'
-                ? <CallRow key={step.part.toolCallId} part={step.part} row={`${row.key}/${step.part.toolCallId}`} props={{ ...props, everything: false }} />
-                : <ThoughtRow key={at} row={{ key: `${row.key}/t${String(at)}`, kind: 'thought', live: false, text: step.parts.map(({ text }) => text).join('\n\n') }} props={{ ...props, everything: false }} />))}
-            </View>
-          )}
-        </View>
-      );
-    }
+    case 'phase': return <PhaseRow row={row} props={props} open={isOpen} />;
 
     case 'earlier': return (
       <View style={{ paddingVertical: 2 }}>
@@ -315,5 +326,3 @@ export const RowView = memo(function RowView(props: RowProps): ReactNode {
     );
   }
 });
-
-export const ROW_FONT = MONO;

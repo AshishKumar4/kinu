@@ -103,5 +103,5 @@ appSignInRoutes.post('/auth/app/session', (c) => settle(Effect.gen(function* () 
 
   if (session === null) return err(403, 'You signed out before the app finished signing in. Start it again in the app.');
 
-  return json({ body: { ok: true } }, { headers: { 'cache-control': 'no-store', 'set-cookie': sessionCookie(session) } });
+  return json({ body: { signedIn: true } }, { headers: { 'cache-control': 'no-store', 'set-cookie': sessionCookie(session) } });
 })));

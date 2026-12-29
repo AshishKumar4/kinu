@@ -32,7 +32,7 @@ export function reportedPath(shown: string): string {
 export function socketAddress() {
   const { host, protocol } = server();
 
-  return { host, protocol: protocol === "https:" ? "wss" : "ws" } as const;
+  return { host, protocol: protocol === 'https:' ? 'wss' : 'ws' } as const;
 }
 
 /** A route's socket. */

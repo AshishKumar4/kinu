@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the installed shell on the Mac, from the sources on this PC. Only the native side needs this: what the app shows
-# and does reaches the phone over the air (scripts/publish.ts).
+# and does reaches the phone over the air (scripts/phone-publish.ts).
 #   mac.sh prepare             once: Bun and CocoaPods on the Mac
 #   mac.sh sync                copy the sources, install the packages and pods
 #   mac.sh simulator           build for the simulator, start it there, save a picture to build/simulator.png

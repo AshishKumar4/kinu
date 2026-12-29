@@ -16,7 +16,7 @@ import { Effect } from "effect";
 import { detach, showing } from "@kinu.run/core/obs";
 import type { WorkspaceRpc } from "@/lib/workspace-rpc";
 import { WorkspacePartHost } from "@/hooks/use-part-host";
-import { slatePreview, type SlatePreview } from "@/lib/slate-preview";
+import { slatePreview, type SlatePreview } from "@kinu.run/core";
 import { Notice } from "@/components/ui/Notice";
 import { IconControl } from "@/components/ui/IconControl";
 import { Pressable } from "@/components/ui/Pressable";

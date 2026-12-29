@@ -1,6 +1,22 @@
 {
-  "extends": "expo/tsconfig.base",
+  "//": "Expo's own base (expo/tsconfig.base), written out: a config out of node_modules cannot be read where the app is not installed.",
   "compilerOptions": {
+    "allowJs": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "lib": [
+      "DOM",
+      "ESNext"
+    ],
+    "module": "preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
+    "customConditions": [
+      "react-native"
+    ],
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "target": "ESNext",
     "strict": true,
     "skipLibCheck": true,
     "types": [
@@ -8,7 +24,8 @@
     ],
     "paths": {
       "kinu": [
-        "./build/types/apps/phone/shared/entry.d.ts"
+        "./build/types/packages/cf-backend/src/phone/entry.d.ts",
+        "../../packages/cf-backend/src/phone/entry.ts"
       ],
       "~/*": [
         "./src/*"
@@ -108,6 +125,9 @@
       ],
       "@kinu.run/compaction": [
         "./build/types/packages/compaction/src/index.d.ts"
+      ],
+      "@kinu.run/core/web/server-address": [
+        "./build/types/packages/core/src/web/server-address.d.ts"
       ]
     }
   },

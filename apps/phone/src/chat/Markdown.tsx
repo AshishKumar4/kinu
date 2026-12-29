@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View, type TextStyle } from 'react-native';
-import { parseMarkdown, serverUrl, type MarkdownNode } from 'kinu';
+import { serverUrl } from 'kinu';
 import { Text, type TextKind } from '~/look/Text';
 import { Icon } from '~/look/Icon';
 import { MONO } from '~/look/Text';
 import { SPACE, usePalette, type Palette } from '~/look/theme';
 import { Code } from './Code';
 import { useOpenLink } from './links';
+import { markdownTree, type AnswerNode } from './markdown-tree';
 
 interface Ink { readonly palette: Palette; readonly open: (url: string) => void; readonly kind: TextKind }
 
@@ -15,12 +16,12 @@ const HEADINGS: ReadonlyMap<number, TextStyle> = new Map([
   [1, { fontSize: 23, lineHeight: 29, letterSpacing: -0.5 }], [2, { fontSize: 20, lineHeight: 26, letterSpacing: -0.4 }], [3, { fontSize: 17.5, lineHeight: 24, letterSpacing: -0.3 }],
 ]);
 
-function words(node: MarkdownNode): string {
+function words(node: AnswerNode): string {
   return node.value ?? node.alt ?? (node.children ?? []).map(words).join('');
 }
 
 /** What sits inside a line of text. */
-function inline(nodes: readonly MarkdownNode[] | undefined, ink: Ink): ReactNode {
+function inline(nodes: readonly AnswerNode[] | undefined, ink: Ink): ReactNode {
   const { palette } = ink;
 
   return (nodes ?? []).map((node, at): ReactNode => {
@@ -45,7 +46,7 @@ function inline(nodes: readonly MarkdownNode[] | undefined, ink: Ink): ReactNode
   });
 }
 
-function Picture({ node, open }: { node: MarkdownNode; open: (url: string) => void }) {
+function Picture({ node, open }: { node: AnswerNode; open: (url: string) => void }) {
   const palette = usePalette();
   const [ratio, setRatio] = useState(1.6);
   const url = node.url ?? '';
@@ -59,7 +60,7 @@ function Picture({ node, open }: { node: MarkdownNode; open: (url: string) => vo
 }
 
 /** A column is as wide as its words ask, within a phone's reason. Narrow tables fill the line; wide ones scroll. */
-function Table({ node, ink }: { node: MarkdownNode; ink: Ink }) {
+function Table({ node, ink }: { node: AnswerNode; ink: Ink }) {
   const { palette } = ink;
   const { width: screen } = useWindowDimensions();
   const rows = node.children ?? [];
@@ -104,7 +105,7 @@ function Table({ node, ink }: { node: MarkdownNode; ink: Ink }) {
   );
 }
 
-function List({ node, ink, depth }: { node: MarkdownNode; ink: Ink; depth: number }) {
+function List({ node, ink, depth }: { node: AnswerNode; ink: Ink; depth: number }) {
   const { palette } = ink;
   const bullet = depth === 0 ? '•' : '◦';
 
@@ -124,7 +125,7 @@ function List({ node, ink, depth }: { node: MarkdownNode; ink: Ink; depth: numbe
   );
 }
 
-function blocks(nodes: readonly MarkdownNode[] | undefined, ink: Ink, depth = 0): ReactNode {
+function blocks(nodes: readonly AnswerNode[] | undefined, ink: Ink, depth = 0): ReactNode {
   const { palette } = ink;
 
   return (nodes ?? []).map((node, at): ReactNode => {
@@ -152,7 +153,7 @@ function blocks(nodes: readonly MarkdownNode[] | undefined, ink: Ink, depth = 0)
 export const Markdown = memo(function Markdown({ text, kind = 'chat' }: { text: string; kind?: TextKind }) {
   const palette = usePalette();
   const open = useOpenLink();
-  const tree = useMemo(() => parseMarkdown(text), [text]);
+  const tree = useMemo(() => markdownTree(text), [text]);
 
   return <View style={{ gap: 11 }}>{blocks(tree.children, { palette, open, kind })}</View>;
 });

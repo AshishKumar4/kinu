@@ -22,7 +22,7 @@ export function phoneFileKey(sha256: string): string {
 }
 
 /** `manifest`: the exact text that was signed. */
-export const PhoneUpdateSchema = v.object({ id: v.string(), manifest: v.string(), signature: v.string() });
+const PhoneUpdateSchema = v.object({ id: v.string(), manifest: v.string(), signature: v.string() });
 
 export type PhoneUpdate = v.InferOutput<typeof PhoneUpdateSchema>;
 

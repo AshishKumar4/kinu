@@ -7,7 +7,7 @@ import type { JsonValue } from '@kinu.run/core';
 import { tolerateAsync } from '@kinu.run/core/obs';
 import { DEFAULT_CALL_TIMEOUT_MS } from 'agents/client';
 import * as v from 'valibot';
-import { serverHeaders, serverUrl } from './server-address';
+import { serverHeaders, serverUrl } from '@kinu.run/core/web/server-address';
 
 /** A route's refusal, in the server's own words when it gave any. */
 export class ApiError extends Data.TaggedError('ApiError')<{ readonly message: string; readonly status: number }> {}

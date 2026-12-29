@@ -44,7 +44,7 @@ import { redactPayload, redactSecrets, segmentBySteers, splicesSeenOn, type Seen
 import { classifyProgrammaticTurn, endedMidWork, isSteeredMessage, systemEventTurn, turnFailure, turnFailureFacts } from "@kinu.run/core";
 import { EventRow, foldRepeats, ProgrammaticTurnCard, type CardState } from "@/components/ProgrammaticTurnCard";
 import { useToggledSet } from "@/hooks/use-toggled-set";
-import { messageTime } from "@/lib/message-time";
+import { messageTime } from "@kinu.run/core";
 import { StatePill, type StatePillTone } from "@/components/ui/Status";
 import { Dot } from "@/components/ui/Dot";
 import { ChatDisclosure, ToolRun, TurnRollup, usePhaseLinesOnSeen, useSeenRunning, WorkLabel } from "@/components/ChatDisclosure";

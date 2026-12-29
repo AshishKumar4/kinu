@@ -8,7 +8,7 @@ import { ArrowUpRightIcon, CheckCircleIcon, ClockIcon, UserPlusIcon, WarningCirc
 import type { SubagentActivityEvent } from "@kinu.run/core";
 import { EventRow, foldRepeats } from "@/components/ProgrammaticTurnCard";
 import { eventTurnKey } from "@/components/MessageView";
-import { messageTime } from "@/lib/message-time";
+import { messageTime } from "@kinu.run/core";
 import { IconLink } from "@/components/ui/IconControl";
 import { agentRoute } from "@kinu.run/core";
 

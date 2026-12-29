@@ -2,7 +2,7 @@ import type { ExpoConfig } from 'expo/config';
 import native from './native.json';
 
 /** The installed shell: everything here, and every native module in package.json, changes only by an install from the Mac.
- *  What the app shows and does is JavaScript, which reaches the phone over the air (scripts/publish.ts). */
+ *  What the app shows and does is JavaScript, which reaches the phone over the air (scripts/phone-publish.ts). */
 const config: ExpoConfig = {
   name: 'Kinu',
   slug: 'kinu',
@@ -38,10 +38,8 @@ const config: ExpoConfig = {
     codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
   },
   plugins: [
-    ['expo-build-properties', { ios: { deploymentTarget: '18.0' } }],
     'expo-router',
     'expo-sqlite',
-    'expo-secure-store',
     'expo-web-browser',
     'expo-background-task',
     ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 96, backgroundColor: '#F9F9F8', dark: { image: './assets/splash.png', backgroundColor: '#100F0E' } }],

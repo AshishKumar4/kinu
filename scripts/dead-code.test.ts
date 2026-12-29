@@ -224,7 +224,7 @@ const tracked = trackedFiles();
 
 const manifests = tracked.filter((file) => isManifest(file) && !isVendoredSource(file));
 
-const installed = readInstalled(read('bun.lock'));
+const installed = readInstalled([read('bun.lock')]);
 
 const live = unusedDependencies({
   manifests, files: tracked, read,

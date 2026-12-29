@@ -95,7 +95,7 @@
 import { assertMeasured, reconcile, report, writeLock } from './gate-ratchet';
 import { exportedDeclarations, inScope } from './dead-code';
 import { declaredRpcs, invokedNames } from './reachability';
-import { isManifest, isParseable, isTestFile, isTestScaffold, isTypescriptConfig, readMatching, readRepositoryFile, readTests, trackedFiles } from './sources';
+import { isManifest, isParseable, isPhoneScreen, isTestFile, isTestScaffold, isTypescriptConfig, readMatching, readRepositoryFile, readTests, trackedFiles } from './sources';
 import { REPO_ROOT as root } from './repo-root';
 import { readAliases, readWorkspace, resolveSpecifier } from './import-graph';
 import {
@@ -391,6 +391,8 @@ export type EntrypointKind =
    *  `src/gallery.tsx` as an entry because no tool can see it; this detector
    *  finds both of this repository's bundles from the mount call itself. */
   | 'browser-bundle'
+  /** A screen of the phone app, mounted by its path (`isPhoneScreen`). */
+  | 'phone-screen'
   /** A shebang or `import.meta.main`: the OS/runtime executes this file
    *  directly. Both are process roots; requiring a shebang missed Bun scripts
    *  such as the devbox candidate runner, whose imports are shipped runtime
@@ -826,6 +828,8 @@ export function findEntrypoints(
     if (text.startsWith('#!')) {
       found.push({ file, line: 1, kind: 'process-entry', at: 'shebang', symbol: undefined });
     }
+
+    if (isPhoneScreen(file)) found.push({ file, line: 1, kind: 'phone-screen', at: file, symbol: 'default' });
 
     const directProcessRoot = importMetaMainNode(tree);
 

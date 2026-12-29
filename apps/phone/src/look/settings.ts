@@ -42,6 +42,8 @@ export const paletteSetting = setting('look.palette', PALETTES, 'graphite');
 /** How much of an agent's work a chat shows. */
 export const DETAILS = ['answers', 'steps', 'everything'] as const;
 
+export type Detail = (typeof DETAILS)[number];
+
 export const detailSetting = setting('chat.detail', DETAILS, 'steps');
 
 /** How large the words are, over what the phone itself is set to. */

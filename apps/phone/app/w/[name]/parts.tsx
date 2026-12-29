@@ -28,6 +28,34 @@ function some(amount: number, what = ''): string | undefined {
   return amount > 0 ? `${String(amount)} ${what}`.trim() : undefined;
 }
 
+/** What a workspace holds, each with what is new in it. */
+function Holds() {
+  const palette = usePalette();
+  const space = useWorkspace();
+  const { rpc, name } = space;
+  const changes = useAsyncResource(useCallback(() => rpc('getExecutorChangeCount', ['workspace']), [rpc]));
+  const agents = (space.workspaceAgents ?? []).filter(({ category }) => category !== 'main');
+  const busy = agents.filter(({ activity }) => activity === 'working').length;
+  const jobs = space.backgroundJobs.filter(({ status }) => status === 'running').length;
+  const machines = space.executors.filter(({ active }) => active).length;
+  const changed = lastValue(changes.resource)?.files ?? 0;
+  const at = (screen: string): Href => `/w/${encodeURIComponent(name)}/${screen}`;
+
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9, paddingHorizontal: SPACE.edge - 4 }}>
+      <Part icon="agents" label="Agents" tint={palette.accent} href={at('agents')} count={busy > 0 ? `${String(busy)} working` : some(agents.length)} />
+      <Part icon="folder" label="Files" tint={palette.info} href={at('files')} />
+      <Part icon="app" label="Apps" tint={palette.web} href={at('apps')} count={some(space.slates.length)} />
+      <Part icon="changes" label="Changes" tint={palette.success} href={at('changes')} count={changed > 0 ? countOf(changed, 'file') : undefined} />
+      <Part icon="tasks" label="Work" tint={palette.warning} href={at('work')} urgent={space.pendingActions.length > 0} count={some(space.pendingActions.length, 'for you') ?? some(jobs, 'running')} />
+      <Part icon="machine" label="Machines" tint={palette.type} href={at('machines')} count={some(machines, 'on')} />
+      <Part icon="activity" label="Activity" tint={palette.keyword} href={at('activity')} />
+      <Part icon="memory" label="Memory" tint={palette.memory} href={at('memory')} />
+      <Part icon="settings" label="Settings" tint={palette.text2} href={at('settings')} />
+    </View>
+  );
+}
+
 const DETAIL_WORDS = { answers: 'Answers', steps: 'Steps', everything: 'Everything' } as const;
 
 /** What a workspace holds, and how its agent works: from the name in its chat's head. */
@@ -36,20 +64,13 @@ export default function Parts() {
   const router = useRouter();
   const { agent } = useLocalSearchParams<{ agent?: string }>();
   const space = useWorkspace();
-  const { rpc, name } = space;
+  const { name } = space;
   const detail = detailSetting.useValue();
   const models = useAsyncResource(useCallback(() => account.listAvailableModels(), []));
-  const changes = useAsyncResource(useCallback(() => rpc('getExecutorChangeCount', ['workspace']), [rpc]));
-  const agents = (space.workspaceAgents ?? []).filter(({ category }) => category !== 'main');
-  const busy = agents.filter(({ activity }) => activity === 'working').length;
-  const jobs = space.backgroundJobs.filter(({ status }) => status === 'running').length;
-  const machines = space.executors.filter(({ active }) => active).length;
   const spec = space.actorSnapshot?.model.model ?? '';
   const model = lastValue(models.resource)?.models.find((each) => each.spec === spec);
   const efforts: readonly ReasoningEffort[] = model?.reasoningEfforts ?? [];
   const [effort, setEffort] = useState(space.actorSnapshot?.reasoningEffort ?? null);
-  const at = (screen: string): Href => `/w/${encodeURIComponent(name)}/${screen}`;
-  const changed = lastValue(changes.resource)?.files ?? 0;
 
   return (
     <ScrollView style={{ backgroundColor: palette.overlay }} contentContainerStyle={{ paddingTop: 26, paddingBottom: 44, gap: 22 }}>
@@ -57,19 +78,7 @@ export default function Parts() {
         <WorkspaceTile name={name} title={space.title} logo={space.logo} size={50} />
         <View style={{ flex: 1 }}><Text kind="title" numberOfLines={1}>{space.title}</Text><Text kind="quiet" ink="text2" numberOfLines={2}>{space.actorSnapshot?.mission.trim() ?? ''}</Text></View>
       </View>
-      {agent === undefined && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9, paddingHorizontal: SPACE.edge - 4 }}>
-          <Part icon="agents" label="Agents" tint={palette.accent} href={at('agents')} count={busy > 0 ? `${String(busy)} working` : some(agents.length)} />
-          <Part icon="folder" label="Files" tint={palette.info} href={at('files')} />
-          <Part icon="app" label="Apps" tint={palette.web} href={at('apps')} count={some(space.slates.length)} />
-          <Part icon="changes" label="Changes" tint={palette.success} href={at('changes')} count={changed > 0 ? countOf(changed, 'file') : undefined} />
-          <Part icon="tasks" label="Work" tint={palette.warning} href={at('work')} urgent={space.pendingActions.length > 0} count={some(space.pendingActions.length, 'for you') ?? some(jobs, 'running')} />
-          <Part icon="machine" label="Machines" tint={palette.type} href={at('machines')} count={some(machines, 'on')} />
-          <Part icon="activity" label="Activity" tint={palette.keyword} href={at('activity')} />
-          <Part icon="memory" label="Memory" tint={palette.memory} href={at('memory')} />
-          <Part icon="settings" label="Settings" tint={palette.text2} href={at('settings')} />
-        </View>
-      )}
+      {agent === undefined && <Holds />}
       <Group title="How it answers">
         <Item icon="model" title={model?.label ?? spec.split('/').at(-1) ?? 'Model'} about={model?.providerLabel ?? null} onPress={() => { router.dismiss(); router.push({ pathname: '/w/[name]/model', params: { name, ...(agent !== undefined && { agent }) } }); }} />
       </Group>
