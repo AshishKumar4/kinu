@@ -149,10 +149,12 @@ export async function registerScriptedModel(
   });
 }
 
-/** What each eval account searches with: `scripted` a choice that is not the default, so its case proves a choice in
- *  Settings reaches its provider; every other the default chain, as a person who never chose. */
+/** The search `gateway` chose, with a key of its own: not the default, so its case proves a choice in Settings reaches its provider. */
+const CHOSEN_SEARCH = { provider: 'ceramic', billing: 'key' } as const satisfies WebSearchRoute;
+
+/** What each eval account searches with: `gateway` its choice, every other the default chain, as a person who never chose. */
 function searchChainOf(account: EvalAccount): CatalogNeed {
-  const chosen: readonly WebSearchRoute[] | undefined = account === 'scripted' ? [{ provider: 'linkup', billing: 'cloudflare' }] : undefined;
+  const chosen: readonly WebSearchRoute[] | undefined = account === 'gateway' ? [CHOSEN_SEARCH] : undefined;
 
   return (catalog) => {
     if (JSON.stringify(catalog.webSearch) === JSON.stringify(chosen)) return null;
@@ -165,6 +167,11 @@ function searchChainOf(account: EvalAccount): CatalogNeed {
 /** Choose the account's search chain (`searchChainOf`). */
 export async function chooseSearch(origin: string, headers: Record<string, string>, account: EvalAccount): Promise<void> {
   await settleCatalog(origin, headers, [searchChainOf(account)]);
+}
+
+/** Hold `token` as the account's key for the search it chose. */
+export async function storeSearchKey(origin: string, headers: Record<string, string>, token: string): Promise<void> {
+  await apiJson(origin, `/api/user/credentials/${CHOSEN_SEARCH.provider}`, { method: 'POST', headers, body: JSON.stringify({ kind: 'bearer', token }) });
 }
 
 /**

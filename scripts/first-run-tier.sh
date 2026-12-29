@@ -140,9 +140,9 @@ FLEET_TOKEN="$(scripted_account "$FLEET_ACCOUNT")" || exit 1
 CASES_ACCOUNT=scripted
 CASES_TOKEN="$(scripted_account "$CASES_ACCOUNT")" || exit 1
 
-# THE SEARCH ACCOUNTS: `keyless` searches as a person who never chose, with no Cloudflare login, so on the
-# deployment's own gateway (the owner's 522, 2026-10-17); `gateway` signs in to Cloudflare, so its searches bill its
-# own account's gateway. Their cases run in first-run-cases and name their accounts themselves.
+# WHO PAYS: a person's Workers AI and search run on what they connected, never on the deployment (2026-12-23).
+# `keyless` connected nothing; `gateway` connected Cloudflare, whose Workers AI rates its turns, and a search key.
+# Their cases run in first-run-cases and name their accounts themselves.
 scripted_account keyless > /dev/null || exit 1
 scripted_account gateway > /dev/null || exit 1
 
@@ -153,9 +153,12 @@ scripted_account gateway > /dev/null || exit 1
 scripted_account settings > /dev/null || exit 1
 
 # THE CASE THAT MEETS THE FREE TIER ACTS AS `limits`, the one eval account it binds (core limits/class.ts): every
-# other account a tier drives is exempt, so its workspaces past three are refused here alone. Its bearer alone: the
-# scripted model's proof opens a workspace, which an account left at its limit by a cut-off run would be refused.
-account_bearer limits > /dev/null || exit 1
+# other account a tier drives is exempt, so its workspaces past three are refused here alone.
+scripted_account limits > /dev/null || exit 1
+
+# THE CASES THAT END THEIR ACCOUNT'S ACTIVATION OR ITS CLOUDFLARE LOGIN ACT AS THEIR OWN.
+scripted_account mcp-wake > /dev/null || exit 1
+scripted_account cloudflare-login > /dev/null || exit 1
 
 echo "── first-run tier ────────────────────────────────────────"
 echo "target:   $KINU_ORIGIN"

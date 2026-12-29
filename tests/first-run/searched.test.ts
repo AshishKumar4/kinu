@@ -26,20 +26,23 @@ function searched(call: { readonly result?: string; readonly error?: string; rea
   };
 }
 
-/** One call, as the spend read model tallies a search: unmeasured, filed under no account of the person's. */
+/** One call, as the spend read model tallies a search: unmeasured, filed under the key's account. */
 const ONE_CALL = { calls: 1, callsWithoutUsage: 1, usage: {}, unpricedCalls: 0 };
 
 const BILLED: SearchEvidence['spend'] = {
   producers: [{ source: 'search', ...ONE_CALL }],
-  accounts: [{ provider: null, account: null, ...ONE_CALL }],
+  accounts: [{ provider: 'linkup', account: 'main', ...ONE_CALL }],
 };
 
 function missed(evidence: SearchEvidence): string[] {
-  return searchEvidenceSubgoals(evidence, { provider: 'linkup', payer: 'deployment' }).filter((subgoal) => !subgoal.reached).map((subgoal) => subgoal.what);
+  return searchEvidenceSubgoals(evidence, 'linkup').filter((subgoal) => !subgoal.reached).map((subgoal) => subgoal.what);
 }
 
-test('a search the provider answered, billed to the deployment and cited, reaches every subgoal', () => {
-  expect(missed({ events: [searched({ result: ANSWERED, success: true })], spend: BILLED, reply: `See ${URL_ONE}.` })).toEqual([]);
+test('a search the provider answered, billed to the key and cited, reaches every subgoal; billed to the deployment, it does not', () => {
+  const answered = { events: [searched({ result: ANSWERED, success: true })], reply: `See ${URL_ONE}.` };
+
+  expect(missed({ ...answered, spend: BILLED })).toEqual([]);
+  expect(missed({ ...answered, spend: { ...BILLED, accounts: [{ provider: null, account: null, ...ONE_CALL }] } })).toEqual(['billed']);
 });
 
 test('the gateway out of credits reds the case on the provider\'s refusal, every later subgoal with it', () => {

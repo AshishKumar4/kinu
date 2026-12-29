@@ -2,7 +2,7 @@
  * Puts one eval account a deployed tier acts as on the scripted model, and proves the deployment reaches it. The
  * account's `openai-compat` credential points at the tiers' Worker and its default tier becomes the scripted model, so
  * its workspaces, and the subagents and swarm nodes they hire, all answer from `tierModel`; its search chain is chosen
- * (`chooseSearch`), and `gateway` signs in to Cloudflare. Run by the tier before its cases, against the build it drives,
+ * (`chooseSearch`), and `gateway` signs in to Cloudflare and stores a search key. Run by the tier before its cases, against the build it drives,
  * with that account's CLI bearer in KINU_TOKEN.
  *   bun scripts/scripted-tier.ts <origin> <eval account>
  *
@@ -14,13 +14,13 @@
  * routes and reaches the host's Custom Domain, so the model list is read through it too.
  */
 import * as v from 'valibot';
-import { EVAL_ACCOUNTS, PROVIDER_PROXY_PATH, PROXY_CRED_HEADER, PROXY_TARGET_HEADER } from '@kinu.run/core';
+import { EVAL_ACCOUNTS, LIMITED_EVAL_ACCOUNT, PROVIDER_PROXY_PATH, PROXY_CRED_HEADER, PROXY_TARGET_HEADER } from '@kinu.run/core';
 import { resolvePublicSessionPlan } from '../evals/src/session';
 import { resolveWebIdentity, webHeaders } from '../evals/src/workspace-roster';
 import {
   SCRIPTED_MODEL_ID, SCRIPTED_MODEL_KEY_ENV, SCRIPTED_MODEL_ORIGIN, SCRIPTED_MODEL_SPEC,
 } from '../packages/test-utils/src/scripted-model-spec';
-import { SCRIPTED_CREDENTIAL, chooseSearch, connectCloudflare, defaultToScriptedModel, registerScriptedModel } from './scripted-model';
+import { SCRIPTED_CREDENTIAL, chooseSearch, connectCloudflare, defaultToScriptedModel, registerScriptedModel, storeSearchKey } from './scripted-model';
 import { FALLBACK_ANSWER } from './scripted-protocol';
 
 const [origin, named, ...rest] = process.argv.slice(2);
@@ -29,6 +29,8 @@ const [origin, named, ...rest] = process.argv.slice(2);
 const GATEWAY_TOKEN_ENV = 'WEBSEARCH_CF_TOKEN';
 
 const GATEWAY_ACCOUNT_ENV = 'WEBSEARCH_CF_ACCOUNT';
+
+const SEARCH_KEY_ENV = 'WEBSEARCH_CERAMIC_KEY';
 
 const token = process.env.KINU_TOKEN?.trim() ?? '';
 
@@ -59,22 +61,27 @@ await registerScriptedModel(origin, SCRIPTED_MODEL_ORIGIN, headers, modelKey);
 
 await chooseSearch(origin, headers, account);
 
-// `gateway` signs in to Cloudflare (EVAL_ACCOUNTS): its searches bill its own account's gateway.
+// `gateway` holds what a person connects (EVAL_ACCOUNTS): a Cloudflare account and a search key.
 if (account === 'gateway') {
   const cloudflare = v.safeParse(v.object({
     [GATEWAY_TOKEN_ENV]: v.pipe(v.string(), v.minLength(1)),
     [GATEWAY_ACCOUNT_ENV]: v.pipe(v.string(), v.regex(/^[0-9a-f]{32}$/)),
+    [SEARCH_KEY_ENV]: v.pipe(v.string(), v.minLength(1)),
   }), process.env);
 
   if (!cloudflare.success) {
-    console.error(`scripted-tier: the gateway account signs in to Cloudflare with ${GATEWAY_TOKEN_ENV} on ${GATEWAY_ACCOUNT_ENV}, and one is not set.`);
+    console.error(`scripted-tier: the gateway account signs in to Cloudflare with ${GATEWAY_TOKEN_ENV} on ${GATEWAY_ACCOUNT_ENV} and searches with ${SEARCH_KEY_ENV}, and one is not set.`);
     process.exit(2);
   }
 
   await connectCloudflare(origin, headers, { token: cloudflare.output[GATEWAY_TOKEN_ENV], accountId: cloudflare.output[GATEWAY_ACCOUNT_ENV] });
+  await storeSearchKey(origin, headers, cloudflare.output[SEARCH_KEY_ENV]);
 }
 
 await defaultToScriptedModel(origin, headers);
+
+// The proof below opens a workspace, which an account left at its limit by a cut-off run would be refused.
+if (account === LIMITED_EVAL_ACCOUNT) process.exit(0);
 
 const unreached: string[] = [];
 

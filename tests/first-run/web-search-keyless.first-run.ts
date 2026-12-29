@@ -1,33 +1,26 @@
 /**
- * FIRST RUN: a web search answers on the deployment's own gateway, for an account that never chose and holds no
- * Cloudflare login.
+ * FIRST RUN: a search nobody can pay for says what to connect, and bills no one.
  *
- * THE ASK. The owner's search in earthen-plane-fb5ed18f (2026-10-17) failed with
- * `{"reason":"unavailable","error":"web search failed (522)"}`: an account with no search key searches through the
- * deployment's own provider, then a scraped engine, now Cloudflare's Web Search API (dafb2c6aa). This case acts as the
- * `keyless` eval account, the scripted model, the default chain and no Cloudflare login, so its search takes Exa on
- * the deployment's gateway, as a person's who never chose does, and the spend row names no account of theirs. Every
- * check reads durable state (`searched.ts`).
+ * THE RULE. A person's web search runs on their own Cloudflare account or their own search key, never on the
+ * deployment's (the owner, 2026-12-23: kinu.run is on their own money). This case acts as the `keyless` eval account,
+ * the scripted model, the default chain, no key and no Cloudflare login: its agent's search must be refused in words
+ * that name where to connect one, and the workspace's spend must hold no search. Both read durable state (`searched.ts`).
  */
 import { afterAll, describe, test } from 'vitest';
 import type { EvalObservation } from '@kinu.run/test-utils';
 import { firstRunCaseId, firstRunCasePlan, type FirstRunDefect, publishFirstRunRecord, runFirstRunCase } from './first-run';
-import { searchSubgoals } from './searched';
+import { unpaidSearchSubgoals } from './searched';
 
 const SUITE = 'First-run · web-search-keyless';
 
 const CASE = firstRunCaseId(import.meta.url);
 
 const DEFECT: FirstRunDefect = {
-  found: 'The owner asked the agent to look up places in Raleigh and its search failed with '
-    + '"web search failed (522)" (2026-10-17): with no search key, the deployment\'s own provider did not answer.',
-  missedBecause: 'the only deployed search row gives its account a Tavily key pointed at the scripted search, so the '
-    + 'provider a person with no key gets was never called on a deployment.',
+  found: 'Until 2026-12-23 the deployment paid for the search of every account that had connected nothing.',
+  missedBecause: 'who pays is one variable of the deployment (`WORKERS_AI_VIA_BINDING`), which every test sets for itself.',
   provedRedAt: null,
-  redDirection: 'RED when the deployment\'s own search does not answer an account with no key: `searched` and '
-    + '`results-returned` are missed, as the owner\'s 522 was. Its premise that the gateway needs credits was wrong: '
-    + 'staging answered the keyless search 200 in 1.5 s with none (2026-10-19 14:40Z, ledger 1017-c). The case first '
-    + 'runs on the deploy that carries the `keyless` account.',
+  redDirection: 'RED on a deployment that pays: the search answers, so `told-what-to-connect` is missed, and its call is filed, so '
+    + '`nobody-billed` is.',
 };
 
 const PLAN = firstRunCasePlan(SUITE, 'keyless', 'keyless');
@@ -50,7 +43,7 @@ describe(SUITE, () => {
       genesis: false,
       purpose: 'A terse assistant that uses the tool it is asked to use and reports the result in one line.',
       async run({ session }) {
-        return await searchSubgoals(session, { provider: 'exa', payer: 'deployment' });
+        return await unpaidSearchSubgoals(session);
       },
     }, observations);
   });

@@ -1,11 +1,10 @@
 /**
  * FIRST RUN: an answered turn is rated by the decision model.
  *
- * THE RISK. A deployed workspace rates a turn from the user's reply through its Workers AI binding
- * (`bindingDecisionRun`, providers/decision-model.ts). Every pre-deploy test fakes that binding's answer, so a
- * shape the platform does not return, or a binding that refuses, reads green until nothing is ever rated and the
- * Quality tab stays empty. The shape was measured once on a throwaway Worker (2026-10-02); this row is the check
- * that keeps holding it on the deployment.
+ * THE RISK. A deployed workspace rates a turn from the user's reply through the Workers AI of the Cloudflare account
+ * its person connected (providers/decision-model.ts), as the `gateway` eval account has. Every pre-deploy test fakes
+ * that answer, so a shape the platform does not return, or a login that is refused, reads green until nothing is ever
+ * rated and the Quality tab stays empty.
  *
  * WHAT IT DOES. One real turn over the public socket, then the reply a person gives it, then `getQuality` as the
  * Quality tab reads it, until a turn is rated. No thumb or pick is given, so every rating is the model's.
@@ -35,7 +34,7 @@ const DEFECT: FirstRunDefect = {
     + 'getQuality, so a build that rates without announcing it is red the same way.',
 };
 
-const PLAN = firstRunCasePlan(SUITE, 'rated');
+const PLAN = firstRunCasePlan(SUITE, 'rated', 'gateway');
 
 const liveTest = test.skipIf(PLAN === null);
 

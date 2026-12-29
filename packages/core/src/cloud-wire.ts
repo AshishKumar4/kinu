@@ -20,8 +20,8 @@ export const DEV_IDENTITY_ACCOUNT_HEADER = 'x-kinu-dev-identity-account';
 
 /** Each its own user: `devices` (the fleet), `scripted` (scripted-model tiers), `settings` (the one case that writes
  *  account-wide settings, which rows running beside it as `scripted` read), `keyless` (the scripted model, no search
- *  key and no Cloudflare login, so a search takes the deployment's own gateway, as a person's who never chose does),
- *  `gateway` (signed in to Cloudflare, so its searches bill its own account's gateway), `cloudflare-login` (a
+ *  key and no Cloudflare login, so nobody pays for its search, as for a person who connected neither),
+ *  `gateway` (signed in to Cloudflare, whose Workers AI rates its turns, and searching with a key of its own), `cloudflare-login` (a
  *  Cloudflare login the first-run row expires and refuses, so no other row reads it while it is dead), `limits` (the one
  *  eval account under the free tier's limits, every other being exempt, so the deployed flow test meets them),
  *  `mcp-wake` (the row that ends its account's activation, which as `scripted` ended the call of every row beside it),

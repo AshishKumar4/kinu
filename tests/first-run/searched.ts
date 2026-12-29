@@ -1,8 +1,8 @@
 /**
  * What a first-run search case reads off durable state, never the model's own account of what it did: the run's
  * `tool_call_end` row and the stored reply (the search answered, it returned URLs, the reply names one of them, the
- * provider the account chose answered it), and the spend the person reads (who it billed). web-search runs it on a
- * chosen provider, web-search-keyless on the deployment's own gateway, web-search-own-gateway on the account's.
+ * provider the account chose answered it), and the spend the person reads (who it billed). web-search runs it with the
+ * account's own key; web-search-keyless reads a search nobody can pay for.
  *
  * Who paid is read off this case's own workspace, which made this one search: its Activity spend by account, where
  * the search's row is the only call on its payer. A search's `model_call` row is filed in main's isolate, which no public
@@ -41,13 +41,7 @@ function resultUrls(text: string): string[] {
   });
 }
 
-/** Who pays for a search: the deployment's own gateway, or the account's (its `model_call` row's account). */
-export type SearchPayer = 'deployment' | 'account';
-
-/** The account a search on the person's own AI Gateway is filed under (`MY_GATEWAY_PROVIDER_ID`, `MAIN_ACCOUNT`). */
-const OWN_GATEWAY = 'my-gateway@main';
-
-/** The deployment's: a row naming no account of the person's. */
+/** The deployment: a row naming no account of the person's. */
 const NO_ACCOUNT = 'no account';
 
 /** An account's row as Settings › Usage names it. */
@@ -60,30 +54,45 @@ export interface SearchEvidence {
   readonly reply: string;
 }
 
-/** The expectation a search case holds its evidence to: answered by `provider`, paid for by `payer`. */
-export interface SearchExpectation {
-  readonly provider: WebSearchProviderId;
-  readonly payer: SearchPayer;
-}
-
 /** Ask for one search and read what came of it. */
-export async function searchSubgoals(session: KinuPublicSession, expected: SearchExpectation): Promise<EvalSubgoal[]> {
+async function searchEvidence(session: KinuPublicSession): Promise<SearchEvidence> {
   await session.prompt(ASK);
 
-  const events = await session.runEvents();
-  const spend = await session.spend();
-  const reply = (await session.history()).filter((row) => row.role === 'assistant').at(-1)?.text ?? '';
+  return {
+    events: await session.runEvents(),
+    spend: await session.spend(),
+    reply: (await session.history()).filter((row) => row.role === 'assistant').at(-1)?.text ?? '',
+  };
+}
 
-  return searchEvidenceSubgoals({ events, spend, reply }, expected);
+function searchCalls(events: readonly RunEvent[]): readonly ToolCallEnd[] {
+  return events.filter(isToolCallEnd).filter((call) => call.name === 'web' && v.safeParse(SearchArgsSchema, call.args).success);
+}
+
+const searchesBilled = (spend: SearchEvidence['spend']) => spend.producers.find((producer) => producer.source === 'search')?.calls ?? 0;
+
+/** One search answered by `provider`, with the account's own key there. */
+export async function searchSubgoals(session: KinuPublicSession, provider: WebSearchProviderId): Promise<EvalSubgoal[]> {
+  return searchEvidenceSubgoals(await searchEvidence(session), provider);
+}
+
+/** One search nobody can pay for: the agent is told what its person can connect, and no one is billed. */
+export async function unpaidSearchSubgoals(session: KinuPublicSession): Promise<EvalSubgoal[]> {
+  const { events, spend } = await searchEvidence(session);
+  const said = searchCalls(events).map((call) => textOf(call.error ?? call.result));
+  const filed = searchesBilled(spend);
+
+  return [
+    { what: 'told-what-to-connect', reached: said.some((words) => words.includes('Settings > Web search')), detail: `${String(said.length)} web search call(s) said: ${said.join('; ').slice(0, 300)}` },
+    { what: 'nobody-billed', reached: filed === 0, detail: `Activity counts ${String(filed)} web search(es)` },
+  ];
 }
 
 /** {@link searchSubgoals}'s reading of a search's evidence, every subgoal off durable state. */
-export function searchEvidenceSubgoals({ events, spend, reply }: SearchEvidence, expected: SearchExpectation): EvalSubgoal[] {
+export function searchEvidenceSubgoals({ events, spend, reply }: SearchEvidence, provider: WebSearchProviderId): EvalSubgoal[] {
   const subgoals: EvalSubgoal[] = [];
 
-  const searches = events.filter(isToolCallEnd)
-    .filter((call) => call.name === 'web' && v.safeParse(SearchArgsSchema, call.args).success);
-
+  const searches = searchCalls(events);
   const answeredSearch = searches.find((call) => call.error === undefined && call.outcome?.success !== false);
 
   subgoals.push({
@@ -105,7 +114,7 @@ export function searchEvidenceSubgoals({ events, spend, reply }: SearchEvidence,
       : `the search result carried no URL: ${textOf(answeredSearch?.result).slice(0, 200)}`,
   });
 
-  const { label } = WEB_SEARCH_PROVIDERS[expected.provider];
+  const { label } = WEB_SEARCH_PROVIDERS[provider];
   const named = textOf(answeredSearch?.result).includes(`results via ${label}]`);
 
   subgoals.push({
@@ -116,19 +125,18 @@ export function searchEvidenceSubgoals({ events, spend, reply }: SearchEvidence,
       : `the search did not come from ${label}: ${textOf(answeredSearch?.result).slice(-120)}`,
   });
 
-  // This case's workspace is its own: its searches are the only calls on the payer, and the other payer holds none. The
-  // model is the scripted one on its own account, never either payer.
-  const filed = spend.producers.find((producer) => producer.source === 'search')?.calls ?? 0;
-  const payer = expected.payer === 'account' ? OWN_GATEWAY : NO_ACCOUNT;
+  // This case's workspace is its own: its searches are the only calls on the payer, and the deployment pays for none.
+  const filed = searchesBilled(spend);
+  const payer = `${provider}@main`;
   const callsOn = (account: string) => spend.accounts.filter((row) => payerOf(row) === account).reduce((sum, row) => sum + row.calls, 0);
-  const billed = filed > 0 && callsOn(payer) === filed && callsOn(payer === OWN_GATEWAY ? NO_ACCOUNT : OWN_GATEWAY) === 0;
+  const billed = filed > 0 && callsOn(payer) === filed && callsOn(NO_ACCOUNT) === 0;
 
   subgoals.push({
     what: 'billed',
     reached: billed,
     detail: `Activity counts ${String(filed)} web search(es); this workspace's calls by account: `
       + `${spend.accounts.map((row) => `${payerOf(row)} ${String(row.calls)}`).join(', ') || 'none'}; `
-      + `this account's search bills ${payer === NO_ACCOUNT ? `${NO_ACCOUNT} (the deployment's gateway)` : payer}, and only it`,
+      + `this account's search bills ${payer}, and only it`,
   });
 
   const cited = results.filter((url) => reply.includes(url));

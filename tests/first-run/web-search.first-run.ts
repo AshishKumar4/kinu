@@ -2,9 +2,9 @@
  * FIRST RUN: a web search answers on the deployed product, from the provider the account chose.
  *
  * THE ASK. An end-to-end pass of the web search capability, and of the choice the owner asked for on 2026-10-19:
- * search billed through Cloudflare by default, or a provider a person picks. The `scripted` account's chain names
- * Linkup (scripts/scripted-model.ts `chooseSearch`), not the default Exa, so the deployed agent's `web` search must
- * come from the provider the account's catalog names, through the deployment's gateway. Every check reads durable
+ * search billed through Cloudflare by default, or a provider a person picks. The `gateway` account's chain names
+ * Ceramic with a key of its own (scripts/scripted-model.ts `chooseSearch`), not the default Exa, so the deployed
+ * agent's `web` search must come from it and bill that key ($0.25 per 1,000 searches). Every check reads durable
  * state — the ledger's `tool_call_end` and `model_call` rows and the stored reply — never the model's own account of
  * what it did.
  *
@@ -30,10 +30,10 @@ const DEFECT: FirstRunDefect = {
   provedRedAt: 'b220f59f8',
   redDirection: 'RED on the deployed build: DuckDuckGo answered the Worker 522 or rate-limited it, so every '
     + 'search failed. Since the search chain, also RED on a build that does not read the account\'s choice: the search '
-    + 'comes from Exa, not Linkup, and `chosen-provider` is missed.',
+    + 'comes from another provider, and `chosen-provider` is missed.',
 };
 
-const PLAN = firstRunCasePlan(SUITE, 'search');
+const PLAN = firstRunCasePlan(SUITE, 'search', 'gateway');
 
 const liveTest = test.skipIf(PLAN === null);
 
@@ -53,7 +53,7 @@ describe(SUITE, () => {
       genesis: false,
       purpose: 'A terse assistant that uses the tool it is asked to use and reports the result in one line.',
       async run({ session }) {
-        return await searchSubgoals(session, { provider: 'linkup', payer: 'deployment' });
+        return await searchSubgoals(session, 'ceramic');
       },
     }, observations);
   });
