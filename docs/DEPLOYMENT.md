@@ -484,7 +484,7 @@ What meets it: a full reset, which recreates the product's classes; a release th
 bun run release              # checks, builds, publishes both Workers, and proves the site serves them
 bun run release --rollback   # puts back the pair kinu.run served before
 bun run release --check      # the checks alone
-bun run release --prove      # proves what kinu.run serves now, and changes nothing
+bun run release --prove      # proves and uses what kinu.run serves now, and changes nothing of it
 ```
 
 It took 10 min 46 s on 2026-12-23, most of it the unit suites. In order:
@@ -494,12 +494,26 @@ It took 10 min 46 s on 2026-12-23, most of it the unit suites. In order:
 3. The buckets, before the Worker that reads them: the release archive, the computer's tools and the runtime catalog.
 4. Both Workers. Each version's message on Cloudflare names the pair it replaced, which is what a rollback reads.
 5. The proof, against the live site: both versions answer, each download matches its signature, and the app draws for a signed-in person with no error. A red proof puts both Workers back.
+6. The use, on the live site as the scripted test account: every browser flow (7 min on 2026-12-28) and the phone app's (7 s). They spend no model money and remove the workspaces they make. A red flow puts both Workers back.
 
 It needs `wrangler login`, the release signing key (§ Release signing), `KINU_CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for the buckets, and `KINU_EVAL_WEB_IDENTITY`, kinu.run's `DEV_IDENTITY_SECRET`. All of them live outside the tree.
 
 Two Workers go up one after the other, never at once. One without the other blanks the app (2026-11-25), so both go up, and both go back, together.
 
 A push to `main` or `next-rc` is of a commit kinu.run serves, or runs the release's checks first (`.githooks/pre-push`). `main` is production.
+
+### The phone app
+
+`apps/phone` is an Expo app with its own packages and lock. It uses the website's own hooks and typed calls, bundled by `bun run phone:bundle` from `packages/cf-backend/src/phone/entry.ts`. Two things reach the phone, by two paths:
+
+```bash
+KINU_MAC=<ssh name> bash apps/phone/scripts/mac.sh phone   # the shell: built on a Mac, installed on the iPhone it can reach
+bun run phone:publish "what changed"                       # everything it shows and does: over the air, no Mac
+```
+
+- **An update** is signed with a key that stays on the publishing machine, stored in the `kinu-releases` bucket, and served by `/api/app/update`. `phone:publish` runs the app's flow first and then asks kinu.run for the update as a phone would.
+- **The shell** is needed again only when its native parts change. `apps/phone/native.json` holds the installed shell's fingerprint, and `phone:publish` refuses code written against another one.
+- **A free Apple team** signs an app for 7 days. After that the shell is installed again; an update does not extend it.
 
 ### A release that reshapes a table
 
