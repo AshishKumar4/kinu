@@ -7,6 +7,7 @@
 import * as v from "valibot";
 import { Effect } from 'effect';
 import { renderThrownChain, settle } from '../obs/index';
+import { serverUrl } from './server-address';
 
 /** The agents SDK's verbatim timeout rejection. A fast rejection is proof of life. */
 const RPC_TIMEOUT_PATTERN = /^RPC call to .+ timed out after \d+ms$/;
@@ -138,7 +139,7 @@ export async function fetchDeployedBuildSha(): Promise<string | null> {
 }
 
 async function readHealthBuildSha(): Promise<string | null> {
-  const res = await fetch("/api/health", { signal: AbortSignal.timeout(HEALTH_READ_TIMEOUT_MS) });
+  const res = await fetch(serverUrl("/api/health"), { signal: AbortSignal.timeout(HEALTH_READ_TIMEOUT_MS) });
 
   if (!res.ok) return null;
   const parsed = v.safeParse(HealthBodySchema, await res.json());

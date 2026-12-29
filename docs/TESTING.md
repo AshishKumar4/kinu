@@ -67,7 +67,7 @@ The preload also assigns a throwaway `KINU_HOME`. `createCLIRuntime` builds its 
 
 ## Deployment browser flows
 
-`scripts/product-flows-tier.sh` runs Chrome against kinu.run as the `scripted` eval account. Every release runs it after its proof, with `bun run phone:flows`, which uses the phone app the same way; `bun run e2e` runs both and then the first-run tier and `gate:infra`. All of them play a script instead of a model, so none spends model money; three first-run cases start a real cloud computer. It needs `KINU_EVAL_WEB_IDENTITY` and `KINU_SCRIPTED_MODEL_KEY`:
+`scripts/product-flows-tier.sh` runs Chrome against kinu.run as the `scripted` eval account. Every release runs it after its proof, with `bun run phone:flows`, which uses the phone app the same way; `bun run e2e` runs both and then the first-run tier and `gate:infra`. All of them play a script instead of a model, so none spends model money; four browser flows (`desktop-resize`, `desktop-switch`, `computer-sessions`, `agent-job`) and three first-run cases start a real cloud computer. It needs `KINU_EVAL_WEB_IDENTITY` and `KINU_SCRIPTED_MODEL_KEY`:
 
 ```bash
 bash scripts/product-flows-tier.sh

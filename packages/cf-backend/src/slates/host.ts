@@ -16,7 +16,7 @@ import {
   type SlateSurfaceCatalog, type LiveShareRecord, type SlateViewer, type ShareViewerClaim, type MissionGovernor, type EphemeralSlateAddress,
   type SlateFileChange, type SlateOperation, type EgressPrincipal, type Usage,
 } from '@kinu.run/core';
-import { attempt, attemptInItsWords, CODE_IS_REFUSAL, ERROR_CODES, KinuError, refusalOf, settle, settleLogged, toKinuError, type Refusal } from '@kinu.run/core/obs';
+import { attempt, attemptInItsWords, CODE_IS_REFUSAL, diagnostics, ERROR_CODES, KinuError, refusalOf, settle, settleLogged, toKinuError, type Refusal } from '@kinu.run/core/obs';
 import type { ApprovalSpend } from '@kinu.run/core';
 import { Cause, Effect } from 'effect';
 import { ONLY_A_PAGE_PUSHES, PAGE_KEEPS_NO_DATA, ResidentSlateProcesses, type ResidentSlateDeps, type ResidentSlateProcess } from './resident';
@@ -364,16 +364,22 @@ ask(); document.getElementById("ask").addEventListener("click", ask);`,
         admission.settle(shareOutcome(response));
       }
 
+      if (response.status >= 500) diagnostics.event('slate.share_errored', { share: handle, slate: admission.share.slate, status: response.status });
+
       return response;
     });
 
     return settle(Effect.catchCause(serving, (failed) => Effect.sync(() => {
       this.invocations.delete(admission.invocation);
       const error = toKinuError({ doing: `slate share ${handle}`, cause: Cause.squash(failed), otherwise: 'io' });
+      const refused = error.code === 'denied' || error.code === 'missing';
+
       admission.settle('error');
 
+      if (!refused) diagnostics.failure('slate.share_failed', error, { share: handle, slate: admission.share.slate });
+
       return new Response(error.message, {
-        status: error.code === 'denied' || error.code === 'missing' ? 404 : 500,
+        status: refused ? 404 : 500,
         headers: { 'cache-control': 'no-store' },
       });
     })));

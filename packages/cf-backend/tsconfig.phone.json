@@ -111,8 +111,8 @@
       "@kinu.run/compaction": [
         "../compaction/src/index.ts"
       ],
-      "@kinu.run/core/web/server-address": [
-        "../core/src/web/server-address.ts"
+      "@kinu.run/core/utils/server-address": [
+        "../core/src/utils/server-address.ts"
       ]
     }
   },

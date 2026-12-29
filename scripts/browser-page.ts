@@ -3,10 +3,10 @@
  * composer. The product flows drive pages with it (`scripts/product-flows.ts`), and so does every other browser row,
  * which loads none of the flows by needing a wait.
  */
-import type { Browser, ElementHandle, Page } from 'puppeteer';
+import { TimeoutError, type Browser, type ElementHandle, type Page } from 'puppeteer';
 import * as v from 'valibot';
 import { hostedActorSocketPath, JsonValueSchema, redactSecrets, type JsonValue } from '@kinu.run/core';
-import { tolerate } from '@kinu.run/core/obs';
+import { renderThrownChain, tolerate } from '@kinu.run/core/obs';
 import { evalWorkspaceName } from '@kinu.run/test-utils';
 import { beatWorkspace } from '../evals/src/session';
 import { signedInPage } from '../evals/src/browser';
@@ -257,6 +257,25 @@ export async function named<Value>(what: string, wait: () => Promise<Value>): Pr
   }
 }
 
+/** What each frame of `page` shows now: its address without its query, and its first words. */
+async function shown(page: Page): Promise<string> {
+  const frames = page.frames();
+  const words = await Promise.allSettled(frames.map(async (frame) => String(await frame.evaluate("(document.body?.innerText ?? '').trim().slice(0, 200)"))));
+
+  return words.map((said, at) => `${frames[at]?.url().split('?')[0] ?? ''}: ${said.status === 'fulfilled' ? JSON.stringify(said.value) : `unread, ${renderThrownChain({ cause: said.reason })}`}`).join('; ');
+}
+
+/** `wait`, which names what `page` showed where its time runs out. */
+async function inTime<Value>(page: Page, what: string, wait: Promise<Value>): Promise<Value> {
+  try {
+    return await wait;
+  } catch (cause) {
+    if (!(cause instanceof TimeoutError)) throw cause;
+
+    throw new Error(`waiting for ${what}, time ran out while the page showed ${await shown(page)}`, { cause });
+  }
+}
+
 /** Wait until `condition` holds in the page, or fail at once naming the dead end
  *  the page shows instead (a page opened without {@link recordDeadEnds}
  *  cannot show a failed turn or a script that never loaded). A module graph the
@@ -265,7 +284,7 @@ export async function named<Value>(what: string, wait: () => Promise<Value>): Pr
 export async function until(page: Page, what: string, condition: string): Promise<void> {
   await named(what, async () => {
     for (;;) {
-      const outcome = String(await (await page.waitForFunction(`${FILES_FAILURE} ?? ((${condition}) ? 'reached' : ${DEAD_END})`, { polling: 100 })).jsonValue());
+      const outcome = String(await (await inTime(page, what, page.waitForFunction(`${FILES_FAILURE} ?? ((${condition}) ? 'reached' : ${DEAD_END})`, { polling: 100 }))).jsonValue());
 
       if (outcome === 'reached') return;
 
@@ -290,7 +309,7 @@ export async function waitOn<Value>(page: Page, what: string, promise: Promise<V
     });
 
     try {
-      return await Promise.race([promise, deadEnd]);
+      return await inTime(page, what, Promise.race([promise, deadEnd]));
     } finally {
       reached.abort();
     }

@@ -18,6 +18,7 @@ import type { ReportedRoute } from './app-routes';
 import { Cause, Effect } from 'effect';
 import { KinuError } from '../obs/index';
 import { settle } from '../obs/effect';
+import { serverHeaders, serverUrl } from '../utils/server-address';
 
 export interface PageIdentity {
   /** The build this page loaded (not the live one), or null when unidentified. */
@@ -89,9 +90,9 @@ export function reportChatStreamFailure(
 
 /** Never rejects on the network; `keepalive` outlives a reload. A refused report rejects. */
 function send(report: ClientErrorReport | ChatStreamFailureReport): Effect.Effect<void, KinuError> {
-  const posted = Effect.promise(async () => fetch(CLIENT_ERROR_ENDPOINT, {
+  const posted = Effect.promise(async () => fetch(serverUrl(CLIENT_ERROR_ENDPOINT), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { ...serverHeaders(), 'content-type': 'application/json' },
     body: JSON.stringify(report),
     keepalive: true,
   }));

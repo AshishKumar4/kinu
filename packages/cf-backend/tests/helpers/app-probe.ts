@@ -101,7 +101,7 @@ export async function appProbe(): Promise<AppProbe> {
 /** One value per path parameter the /api routes declare; a regex param's sample must satisfy it. */
 const PARAM_SAMPLES = new Map([
   ['name', 'jarvis'], ['id', 'device-1'], ['device', 'device-1'], ['key', 'openai.bearer'], ['hash', 'a'.repeat(64)], ['run', 'run-1'],
-  ['userId', 'b'.repeat(32)], ['ref', 'ci'], ['workspace', 'jarvis'], ['slate', 'board'], ['part', 'summary'], ['digest', 'a'.repeat(64)],
+  ['userId', 'b'.repeat(32)], ['ref', 'ci'], ['workspace', 'jarvis'], ['slate', 'board'], ['part', 'summary'], ['digest', 'a'.repeat(64)], ['sha256', 'a'.repeat(64)],
   ['token', 'inv_0123456789abcdef'],
 ]);
 

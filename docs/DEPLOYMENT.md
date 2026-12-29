@@ -494,7 +494,7 @@ It took 10 min 46 s on 2026-12-23, most of it the unit suites. In order:
 3. The buckets, before the Worker that reads them: the release archive, the computer's tools and the runtime catalog.
 4. Both Workers. Each version's message on Cloudflare names the pair it replaced, which is what a rollback reads.
 5. The proof, against the live site: both versions answer, each download matches its signature, and the app draws for a signed-in person with no error. A red proof puts both Workers back.
-6. The use, on the live site as the scripted test account: every browser flow (7 min on 2026-12-28) and the phone app's (7 s). They spend no model money and remove the workspaces they make. A red flow puts both Workers back.
+6. The use, on the live site as the scripted test account: every browser flow (over 7 min on 2026-12-28) and the phone app's (7 s). They spend no model money and remove the workspaces they make; four of them start a real cloud computer for under a minute each. A red browser flow runs once more alone. Red again, both Workers go back. Green, the fault comes and goes, so the release stands and names it.
 
 It needs `wrangler login`, the release signing key (§ Release signing), `KINU_CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for the buckets, and `KINU_EVAL_WEB_IDENTITY`, kinu.run's `DEV_IDENTITY_SECRET`. All of them live outside the tree.
 

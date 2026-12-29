@@ -14,9 +14,9 @@
  * Needs `wrangler login`, the release signing key (scripts/sign-release.ts) and KINU_EVAL_WEB_IDENTITY, the test
  * account's authority on kinu.run.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Page } from 'puppeteer';
 import * as v from 'valibot';
@@ -57,12 +57,20 @@ const ConfigSchema = v.object({ r2_buckets: v.array(v.object({ binding: v.string
 
 const HealthSchema = v.object({ build: BuildStampSchema });
 
-/** Runs one step on the terminal; a failure ends the release. */
-function step(argv: readonly string[], options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> } = {}): void {
-  console.log(`\n▸ ${argv.join(' ')}`);
-  const ran = Bun.spawnSync([...argv], { cwd: options.cwd ?? ROOT, env: { ...process.env, ...options.env }, stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' });
+interface StepOptions { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }
 
-  if (ran.exitCode !== 0) throw new Error(`${argv.join(' ')} exited ${String(ran.exitCode)}`);
+/** Runs one command on the terminal; how it exited. */
+function run(argv: readonly string[], options: StepOptions = {}): number {
+  console.log(`\n▸ ${argv.join(' ')}`);
+
+  return Bun.spawnSync([...argv], { cwd: options.cwd ?? ROOT, env: { ...process.env, ...options.env }, stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }).exitCode;
+}
+
+/** Runs one step on the terminal; a failure ends the release. */
+function step(argv: readonly string[], options: StepOptions = {}): void {
+  const code = run(argv, options);
+
+  if (code !== 0) throw new Error(`${argv.join(' ')} exited ${String(code)}`);
 }
 
 /** One command's answer. */
@@ -240,10 +248,35 @@ async function prove({ app, front }: Pair): Promise<void> {
   console.log('  a signed-in person gets the app, with no error');
 }
 
-/** Uses kinu.run as people do, as the test accounts whose model plays a script: the website's flows, then the phone app's.
- *  They spend no model money and leave no workspace behind. */
+/** Runs the website's flows, or those `only` names, and says which were red. */
+function redFlows(...only: readonly string[]): readonly string[] {
+  const report = join(ROOT, 'dist', 'product-flows.xml');
+
+  mkdirSync(dirname(report), { recursive: true });
+  rmSync(report, { force: true });
+
+  if (run(['bash', 'scripts/product-flows-tier.sh', ...only, '--reporter=junit', `--reporter-outfile=${report}`]) === 0) return [];
+  const suites = existsSync(report) ? readFileSync(report, 'utf8').matchAll(/<testsuite name="product-flow:([\w-]+) [^>]*failures="[1-9]/g) : [];
+  const red = [...suites].flatMap(([, row]) => row ?? []);
+
+  if (red.length === 0) throw new Error('the website\'s flows did not run');
+
+  return red;
+}
+
+/**
+ * Uses kinu.run as people do, as the test accounts whose model plays a script: the website's flows, then the phone app's.
+ * They spend no model money and leave no workspace behind. A red flow runs once more alone. Red again, this build is at
+ * fault. Green, the fault comes and goes and the build before may hold it too, so the release stands and names it: 1 of
+ * the 14 runs of `app-agent-own` on 2026-12-28 met a 500 the live build already held.
+ */
 function use(): void {
-  step(['bash', 'scripts/product-flows-tier.sh']);
+  const red = redFlows();
+  const again = red.filter((row) => redFlows(`--flow=${row}`).length > 0);
+
+  if (again.length > 0) throw new Error(`red twice on kinu.run: ${again.join(', ')}`);
+
+  if (red.length > 0) console.log(`\nRed once and green alone, so a fault that comes and goes: ${red.join(', ')}. What it met is above.`);
   step(['bun', 'run', 'phone:flows']);
 }
 

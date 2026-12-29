@@ -126,8 +126,8 @@
       "@kinu.run/compaction": [
         "./build/types/packages/compaction/src/index.d.ts"
       ],
-      "@kinu.run/core/web/server-address": [
-        "./build/types/packages/core/src/web/server-address.d.ts"
+      "@kinu.run/core/utils/server-address": [
+        "./build/types/packages/core/src/utils/server-address.d.ts"
       ]
     }
   },

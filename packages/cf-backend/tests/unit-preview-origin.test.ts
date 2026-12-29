@@ -1208,6 +1208,7 @@ const PUBLIC_API = [
   '/api/cli', // a CLI bearer
   `${DEPLOY_API}/`, // the deploy door's run key
   '/api/health', // the build stamp
+  '/api/app/', // the phone app's signed updates, which it asks for before anyone signs in
   '/api/shared/blueprint/', // a signed blueprint id
   LIVE_SHARE_OPEN_PATH, // a public share opens signed out; a named one reads its session itself, the cross-site rule with it
   '/api/workspaces/:name/webhook/', // a signed delivery URL

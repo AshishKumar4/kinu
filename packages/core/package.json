@@ -26,7 +26,7 @@
     "./web/hero-canvas": "./src/web/hero-canvas.ts",
     "./web/inspector-layout": "./src/web/inspector-layout.ts",
     "./web/picture-src": "./src/web/picture-src.ts",
-    "./web/server-address": "./src/web/server-address.ts",
+    "./utils/server-address": "./src/utils/server-address.ts",
     "./web/stored": "./src/web/stored.ts"
   },
   "dependencies": {
