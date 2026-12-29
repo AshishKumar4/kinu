@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { detachPromise, WorkspaceRosterProvider } from 'kinu';
+import { detachPromise } from 'kinu';
 import { usePalette } from '~/look/theme';
 import { useServer } from '~/session/server';
 import { useComingsAndGoings } from '~/session/on-phone';
@@ -28,23 +28,17 @@ export default function App() {
 
   const base = palette.mode === 'dark' ? DarkTheme : DefaultTheme;
 
-  const screens = (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, fullScreenGestureEnabled: true, freezeOnBlur: true }}>
-      <Stack.Protected guard={server !== null}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="w/[name]" />
-        <Stack.Screen name="new" options={{ presentation: 'modal' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={server === null}><Stack.Screen name="sign-in" options={{ animation: 'fade' }} /></Stack.Protected>
-    </Stack>
-  );
-
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.bg }}>
       <KeyboardProvider>
         <ThemeProvider value={{ ...base, colors: { ...base.colors, background: palette.bg, card: palette.bg, primary: palette.accent, text: palette.text, border: palette.border } }}>
           <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} hidden />
-          <Room>{server === null ? screens : <WorkspaceRosterProvider key={server}>{screens}</WorkspaceRosterProvider>}</Room>
+          <Room>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'fade' }}>
+              <Stack.Protected guard={server !== null}><Stack.Screen name="(in)" /></Stack.Protected>
+              <Stack.Protected guard={server === null}><Stack.Screen name="sign-in" /></Stack.Protected>
+            </Stack>
+          </Room>
         </ThemeProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

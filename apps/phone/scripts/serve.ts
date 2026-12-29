@@ -7,6 +7,7 @@
  * The page and Kinu share this address, so a browser's own rules hold: the page asks by path, and what belongs to Kinu
  * goes on to KINU_EVAL_ORIGIN (kinu.run) as the named test account, whose session this process holds.
  */
+import { createHash, randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { ServerWebSocket } from 'bun';
 
@@ -19,8 +20,8 @@ interface Relay { readonly to: string; upstream: WebSocket | null; readonly held
 /** What Kinu answers; every other address is the app's. */
 const KINU = /^\/(api|agents|auth|login)(\/|$)/u;
 
-/** The test account's session on `origin`, by the exchange every test page signs in with. */
-async function session(origin: string, account: string): Promise<string> {
+/** The test account's session in a browser on `origin`, by the exchange every test page signs in with. */
+async function browserSession(origin: string, account: string): Promise<string> {
   const secret = process.env['KINU_EVAL_WEB_IDENTITY'];
 
   if (secret === undefined || secret === '') throw new Error('KINU_EVAL_WEB_IDENTITY is not set, so nobody can sign in');
@@ -32,6 +33,22 @@ async function session(origin: string, account: string): Promise<string> {
   const cookie = answer.headers.get('set-cookie')?.split(';')[0];
 
   if (!answer.ok || cookie === undefined) throw new Error(`${origin} answered the sign-in with ${String(answer.status)}`);
+
+  return cookie;
+}
+
+/** The app's own session: that browser approves the app, and the code it hands back is traded as `src/session/sign-in.ts` trades it. */
+async function session(origin: string, account: string): Promise<string> {
+  const verifier = randomBytes(32).toString('hex');
+  const asked = { challenge: createHash('sha256').update(verifier).digest('base64url'), state: randomBytes(32).toString('hex') };
+  const approved = await fetch(`${origin}/auth/app`, { method: 'POST', headers: { cookie: await browserSession(origin, account), origin }, body: new URLSearchParams(asked) });
+  const code = /[?;]code=([\w-]+)/u.exec(await approved.text())?.[1];
+
+  if (code === undefined) throw new Error(`${origin} handed the app no code (${String(approved.status)})`);
+  const traded = await fetch(`${origin}/auth/app/session`, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ code, verifier }) });
+  const cookie = traded.headers.get('set-cookie')?.split(';')[0];
+
+  if (!traded.ok || cookie === undefined) throw new Error(`${origin} refused the app's code with ${String(traded.status)}: ${await traded.text()}`);
 
   return cookie;
 }
@@ -95,7 +112,14 @@ export async function serve(at: { readonly origin: string; readonly account: str
     },
   });
 
-  return { url: `http://localhost:${String(server.port)}`, stop: () => server.stop(true) };
+  const stop = async () => {
+    await server.stop(true);
+    const ended = await fetch(`${at.origin}/logout`, { method: 'POST', headers: signed, redirect: 'manual' });
+
+    if (ended.status >= 400) throw new Error(`${at.origin} did not sign the app out (${String(ended.status)})`);
+  };
+
+  return { url: `http://localhost:${String(server.port)}`, stop };
 }
 
 if (import.meta.main) {

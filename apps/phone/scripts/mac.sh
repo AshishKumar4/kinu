@@ -33,7 +33,7 @@ prepare)
 sync) sync ;;
 simulator)
   sync
-  build "-destination 'platform=iOS Simulator,name=$device' CODE_SIGNING_ALLOWED=NO"
+  build "-destination 'platform=iOS Simulator,name=$device' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO"
   run "xcrun simctl boot '$device' 2>/dev/null; xcrun simctl bootstatus '$device' >/dev/null
     xcrun simctl ui '$device' appearance ${2:-dark}
     xcrun simctl install '$device' kinu-build/derived/Build/Products/Release-iphonesimulator/Kinu.app

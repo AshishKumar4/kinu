@@ -229,6 +229,7 @@ const USER_DO_METHODS = [
   'userMcp_toolDescriptors',
   'verifyAccessToken',
   'verifyBrowserSession',
+  'continueBrowserSession',
   'verifyCliAgentConnectTicket',
   'verifyCliToken',
   'verifyCliSocketBearer',

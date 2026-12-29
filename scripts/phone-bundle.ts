@@ -15,6 +15,8 @@ async function bundle(watch = false): Promise<void> {
     logLevel: 'error',
     root: web,
     resolve: {
+      // A phone has no document: a package that ships a version for React Native is taken at that one.
+      conditions: ['react-native', 'module', 'import', 'default'],
       alias: [
         { find: /^@\//u, replacement: `${join(web, 'src')}/` },
         // Reached only by code that runs on a server; the web client's build stands in for them the same way.
