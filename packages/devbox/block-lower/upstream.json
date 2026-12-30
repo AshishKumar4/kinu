@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-23",
+  "date": "2026-12-30",
   "base": "cloudflare/debian-trixie",
   "sandboxVersion": "1.0.2",
   "sandbox": "docker.io/cloudflare/sandbox@sha256:c2733169f130f73ba4f1cc0de169570936145ed013fbdf63707bf7d5386a4b81",
@@ -16,7 +16,7 @@
   "files": {
     "Cargo.toml": "e1a269141da13953785f1fbaa6a18edb10cf644fdc9a710858ac02f31e426f83",
     "Cargo.lock": "42b0f84a3a09ad9cca1e51c35fb750d6fff123ce5c27f99996ced24c98d22109",
-    "tools-setup.sh": "0ee3b1519607bec371053b306e541e413228d60c0a2a479d1b0213357260bcc7",
+    "tools-setup.sh": "46171038c88f1dbf0ee54a38713134cde1429d71cf7ed4a166f0b14dc34cc5bc",
     "tools-build.sh": "7a25bcf9ae2f197a1158554a0caf3eaa9dda332d9cc4b52521a3fb4503aef793",
     "src/index.rs": "e26e54ebcc3893d7ba84470512bde960e239aec9ea7c89b05dd66992417961d7",
     "src/main.rs": "33f3e577afdc3e4d498c6a3e14e0c3e157059413c0df7f5c0ac596da117cd240",
@@ -25,8 +25,8 @@
     "src/storage.rs": "3f6bc14fa497df3e15012abac3a2e4b83d92b9d64b90ef4a65786c5b3bc278ba"
   },
   "tools": {
-    "sha256": "dec9bf89c0f27889ec57d2af749cc76684bdd586d57285714362931b424fdda2",
-    "bytes": 360249386
+    "sha256": "5a225fd114124bc69d283822a12ac689a41015e533295d091702b8260cfb06a6",
+    "bytes": 370224093
   },
   "rust": {
     "version": "1.93.1",

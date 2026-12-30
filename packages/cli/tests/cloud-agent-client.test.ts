@@ -29,6 +29,8 @@ interface MockAgentServer {
   close(): Promise<void>;
 }
 
+// Awaited before it is expected: `expect(promise).resolves` runs the event loop inside this server's own message handler,
+// and Bun 1.4.4 and 1.4.5 then refuse the socket's next frame (oven-sh/bun#45805, fixed in 1.5).
 const servers: MockAgentServer[] = [];
 
 const pendingReads = new Map<() => void, () => void>();
@@ -344,8 +346,8 @@ describe('CloudAgentClient protocol', () => {
   test('reasoning effort reads and writes, past low to high, through the agent RPC seam', async () => {
     const mock = startMockAgentServer();
     const client = newClient(mock);
-    await expect(client.getReasoningEffort()).resolves.toBe('medium');
-    await expect(client.setReasoningEffort('xhigh')).resolves.toEqual({ effort: 'xhigh' });
+    expect(await client.getReasoningEffort()).toBe('medium');
+    expect(await client.setReasoningEffort('xhigh')).toEqual({ effort: 'xhigh' });
     await client.close();
   });
 
@@ -422,7 +424,7 @@ describe('CloudAgentClient protocol', () => {
     const child = parent.openAdditionalAgent(created.name);
 
     if (!child.rename) throw new Error('cloud additional agent has no rename capability');
-    await expect(child.rename('Research partner')).resolves.toEqual({
+    expect(await child.rename('Research partner')).toEqual({
       name: 'researcher-a1b2c3',
       displayName: 'Research partner',
     });
@@ -445,7 +447,7 @@ describe('CloudAgentClient protocol', () => {
     );
     expect(mock.ticketRequests.at(-1)).toEqual({ name: 'helios', auth: 'Bearer ptc_token' });
     mock.reply(responseChunk(request.id, { type: 'text-delta', delta: 'Reviewed' }, true));
-    await expect(turn).resolves.toMatchObject({ text: 'Reviewed' });
+    expect(await turn).toMatchObject({ text: 'Reviewed' });
 
     await child.close();
     await parent.close();
@@ -475,19 +477,19 @@ describe('CloudAgentClient protocol', () => {
     const status = child.status();
 
     expect(await answer('getActorSnapshot', snapshot)).toEqual(['researcher-a1b2c3']);
-    await expect(status).resolves.toEqual({
+    expect(await status).toEqual({
       name: 'Researcher', purpose: 'Review the release', model: 'openai/gpt-own', reasoningEffort: 'high', roleId: 'task',
     });
 
     const model = child.setModel('openai/gpt-next');
 
     expect(await answer('setModel', { ok: true, spec: 'openai/gpt-next' })).toEqual(['openai/gpt-next', 'researcher-a1b2c3']);
-    await expect(model).resolves.toEqual({ spec: 'openai/gpt-next' });
+    expect(await model).toEqual({ spec: 'openai/gpt-next' });
 
     const effort = child.setReasoningEffort('low');
 
     expect(await answer('setReasoningEffort', { ok: true, effort: 'low' })).toEqual(['low', 'researcher-a1b2c3']);
-    await expect(effort).resolves.toEqual({ effort: 'low' });
+    expect(await effort).toEqual({ effort: 'low' });
     await child.close();
     await parent.close();
   });
@@ -535,11 +537,11 @@ describe('CloudAgentClient protocol', () => {
     await watcher.done;
     // A mid-turn branch goes out as a steer; takes, checkpoints and plan reviews are the workspace agent's.
     expect(child.branch('Try the other route')).toBe(false);
-    await expect(child.latestTakes()).resolves.toBeNull();
+    expect(await child.latestTakes()).toBeNull();
     expect(child.checkpoints).toBeNull();
     expect(child.plans).toBeNull();
-    await expect(child.describeTools()).resolves.toEqual(tools);
-    await expect(child.listJobs(5)).resolves.toEqual([]);
+    expect(await child.describeTools()).toEqual(tools);
+    expect(await child.listJobs(5)).toEqual([]);
     // Asking for the workspace agent's memory fails here, without a frame.
     await expect(child.readMemory()).rejects.toThrow('getMemoryContent is not available in an additional agent\'s session.');
     mock.reply(responseChunk(request.id, { type: 'text-delta', delta: 'Reviewed' }, true));
@@ -667,7 +669,7 @@ describe('CloudAgentClient protocol', () => {
     ]);
 
     mock.reply(responseChunk(request.id, { type: 'text-delta', delta: 'two files' }, true));
-    await expect(turn).resolves.toMatchObject({ text: 'two files' });
+    expect(await turn).toMatchObject({ text: 'two files' });
     await client.close();
   });
 
@@ -821,10 +823,10 @@ describe('CloudAgentClient protocol', () => {
     expect(messages[0].parts).toEqual([{ type: 'text', text: 'use the staging cluster instead' }]);
     expect(second.id).not.toBe(first.id);
     mock.reply({ ...responseChunk(second.id, {}, true), landed: 'mid-turn' });
-    await expect(steered).resolves.toEqual({ landed: 'mid-turn' });
+    expect(await steered).toEqual({ landed: 'mid-turn' });
 
     mock.reply(responseChunk(first.id, { type: 'text-delta', delta: 'deploying' }, true));
-    await expect(turn).resolves.toMatchObject({ landed: 'turn', text: 'deploying' });
+    expect(await turn).toMatchObject({ landed: 'turn', text: 'deploying' });
     expect(events.filter((event) => event.type === 'turn-start')).toHaveLength(1);
     expect(events.filter((event) => event.type === 'turn-end')).toHaveLength(1);
     await client.close();
@@ -841,7 +843,7 @@ describe('CloudAgentClient protocol', () => {
     const request = await firstChatRequest(mock);
 
     mock.reply(responseChunk(request.id, { type: 'text-delta', delta: 'ran' }, true));
-    await expect(turn).resolves.toMatchObject({ landed: 'turn', text: 'ran' });
+    expect(await turn).toMatchObject({ landed: 'turn', text: 'ran' });
     expect(events.filter((event) => event.type === 'turn-start')).toHaveLength(1);
     await client.close();
   });
@@ -914,7 +916,7 @@ describe('CloudAgentClient protocol', () => {
     const latestRpc = await waitFor(() => mock.frames.find((f) => f.type === 'rpc' && f.method === 'latestAlternateTakes'), 'latest rpc');
     expect(latestRpc.args).toEqual([]);
     mock.reply({ type: 'rpc', id: latestRpc.id, success: true, done: true, result: decodeJsonValue({ value: set }) });
-    await expect(latest).resolves.toMatchObject({ id: 'take-1', turnId: 'm2' });
+    expect(await latest).toMatchObject({ id: 'take-1', turnId: 'm2' });
 
     const pick = client.pickTake('take-1', 'alt');
     const pickRpc = await waitFor(() => mock.frames.find((f) => f.type === 'rpc' && f.method === 'pickAlternateTake'), 'pick rpc');
@@ -927,7 +929,7 @@ describe('CloudAgentClient protocol', () => {
     };
 
     mock.reply({ type: 'rpc', id: pickRpc.id, success: true, done: true, result: decodeJsonValue({ value: picked }) });
-    await expect(pick).resolves.toEqual(picked);
+    expect(await pick).toEqual(picked);
     await client.close();
   });
 
@@ -957,7 +959,7 @@ describe('CloudAgentClient protocol', () => {
     const seen = await waitFor(() => mock.frames.find((f) => f.type === 'rpc' && f.method === 'markChangelogSeen'), 'seen rpc');
 
     mock.reply({ type: 'rpc', id: seen.id, success: true, done: true, result: null });
-    await expect(read).resolves.toEqual({ entries: recorded.entries, unseenCount: recorded.unseenCount });
+    expect(await read).toEqual({ entries: recorded.entries, unseenCount: recorded.unseenCount });
     await client.close();
   });
 
@@ -1022,7 +1024,7 @@ describe('CloudAgentClient — Steer-as-Branch RPC contract', () => {
     expect(statuses[1]).toMatchObject({ type: 'branch_status', status: 'settled', takeSetId: 'take-1', turnId: 'm2' });
 
     mock.reply(responseChunk(request.id, { type: 'text-delta', delta: 'deploying' }, true));
-    await expect(turn).resolves.toMatchObject({ text: 'deploying', hadError: false });
+    expect(await turn).toMatchObject({ text: 'deploying', hadError: false });
     await client.close();
   });
 
@@ -1169,7 +1171,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     ticketGate.resolve();
     await ticketReturned.promise;
 
-    await expect(turn).resolves.toMatchObject({ hadError: true });
+    expect(await turn).toMatchObject({ hadError: true });
     expect(mock.connectUrls).toHaveLength(1);
   });
 
@@ -1199,7 +1201,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     );
     answer(mock, asked, { status: 'settled', turnId: request.id, landed: 'turn', outcome: 'completed' });
 
-    await expect(turn).resolves.toMatchObject({ text: 'the cause was a stale lease.', hadError: false });
+    expect(await turn).toMatchObject({ text: 'the cause was a stale lease.', hadError: false });
     expect(events.flatMap((e) => (e.type === 'text-delta' ? [e.delta] : [])).join('')).toBe('the cause was a stale lease.');
     expect(chatRequests(mock)).toHaveLength(1);
     expect(mock.frames.some((f) => f.type === CHAT_MESSAGE_TYPES.STREAM_RESUME_REQUEST)).toBe(false);
@@ -1219,7 +1221,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     mock.chatMessages.push({ id: request.id, role: 'user', turnId: request.id, content: 'long migration', createdAt: 1 }, { id: 'answer-1', role: 'assistant', turnId: request.id, content: 'migrated.', createdAt: 2 });
     answer(mock, again, { status: 'settled', turnId: request.id, landed: 'turn', outcome: 'completed' });
 
-    await expect(turn).resolves.toMatchObject({ text: 'migrated.', hadError: false });
+    expect(await turn).toMatchObject({ text: 'migrated.', hadError: false });
     expect(chatRequests(mock)).toHaveLength(1);
     await client.close();
   });
@@ -1238,7 +1240,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
       { id: 'answer-2', role: 'assistant', turnId: 'later', content: 'not the stopped turn\'s answer', createdAt: 5 },
     );
     answer(mock, await askedAfterDrop(mock), { status: 'settled', turnId: 'first-send', landed: 'turn', outcome: 'completed' });
-    await expect(carried).resolves.toMatchObject({ landed: 'turn', text: 'both done.', hadError: false });
+    expect(await carried).toMatchObject({ landed: 'turn', text: 'both done.', hadError: false });
 
     const stopped = client.send('abandon it');
     await waitFor(() => chatRequests(mock)[1], 'second chat request');
@@ -1246,7 +1248,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     const asked = await waitFor(() => mock.frames.filter((f) => f.type === 'rpc' && f.method === 'awaitSend')[1], 'awaitSend #2');
 
     answer(mock, asked, { status: 'settled', turnId: 'stopped', landed: 'turn', outcome: 'aborted' });
-    await expect(stopped).resolves.toMatchObject({ landed: 'turn', text: '', hadError: false });
+    expect(await stopped).toMatchObject({ landed: 'turn', text: '', hadError: false });
     await client.close();
   });
 
@@ -1264,7 +1266,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     const cancel = await waitFor(() => mock.frames.find((f) => f.type === 'rpc' && f.method === 'cancelCurrentWork'), 'cancelCurrentWork');
 
     answer(mock, cancel, { cancelled: true });
-    await expect(turn).resolves.toMatchObject({ landed: 'turn', hadError: false });
+    expect(await turn).toMatchObject({ landed: 'turn', hadError: false });
     // The answer to the ask comes after the Stop ended the turn: it ends nothing more. A read behind it on the wire.
     answer(mock, asked, { status: 'none' });
     await client.history();
@@ -1282,7 +1284,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     await firstChatRequest(mock);
     answer(mock, await askedAfterDrop(mock), { status: 'none' });
 
-    await expect(turn).resolves.toMatchObject({ hadError: true });
+    expect(await turn).toMatchObject({ hadError: true });
     expect(events.some((e) => e.type === 'error' && e.message.includes('No turn took this message'))).toBe(true);
     await client.close();
   });
@@ -1296,7 +1298,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
 
     await firstChatRequest(mock);
     answer(mock, await askedAfterDrop(mock), { status: 'settled', turnId: 'another-turn', landed: 'mid-turn', outcome: 'completed' });
-    await expect(steer).resolves.toEqual({ landed: 'mid-turn' });
+    expect(await steer).toEqual({ landed: 'mid-turn' });
 
     const failed = client.send('try again');
     const request = await waitFor(() => chatRequests(mock)[1], 'second chat request');
@@ -1305,7 +1307,7 @@ describe('CloudAgentClient — a dropped socket asks the workspace how its turn 
     const asked = await waitFor(() => mock.frames.filter((f) => f.type === 'rpc' && f.method === 'awaitSend')[1], 'awaitSend #2');
 
     answer(mock, asked, { status: 'settled', turnId: v.parse(v.string(), request.id), landed: 'turn', outcome: 'error' });
-    await expect(failed).resolves.toMatchObject({ hadError: true });
+    expect(await failed).toMatchObject({ hadError: true });
     expect(events.some((e) => e.type === 'error' && e.message.includes('ended error'))).toBe(true);
     await client.close();
   });

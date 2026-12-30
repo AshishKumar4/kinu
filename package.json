@@ -1,7 +1,7 @@
 {
   "name": "kinu",
   "private": true,
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "description": "Kinu gives AI agents a durable computer of their own. It adapts and improves with use, runs locally or fully in the cloud, and solves hard tasks by exploring multiple approaches and letting executable checks choose the winner.",
   "license": "MIT",
   "keywords": [
@@ -163,7 +163,7 @@
     "valibot": "^1.5.0",
     "zod": "^4.6.7"
   },
-  "//devDependencies:bun": "Bun 1.4.3 carries both oven-sh/bun#44279 (retired-realm crashes, which the canary pin was for) and #44581 (13a98b0dbd), whose absence left a synchronous spawn spinning over a zombie child: the production deploy contract row went silent in 12 of 48 runs on canary 9bd19c98e and 0 of 96 on 1.4.3 (2026-10-14, #83).",
+  "//devDependencies:bun": "Exact, and the one the CLI requires (core bun-runtime.ts). 1.4.4 fixed an out-of-bounds write in the brotli decoder every fetch runs (GHSA-663w-cv8g-jj2p), and 1.4.5 more in its HTTP, TLS, DNS and zstd. 1.4.3 carried both oven-sh/bun#44279 (retired-realm crashes, which the canary pin was for) and #44581 (13a98b0dbd), whose absence left a synchronous spawn spinning over a zombie child: the production deploy contract row went silent in 12 of 48 runs on canary 9bd19c98e and 0 of 96 on 1.4.3 (2026-10-14, #83).",
   "//devDependencies:@nimbus-sh/runtime": "Nimbus numbers a runtime rebuild as a prerelease of its upstream version (3.13.14-1, the reproducible CPython core 0.16 requires), and semver ranks it below the plain 3.13.14, so a caret picks the older build. Both stay exact; move them with core.",
   "devDependencies": {
     "@earendil-works/pi-ai": "^0.87.1",
@@ -180,7 +180,7 @@
     "@vitest/coverage-istanbul": "^4.1.12",
     "agents": "^0.29.0",
     "aws4fetch": "^1.0.20",
-    "bun": "1.4.3",
+    "bun": "1.4.5",
     "capnweb": "^0.12.0",
     "chess.js": "^1.4.0",
     "effect": "4.0.0-rc.117",
@@ -238,7 +238,7 @@
   "//overrides:minimatch": "minimatch 9.0.9 and 10.2.6 carry GHSA-g3hv-75wg-m249 (globparts amplification denial of service), fixed only in 11.0.1. Pin 11.0.22 for npm workspace discovery and the Pi comparison dependency; retain minimatch/match APIs and verify workspace discovery. Remove once every upstream range resolves a patched release.",
   "overrides": {
     "glob": "14.0.9",
-    "minimatch": "11.0.22",
+    "minimatch": "11.0.25",
     "basic-ftp": "^6.2.6",
     "katex": "^0.18.11",
     "lodash-es": "^4.18.1",

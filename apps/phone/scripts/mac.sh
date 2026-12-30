@@ -27,7 +27,7 @@ build() { run "cd $at/ios && xcodebuild -workspace Kinu.xcworkspace -scheme Kinu
 
 case ${1:-} in
 prepare)
-  run 'mkdir -p kinu-build/bun/bin && cd kinu-build && { [ -x bun/bin/bun ] || { curl -fsSL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.3/bun-darwin-aarch64.zip && unzip -qo bun.zip && mv bun-darwin-aarch64/bun bun/bin/ && ln -sf bun bun/bin/bunx && rm -r bun.zip bun-darwin-aarch64; }; } && bun --version
+  run 'mkdir -p kinu-build/bun/bin && cd kinu-build && { [ -x bun/bin/bun ] || { curl -fsSL -o bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-darwin-aarch64.zip && unzip -qo bun.zip && mv bun-darwin-aarch64/bun bun/bin/ && ln -sf bun bun/bin/bunx && rm -r bun.zip bun-darwin-aarch64; }; } && bun --version
     command -v pod >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install -q cocoapods 2>&1 | tail -3; pod --version
     xcrun simctl list devices | grep -q " Kinu (" || xcrun simctl create Kinu "iPhone 18 Pro Max"'
   ;;

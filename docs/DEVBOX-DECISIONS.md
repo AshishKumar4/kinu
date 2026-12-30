@@ -5562,6 +5562,14 @@ keeps the answer until the next boot: the check runs before every desktop action
 away. An account that cannot be read leaves Kinu's own colours and a log line. Unmeasured: what the one read adds to a
 desktop's first start.
 
+D125. The box's Bun moves to 1.4.5 with the CLI's (2026-12-30). Bun before 1.4.4 unpacks a brotli answer with a decoder
+that can write outside its memory (GHSA-663w-cv8g-jj2p), in every `fetch` a program makes, and 1.4.5 fixes more in its
+HTTP, TLS, DNS and zstd. Built from this tree in stock `debian:trixie`, 5 min 42 s: 370,224,093 bytes, and by its
+manifest against the live pin's, 1 of 395 files changed, `usr/local/bin/bun`. A box on the older pin fetches that one
+file at its next start. 1.4.5's own store holds none of the four roots eMudhra's compromised intermediates chain to
+(1.4.3 held them), so the daemon's and the CLI's own filter over every connection is deleted; the box still deselects
+the two Debian carries, for its other programs.
+
 ## Open
 
 O1. Closed by D18 on 2026-09-15: settlement `20260915065241` on clean

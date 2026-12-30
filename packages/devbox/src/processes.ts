@@ -20,9 +20,7 @@ const NODE_TRUST = '--use-openssl-ca';
 
 // Native exec does not inherit start() env; the upstream coding-agents example passes this per process. The trust
 // bundles, and the desktop's display, so a window a program opens lands on the screen the owner watches (D89). The
-// tools' Bun 1.4.3 has no option that drops its own roots (`--use-system-ca` and `--use-openssl-ca` both still answered
-// G3B, 2026-10-21): it distrusts when tools-setup.sh pins a Bun that does, the CLI's (a test holds the two pins equal,
-// and pc-agent's trust test goes red the day that Bun ships the distrust).
+// tools' Bun needs nothing: its own store holds none of the distrusted roots (container-trust.test.ts).
 const CONTAINER_ENV = { NODE_EXTRA_CA_CERTS: CA_PATH, NODE_OPTIONS: NODE_TRUST, REQUESTS_CA_BUNDLE: BUNDLE, DISPLAY: ':0' };
 
 /** A value of `name` as a box process gets it: a program's own `NODE_OPTIONS` with the box's trust after it. */
@@ -242,7 +240,7 @@ const CA_HOOKS = '/etc/ca-certificates/update.d';
 
 /**
  * The roots eMudhra's compromised intermediates chain to (Mozilla bug 2083449), as Debian's ca-certificates names the
- * two it carries (distrusted-roots.json, the one list, which the daemon reads too). Deselected the Debian way: a `!` in
+ * two it carries (distrusted-roots.json). Deselected the Debian way: a `!` in
  * ca-certificates.conf, and update-ca-certificates rebuilds the bundle and the hashed directory OpenSSL reads (curl,
  * Python, Node with `--use-openssl-ca`), for what the box's programs reach directly; 443 goes through the platform's
  * proxy, which judges the chain itself. Once per filesystem: a box whose conf deselects them already skips it.

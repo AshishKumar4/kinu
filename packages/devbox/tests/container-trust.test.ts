@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { getCACertificates } from 'node:tls';
 import * as v from 'valibot';
 
 import { BOX_CHROMIUM_POLICY, BOX_CHROMIUM_POLICY_KEYS, CHROMIUM_PROFILES } from '../src/desktop';
@@ -238,12 +239,14 @@ test('a program\'s own NODE_OPTIONS keeps the box\'s trust after it, in an exec\
   expect(boxEnv({ PATH: '/bin' }).PATH).toBe('/bin');
 });
 
-// The box's Bun keeps its own roots (no option drops them), so it distrusts only when its pin moves to a Bun that does:
-// pc-agent's trust test goes red the day the CLI's Bun ships the distrust, and this holds the box's pin to the CLI's.
-test('the box\'s Bun is the CLI\'s, so the day its distrust ships is one day for both', () => {
+// Nothing filters what the CLI, the daemon and the box's Bun trust: Bun itself dropped the incident's roots (1.4.3 still
+// held them, 2026-10-21), so a Bun that holds one again, or a box pinned to another, is what this stops.
+test('the Bun the CLI requires is the one this runs on and the box carries, and it trusts none of the distrusted roots', () => {
   const setup = readFileSync(join(import.meta.dir, '../block-lower/tools-setup.sh'), 'utf8');
+  const held = new Set(getCACertificates('bundled').map(fingerprintOf));
 
-  expect(/bun-v(\d+\.\d+\.\d+)\/bun-linux/u.exec(setup)?.[1]).toBe(KINU_BUN_VERSION);
+  expect([Bun.version, /bun-v(\d+\.\d+\.\d+)\/bun-linux/u.exec(setup)?.[1]]).toEqual([KINU_BUN_VERSION, KINU_BUN_VERSION]);
+  expect(DISTRUSTED.roots.filter((root) => held.has(root.sha256))).toEqual([]);
 });
 
 // A box's stop ends Chromium with the container, and the next start showed "Restore pages? Chromium didn't shut down
