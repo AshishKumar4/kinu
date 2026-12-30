@@ -14,7 +14,7 @@ import {
 import {
   listKnownAgents, listSidebarAgents, syncCloudAgentRefs, type CloudRefCollision,
 } from '../agent-list';
-import { listCloudAvailableModels } from '../cloud-api';
+import { listCloudAvailableModels, signedInTheme } from '../cloud-api';
 import { connectProvider, readProviderConnections } from '../commands/provider-connect';
 import {
   resolveCloudOrigin,
@@ -768,7 +768,7 @@ export async function runHomeTui(opts: HomeTuiOptions = {}): Promise<HomeTuiActi
   finishHome = complete;
 
   for (const signal of TUI_EXIT_SIGNALS) process.on(signal, onExitSignal);
-  root.render(<HomeApp opts={opts} />);
+  root.render(<HomeApp opts={{ ...opts, tui: { accountTheme: signedInTheme, ...opts.tui } }} />);
 
   return await promise.finally(() => {
     finishHome = null;

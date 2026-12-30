@@ -7,7 +7,7 @@
 import { Hono, type Context } from 'hono';
 import { Effect, Result } from 'effect';
 import {
-  accountTheme, APP_ROUTES, DEFAULT_THEME, err, extractOrchestratorAgentName, ownerCaller,
+  APP_ROUTES, err, extractOrchestratorAgentName, ownerCaller, themeNamed,
   THEME_CONFIG_KEY, serveApp, type ObjectNamespace, type OwnerCapabilityEnv, type ThemeName, type UserCaller,
 } from '@kinu.run/core';
 import { settle, settleLogged, type KinuError } from '@kinu.run/core/obs';
@@ -27,22 +27,22 @@ import type { OrchestratorAgent } from '../orchestrator';
 import type { UserDO } from './user-do';
 import { accountNamed } from './workspace-placement';
 
-type AccountShellEnv<Id> = Pick<Env, 'ASSETS' | 'PREVIEW_HOST_SUFFIX' | 'PREVIEW_HOST_PORT'> & LandingEnv & OwnerCapabilityEnv & {
+type AccountShellEnv<Id> = Pick<Env, 'ASSETS' | 'AUTH_KV' | 'PREVIEW_HOST_SUFFIX' | 'PREVIEW_HOST_PORT'> & LandingEnv & OwnerCapabilityEnv & {
   readonly UserDO: ObjectNamespace<Id, Pick<UserDO, 'getConfig'>>;
 };
 
 /**
- * Behind sign-in: the page names the account's theme, so it paints in it on any device it opens on. The theme is only
- * a look: a read that fails is logged and the page is served in the default, never refused.
+ * Behind sign-in: the page names the theme its account picked, so it paints in it on any device it opens on. The theme is
+ * only a look: a read that fails is logged and the page is served as one with no pick, never refused.
  */
 export const accountShell = async <Id, E extends FamilyEnv<AccountShellEnv<Id>, { identity: AuthIdentity }>>(c: Context<E>): Promise<Response> => serveApp(c.req.raw, c.env, {
   theme: async () => {
-    let theme: ThemeName = DEFAULT_THEME;
+    let theme: ThemeName | null = null;
 
     await settleLogged('app.theme_read_failed', { doing: "reading the account's theme for its page", otherwise: 'unavailable' }, async () => {
       const account = accountNamed(c.env.UserDO, c.get('identity').userId);
 
-      theme = accountTheme(await account.getConfig(await ownerCaller(c.env), THEME_CONFIG_KEY));
+      theme = themeNamed(await account.getConfig(await ownerCaller(c.env), THEME_CONFIG_KEY));
     });
 
     return theme;

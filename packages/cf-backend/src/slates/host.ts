@@ -11,10 +11,10 @@ import {
   ephemeralSlateAddress, onceMoreIfNotAdmitted, slateTitle, SLATE_STORAGE_BINDING, SLATE_HOST_BINDING,
   SlateCallRequestSchema, requireWorkModePermission, routeSlateCall, issuedSlateInvocation, SLATE_DRIVEN_MEMBERS,
   isJsonAnswer, JsonValueSchema, isSlateMethodName, answeredRefusal, reoriginateRequest,
-  escapeHtml, publicPage, sharedBuildRefusal,
+  escapeHtml, platformTheme, publicPage, sharedBuildRefusal, wearing,
   type JsonValue, type SlateRoute, type SlateCallRequest, type SlateCallResult, type SlateSurfaceResult, type SlateSurfaceValue, type SlateInvocation,
   type SlateSurfaceCatalog, type LiveShareRecord, type SlateViewer, type ShareViewerClaim, type MissionGovernor, type EphemeralSlateAddress,
-  type SlateFileChange, type SlateOperation, type EgressPrincipal, type Usage,
+  type SlateFileChange, type SlateOperation, type EgressPrincipal, type PlatformThemeEnv, type Usage,
 } from '@kinu.run/core';
 import { attempt, attemptInItsWords, CODE_IS_REFUSAL, diagnostics, ERROR_CODES, KinuError, refusalOf, settle, settleLogged, toKinuError, type Refusal } from '@kinu.run/core/obs';
 import type { ApprovalSpend } from '@kinu.run/core';
@@ -56,7 +56,7 @@ export interface SlateDispatchContext {
 
 export interface SlateHostDeps extends Omit<ResidentSlateDeps, 'retained' | 'bundler'> {
   readonly ctx: DurableObjectState;
-  readonly env: Pick<Env, 'LOADER' | 'ASSETS'>;
+  readonly env: Pick<Env, 'LOADER' | 'ASSETS'> & PlatformThemeEnv;
   readonly workspace: string;
   /** The object's slate build records, which its owner reads and moves on a file change before any host is loaded. */
   readonly builds: SlateBuilds;
@@ -322,7 +322,9 @@ export class SlateHost {
 ask(); document.getElementById("ask").addEventListener("click", ask);`,
     });
 
-    return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', [SLATE_NEEDS_HEADER]: 'consent' } });
+    const page = new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', [SLATE_NEEDS_HEADER]: 'consent' } });
+
+    return wearing(page, await platformTheme(this.deps.env));
   }
 
   async routeShare(

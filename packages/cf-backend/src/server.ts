@@ -32,6 +32,7 @@ import { handleInboundMail } from "./mail/handler";
 import { MONITOR_SINGLETON } from "./monitor/monitor-do";
 import { handleSlateShareHostRequest } from "./slate-share-route";
 import { handleNimbusPreviewHostRequest, previewEntry } from "./nimbus-route";
+import { inPlatformTheme } from "./api/platform-theme";
 import { requestAccount, requestIdentity } from "./auth/session";
 import { sessionRouteGate } from "./auth/request-gate";
 import { APP_FONTS_PATH, appFontFile, containPreviewResponse, hostOf, httpsUpgrade, isPreviewHostRequest, isPublishedHost, mailHostRedirect, published, serveApp, SLATE_FONTS_PATH, VISITOR_SHELL } from "@kinu.run/core";
@@ -286,6 +287,8 @@ for (const path of [APP_ROUTES.explore, `${APP_ROUTES.explore}/*`]) worker.get(p
 worker.use('*', sessionRouteGate());
 
 // Behind sign-in: a preview's owner is sent on to it with a ticket for its host, anyone else told it is not theirs.
+worker.use(PREVIEW_ENTRY_PATH, inPlatformTheme);
+
 worker.get(PREVIEW_ENTRY_PATH, async (c) => await previewEntry(c.req.raw, c.env, c.get('identity').userId));
 
 worker.notFound(accountShell);

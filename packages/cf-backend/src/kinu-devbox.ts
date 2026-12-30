@@ -10,7 +10,7 @@ import {
 } from "@kinu.run/devbox";
 import { getAgentByName } from "agents";
 import { settleLogged } from "@kinu.run/core/obs";
-import { computerStartAnswer, KINU_DESKTOP, markDocument, ownerCaller, previewHostSuffix, workspaceHostLabel, type ComputerSize, type UserCaller } from '@kinu.run/core';
+import { computerStartAnswer, DEFAULT_THEME, desktopColours, markDocument, ownerCaller, previewHostSuffix, workspaceHostLabel, type ComputerSize, type ThemeName, type UserCaller, type WornTheme } from '@kinu.run/core';
 import type { OrchestratorAgent } from "./orchestrator";
 import { lifecycleIncident, restoreNotices } from "./sandbox-lifecycle";
 import {
@@ -35,8 +35,10 @@ interface KinuState extends DevboxState {
 /** Type-only, so nothing here reaches orchestrator code at runtime. */
 type SandboxRootClient = Pick<OrchestratorAgent, "acceptSandboxLifecycleIncident" | "sandboxStopped" | "sandboxRestore" | "workspaceTitle">;
 
-/** What the box asks its owner's limits, as narrow as the egress's vault client: its start, its running time, its stop. */
-interface ComputerLimitsClient {
+/** What the box asks its owner's account, as narrow as the egress's vault client: its start, its running time, its stop,
+ *  and the theme its desktop wears. */
+interface OwnerAccountClient {
+  wornTheme(caller: UserCaller): Promise<WornTheme>;
   limits_admitComputerStart(caller: UserCaller, workspace: string, size: ComputerSize): Promise<ComputerSize>;
   limits_computerTick(caller: UserCaller, workspace: string, size: ComputerSize): Promise<void>;
   limits_computerStopped(caller: UserCaller, workspace: string): Promise<void>;
@@ -82,8 +84,18 @@ export class KinuDevbox extends Devbox<Env> {
   /** The logo's own mark, so the desktop follows it when the mark changes. */
   protected override get desktopMark(): string { return markDocument(); }
 
-  /** The site's theme, so the desktop follows it too. */
-  protected override get desktopColours(): DesktopColours { return KINU_DESKTOP; }
+  /** Its owner's theme, as their other surfaces wear it. A look: one that cannot be read leaves Kinu's own. */
+  protected override async desktopColours(): Promise<DesktopColours> {
+    let theme: ThemeName = DEFAULT_THEME;
+
+    await settleLogged('computer.theme_unread', { doing: "reading the owner's theme for their computer's desktop", otherwise: 'unavailable' }, async () => {
+      const account = await this.#ownerAccount();
+
+      if (account !== null) theme = (await account.owner.wornTheme(account.caller)).theme;
+    });
+
+    return desktopColours(theme);
+  }
 
   /** The zone the edge serves, read as the edge reads it; absent turns port publishing off, and exec and files keep
    *  working. */
@@ -105,7 +117,7 @@ export class KinuDevbox extends Devbox<Env> {
    * hold the box down.
    */
   protected override async admitStart(size: BoxSize): Promise<StartAdmission> {
-    const limits = await this.#ownerLimits();
+    const limits = await this.#ownerAccount();
 
     if (limits === null) return { size };
     const { owner, caller, workspace } = limits;
@@ -117,7 +129,7 @@ export class KinuDevbox extends Devbox<Env> {
    *  object a beat would otherwise start once a minute; an uncounted tick is logged, never the beat's. */
   protected override async onRunningTick(size: BoxSize): Promise<void> {
     await settleLogged('computer.tick_unrecorded', { doing: "counting the computer's running time", otherwise: 'unavailable' }, async () => {
-      const limits = await this.#ownerLimits();
+      const limits = await this.#ownerAccount();
 
       await limits?.owner.limits_computerTick(limits.caller, limits.workspace, size);
     });
@@ -128,7 +140,7 @@ export class KinuDevbox extends Devbox<Env> {
 
     // Its running time stops counting, and its place is free for another of the owner's computers.
     await settleLogged('computer.stop_uncounted', { doing: "telling the owner's limits the computer stopped", otherwise: 'unavailable' }, async () => {
-      const limits = await this.#ownerLimits();
+      const limits = await this.#ownerAccount();
 
       await limits?.owner.limits_computerStopped(limits.caller, limits.workspace);
     });
@@ -173,13 +185,13 @@ export class KinuDevbox extends Devbox<Env> {
     return await revealedForJob(this.env, await this.ctx.storage.get<KinuEgressParams>(EGRESS_CONFIG_KEY));
   }
 
-  /** The owner's limits as this box reaches them, by the owner capability its egress already holds (`send-out.ts`), and
+  /** The owner's account as this box reaches it, by the owner capability its egress already holds (`send-out.ts`), and
    *  the workspace its configuration names; null before the owning workspace configured it. */
-  async #ownerLimits(): Promise<{ readonly owner: ComputerLimitsClient; readonly caller: UserCaller; readonly workspace: string } | null> {
+  async #ownerAccount(): Promise<{ readonly owner: OwnerAccountClient; readonly caller: UserCaller; readonly workspace: string } | null> {
     const params = await this.ctx.storage.get<KinuEgressParams>(EGRESS_CONFIG_KEY);
 
     if (params === undefined) return null;
-    const owner: ComputerLimitsClient = accountNamed(this.env.UserDO, params.ownerUserId);
+    const owner: OwnerAccountClient = accountNamed(this.env.UserDO, params.ownerUserId);
 
     return { owner, caller: await ownerCaller(this.env), workspace: params.workspaceName };
   }

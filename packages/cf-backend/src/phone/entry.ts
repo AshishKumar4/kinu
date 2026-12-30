@@ -43,6 +43,8 @@ export type { WorkspaceRpc } from '@/lib/workspace-rpc';
 
 export * as account from '@/lib/user-api';
 
+export { getWornTheme, setAccountTheme } from '@/lib/user-api';
+
 export * as drive from '@/lib/drive-api';
 
 export * as mail from '@/lib/mail-api';

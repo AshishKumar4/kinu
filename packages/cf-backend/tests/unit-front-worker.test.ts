@@ -8,9 +8,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { createTestUserDO, provisionTestWorkspace, testOwner, TEST_CREDENTIAL_ENCRYPTION_KEY, type TestUserDO } from './helpers/user-do';
 import { orchestratorHarness, type ActorHarness, type HarnessOrchestratorAgent } from './helpers/actor-harness';
 import { routedAgentRequests } from './helpers/agents-sdk';
-import { makeKv } from './helpers/kv';
+import { makeKv, type FakeKv } from './helpers/kv';
 import { workerContext } from './helpers/bindings';
-import { HOSTED_ACTOR_ID_HEADER } from '@kinu.run/core';
+import { HOSTED_ACTOR_ID_HEADER, setPlatformTheme } from '@kinu.run/core';
 import { SESSION_BEARER_HEADER } from '../src/cli/rpc-gate';
 
 // Dynamic: the helpers above install the agents-SDK mock at load.
@@ -35,7 +35,10 @@ const WORKSPACE = 'front-own';
 
 const SHELL = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
 
+const LANDING = '<html>the landing page</html>';
+
 interface Front {
+  readonly kv: FakeKv;
   readonly user: TestUserDO;
   readonly ownerUserId: string;
   readonly session: string;
@@ -77,7 +80,7 @@ async function seam(): Promise<Front> {
   const OrchestratorAgent = { idFromName: (name: string) => name, get: workspaceActor };
   const main: string[] = [];
 
-  const assets = async (input: RequestInfo | URL) => new Response(new URL(new Request(input).url).pathname === '/landing.html' ? 'the landing page' : SHELL, {
+  const assets = async (input: RequestInfo | URL) => new Response(new URL(new Request(input).url).pathname === '/landing.html' ? LANDING : SHELL, {
     headers: { 'content-type': 'text/html' },
   });
 
@@ -89,7 +92,7 @@ async function seam(): Promise<Front> {
   const frontEnv: Partial<FrontEnv> = {};
 
   Object.assign(frontEnv, {
-    UserDO, OrchestratorAgent, ASSETS: { fetch: assets },
+    UserDO, OrchestratorAgent, AUTH_KV: kv, ASSETS: { fetch: assets },
     CLI_PUBLIC_ORIGIN: ORIGIN, PREVIEW_HOST_SUFFIX: PREVIEW_SUFFIX, CF_VERSION_METADATA: { id: 'front-v', tag: '', timestamp: '' },
     // kinu.run's front carries its main Worker's vars, its deploy door among them (front-config.ts).
     CLOUDFLARE_DEPLOY_CLIENT_ID: 'kinu-run-deploy-client',
@@ -110,6 +113,7 @@ async function seam(): Promise<Front> {
   const ctx = workerContext();
 
   const built: Front = {
+    kv,
     user,
     ownerUserId,
     session,
@@ -148,12 +152,19 @@ describe('the front Worker', () => {
       main: seen.main,
       routed: routedAgentRequests.length,
     }).toEqual({
-      landing: [200, 'the landing page', 'front-v'],
+      landing: [200, LANDING, 'front-v'],
       api: ['the main Worker', 'main-v'],
       preview: 'the main Worker',
       main: [`${ORIGIN}/api/user/profile`, `https://p-3000-abc.${PREVIEW_SUFFIX}/`],
       routed: 0,
     });
+  });
+
+  test("the landing page wears the platform's theme", async () => {
+    const seen = await seam();
+
+    await setPlatformTheme(seen.kv, 'graphite');
+    expect(await (await seen.fetch('/')).text()).toBe('<html data-theme="graphite">the landing page</html>');
   });
 
   test('a signed-in page is the account object\'s, which checks the session itself', async () => {

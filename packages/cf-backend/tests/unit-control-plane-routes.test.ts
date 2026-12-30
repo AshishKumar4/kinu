@@ -17,6 +17,7 @@ import {
   type UserCaller, type WorkspaceEntry,
 } from '@kinu.run/core';
 import { mockAgentsSdk } from './helpers/agents-sdk';
+import { makeKv } from './helpers/kv';
 import { sqlExec } from './helpers/user-do';
 import type { ControlEnv } from '../src/control-plane/routes';
 import { ownedByAnotherAccount } from '../src/user/workspace-ownership';
@@ -359,6 +360,7 @@ function harness(options: World = {}): Harness {
   });
 
   const env: ControlRoutesEnv = {
+    AUTH_KV: makeKv(),
     CREDENTIAL_ENCRYPTION_KEY: SECRET,
     CONTROL_PLANE_ADMINS: options.admins ?? OPERATOR,
     // Bound, as on kinu.run: what the readers read was written (`analyticsOff`).
@@ -578,6 +580,18 @@ describe('mutations', () => {
     h.close();
   });
 
+  test("the platform's theme is read, and set only on the record and by a fresh sign-in", async () => {
+    const h = harness();
+    const stale = identity({ authTime: Date.now() - 6 * 60 * 1000 });
+    const look = async () => bodyOf(await control(get('/look'), h.env, identity()));
+    const set = async (theme: string, who = identity()) => answered(await control(post('/actions', { action: 'platform.theme', theme }), h.env, who)).status;
+
+    expect([await set('sepia'), await set('graphite', stale), await look()]).toEqual([400, 403, { theme: 'violet' }]);
+    expect([await set('graphite'), await look()]).toEqual([200, { theme: 'graphite' }]);
+    expect(store.listAudit(h.sql).items[0]).toMatchObject({ operation: 'platform_theme', targetKind: 'platform', target: 'graphite', outcome: 'ok' });
+    h.close();
+  });
+
   test('a refusal by the owning object is a 409, and its reason is the audited detail', async () => {
     const h = harness({ behaviour: { retry: { ok: false, error: 'that job already succeeded' } } });
 
@@ -685,6 +699,7 @@ describe('mutations', () => {
       { action: 'workspace.remove', userId: USER_ID, workspace: 'alpha', confirm: 'alpha' },
       { action: 'workspace.turn_read', userId: USER_ID, workspace: 'alpha', turnId: 't', reason: 'incident' },
       { action: 'account.address_return', email: 'me@ashishkumarsingh.com', label: 'ashish' },
+      { action: 'platform.theme', theme: 'graphite' },
       { action: 'nonsense' },
     ];
 
@@ -699,7 +714,7 @@ describe('mutations', () => {
     expect(store.listPendingAudit(h.sql)).toEqual([]);
     expect(new Set(rows.map((row) => row.operation))).toEqual(new Set([
       'job_cancel', 'job_retry', 'job_dismiss', 'jobs_clear',
-      'approvals_decide', 'shell_grants_revoke', 'workspace_remove', 'workspace_turn_read', 'account_address_return', 'action_rejected',
+      'approvals_decide', 'shell_grants_revoke', 'workspace_remove', 'workspace_turn_read', 'account_address_return', 'platform_theme', 'action_rejected',
     ]));
     h.close();
   });

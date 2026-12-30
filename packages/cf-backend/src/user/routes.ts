@@ -44,7 +44,7 @@ export type UserRoutesAuthority = CloudWorkspaceRegistry & Pick<
   | 'limits' | 'limits_ownWorkersAi' | 'limits_inviteRedeemed'
   | 'getCodexStatus' | 'disconnectCodex' | 'startClaudeSignIn' | 'finishClaudeSignIn'
   | 'chatgptPlan' | 'startChatGptSignIn' | 'cancelChatGptSignIn' | 'startChatGptPasteSignIn' | 'finishChatGptPasteSignIn' | 'signOutChatGpt'
-  | 'getConfig' | 'setConfig' | 'claimConfig'
+  | 'getConfig' | 'setConfig' | 'claimConfig' | 'wornTheme'
   | 'listCloudflareAccounts' | 'selectCloudflareAccount' | 'listAIGateways' | 'selectAIGateway' | 'readGatewayCredits'
   | 'userMcp_list' | 'userMcp_presets' | 'userMcp_add' | 'userMcp_remove' | 'userMcp_connectedPresets'
   | 'userMcp_handleOAuthCallback'

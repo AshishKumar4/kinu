@@ -4,12 +4,12 @@ import { Effect, Cause } from 'effect';
 import { settle } from '@kinu.run/core/obs';
 import { Hono } from 'hono';
 import { AuthError, authenticateRequest, type AuthEnv } from './auth/session';
-import { publicHtmlHeaders } from '@kinu.run/core';
+import { platformTheme, publicHtmlHeaders, wearing } from '@kinu.run/core';
 import type { FamilyEnv } from './api/context';
 
 /** What a deployment shows a visitor with no session: the product's landing where it deploys Kinus for others (its
  *  deploy door is open, kinu.run alone), else its own sign-in, as every Kinu the deploy flow made is one. */
-export type LandingEnv = Pick<Env, 'ASSETS' | 'CLOUDFLARE_DEPLOY_CLIENT_ID'>;
+export type LandingEnv = Pick<Env, 'ASSETS' | 'AUTH_KV' | 'CLOUDFLARE_DEPLOY_CLIENT_ID'>;
 
 /** The landing page, for a request known to carry no session. */
 export function landingPage(request: Request, env: LandingEnv): Promise<Response> {
@@ -21,7 +21,7 @@ export function landingPage(request: Request, env: LandingEnv): Promise<Response
     if (request.method === 'HEAD') return new Response(null, { headers });
 
     const assetUrl = new URL('/landing.html', request.url);
-    const asset = yield* Effect.promise(async () => env.ASSETS.fetch(assetUrl));
+    const [asset, theme] = yield* Effect.promise(async () => Promise.all([env.ASSETS.fetch(assetUrl), platformTheme(env)]));
 
     if (!asset.ok) {
       return yield* Effect.die(new Error(`landing asset returned ${String(asset.status)}`));
@@ -29,11 +29,11 @@ export function landingPage(request: Request, env: LandingEnv): Promise<Response
 
     headers.delete('content-length');
 
-    return new Response(asset.body, {
+    return wearing(new Response(asset.body, {
       status: asset.status,
       statusText: asset.statusText,
       headers,
-    });
+    }), theme);
   }));
 }
 

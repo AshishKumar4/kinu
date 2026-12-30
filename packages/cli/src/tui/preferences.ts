@@ -12,7 +12,8 @@ import {
   type KeymapPresetId,
   type TuiActionId,
 } from './actions';
-import type { ThemeSelection } from './theme';
+import { THEME_NAMES, type ThemeName } from '@kinu.run/core';
+import type { ThemePreference } from './theme';
 
 export const ONBOARDING_STEP_IDS = [
   'location',
@@ -28,8 +29,10 @@ export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
 export type WorkspaceLocationChoice = 'cloud' | 'local' | 'both';
 
 export interface TuiPreferences {
-  /** Absent means onboarding's theme step. */
-  readonly theme?: ThemeSelection;
+  /** The person's pick in this terminal. Absent means onboarding's theme step, and the account's theme meanwhile. */
+  readonly theme?: ThemePreference;
+  /** What the signed-in account wore when last read, so the next start opens in it. */
+  readonly accountTheme?: ThemeName;
   readonly keymapPreset: KeymapPresetId;
   readonly keyOverrides: KeymapOverrides;
   readonly wideSidebarOpen: boolean;
@@ -68,11 +71,11 @@ export function createFileTuiPreferenceStore(path = join(AGENT_HOME, 'tui.json')
 
 
 /** `v.fallback`: an unknown stored shape reads as no selection instead of crashing. */
-const ThemeSelectionSchema = v.fallback(
-  v.optional(v.strictObject({
-    mode: v.literal('theme'),
-    themeId: v.pipe(v.string(), v.minLength(1)),
-  })),
+const ThemePreferenceSchema = v.fallback(
+  v.optional(v.variant('mode', [
+    v.strictObject({ mode: v.literal('theme'), themeId: v.pipe(v.string(), v.minLength(1)) }),
+    v.strictObject({ mode: v.literal('account') }),
+  ])),
   undefined,
 );
 
@@ -82,7 +85,8 @@ const KeyOverrideSchema = v.record(
 );
 
 const TuiPreferencesSchema = v.strictObject({
-  theme: ThemeSelectionSchema,
+  theme: ThemePreferenceSchema,
+  accountTheme: v.fallback(v.optional(v.picklist(THEME_NAMES)), undefined),
   keymapPreset: v.picklist(KEYMAP_PRESET_IDS),
   keyOverrides: KeyOverrideSchema,
   wideSidebarOpen: v.boolean(),
@@ -114,6 +118,7 @@ function parseTuiPreferences(json: string, source: string): Effect.Effect<TuiPre
 
     const common = {
       theme: Object.freeze(parsed.theme),
+      accountTheme: parsed.accountTheme,
       keymapPreset: parsed.keymapPreset,
       keyOverrides: Object.freeze(keyOverrides),
       wideSidebarOpen: parsed.wideSidebarOpen,

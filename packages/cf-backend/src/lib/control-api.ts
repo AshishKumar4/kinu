@@ -3,7 +3,7 @@
  * Rows are parsed by the store's own schemas; the envelopes below are this page's narrow projections.
  */
 import { Effect } from 'effect';
-import { AccountLimitsSchema, JsonValueSchema, pageSchema, type JsonValue, type Page } from '@kinu.run/core';
+import { AccountLimitsSchema, JsonValueSchema, pageSchema, WornThemeSchema, type WornTheme, type JsonValue, type Page } from '@kinu.run/core';
 import {
   ControlAuditRowSchema, ControlMetricsSchema, ControlOverviewSchema, ControlUserRowSchema, ControlWorkspaceRowSchema,
   ControlFeedbackRowSchema, MonitorIncidentSchema, type ControlAuditRow, type ControlFeedbackRow, type ControlMetrics,
@@ -253,6 +253,25 @@ export function fetchMetrics(hours: number, workspace?: string): Promise<Control
 }
 
 /** `stale-auth` is expected (step-up window lapses with the tab open); the page turns it into "sign in again". */
+/** What everyone who has picked no theme wears. */
+export function fetchPlatformLook(): Promise<ControlAnswer<WornTheme>> {
+  return settle(control(WornThemeSchema, '/look'));
+}
+
 export function runAction(action: ControlAction): Promise<ControlAnswer<ActionAnswer>> {
   return settle(control(ActionAnswerSchema, '/actions', { method: 'POST', json: action }));
+}
+
+/** What an action answered, as the operator reads it. */
+export interface Said {
+  readonly done: boolean;
+  readonly text: string;
+}
+
+export async function act(action: ControlAction): Promise<Said & { readonly result?: unknown }> {
+  const answer = await runAction(action);
+
+  if (answer.status !== 'ok') return { done: false, text: answer.status === 'stale-auth' ? `${answer.reason} Sign in again, then retry.` : answer.reason };
+
+  return { done: answer.value.outcome === 'ok', text: answer.value.detail, result: answer.value.result };
 }

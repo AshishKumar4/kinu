@@ -7,7 +7,7 @@ import type { PageRequest } from '@kinu.run/core';
 import * as v from 'valibot';
 import type { OrchestratorAgent } from '../orchestrator';
 import type { UserDO } from '../user/user-do';
-import { objectNamed, err, json, publicError, publicText, safeJson } from '@kinu.run/core';
+import { objectNamed, err, json, platformTheme, publicError, publicText, safeJson, type PlatformThemeEnv } from '@kinu.run/core';
 import { ownerCaller } from '@kinu.run/core';
 import { MONITOR_SINGLETON, type MonitorDO } from '../monitor/monitor-do';
 import {
@@ -63,7 +63,8 @@ type ControlTarget = ActionTarget & Pick<OrchestratorAgent,
 
 type ControlRegistry = ActionRegistry & Pick<UserDO, 'listActiveWorkspaces' | 'limits_account'>;
 
-export interface ControlEnv<Id> extends ActionEnv<Id>, AdminGateEnv, AnalyticsSqlEnv {
+export interface ControlEnv<Id> extends ActionEnv<Id>, AdminGateEnv, AnalyticsSqlEnv, PlatformThemeEnv {
+  readonly AUTH_KV: ActionEnv<Id>['AUTH_KV'] & NonNullable<PlatformThemeEnv['AUTH_KV']>;
   ControlPlaneDO: ObjectNamespace<Id, ControlPlaneReach>;
   OrchestratorAgent: ObjectNamespace<Id, ControlTarget>;
   UserDO: ObjectNamespace<Id, ControlRegistry>;
@@ -123,6 +124,9 @@ controlRoutes.get('/api/control/overview/*', async (c) => {
 
   return json({ body: await controlPlaneStub(env).overview(caller) });
 });
+
+/** What everyone who has picked no theme wears now. */
+controlRoutes.get('/api/control/look/*', async (c) => json({ body: { theme: await platformTheme(c.env) } }));
 
 controlRoutes.get('/api/control/users/:userId/*', (c) => settle(Effect.suspend(() => handleUserDetail(c.get('control'), rawParam(c, 'userId'), new URL(c.req.url)))));
 

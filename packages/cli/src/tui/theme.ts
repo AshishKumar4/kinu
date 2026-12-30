@@ -2,6 +2,7 @@ import { Cause, Effect } from 'effect';
 import { SyntaxStyle } from '@opentui/core';
 import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import * as v from 'valibot';
+import { DEFAULT_THEME, THEME_LABELS, THEME_NAMES, THEME_TOKENS, type ThemeName } from '@kinu.run/core';
 import { diagnostics, toKinuError, settleSync } from '@kinu.run/core/obs';
 
 export type ThemeAppearance = 'dark' | 'light';
@@ -10,7 +11,7 @@ export type TerminalColorCapability = 'truecolor' | 'ansi256' | 'ansi16';
 
 /**
  * TUI colour roles. The canvas model follows oh-my-pi (transparent presets leave the terminal's own fg/bg); every colour
- * comes from the web app's `packages/cf-backend/src/index.css`, alpha composited onto its ground. Code blocks and tool
+ * comes from the web app's own themes (core `web/theme.ts`), alpha composited onto its ground. Code blocks and tool
  * cards sit on a dark well in every theme, light included (a Kinu decision), with the dark inks. opentui paints unset
  * text `#FFFFFF` rather than emitting `39m`, so prose takes the theme's ink.
  */
@@ -71,6 +72,9 @@ export interface TuiThemeDefinition {
   readonly colors: TuiThemeColors;
 }
 
+/** What a person chose for this terminal: one of its themes, or whatever their Kinu account wears. */
+export type ThemePreference = ThemeSelection | { readonly mode: 'account' };
+
 export interface ThemeSelection {
   readonly mode: 'theme';
   readonly themeId: string;
@@ -81,20 +85,11 @@ export interface ThemeRegistry {
   get(themeId: string): TuiThemeDefinition;
 }
 
-const DEFAULT_DARK_TUI_THEME_ID = 'kinu-dark-solid';
-
-const DEFAULT_LIGHT_TUI_THEME_ID = 'kinu-light-solid';
-
-/** Fresh-install default: the web app's dark theme painted whole. */
-export const DEFAULT_TUI_THEME_SELECTION: ThemeSelection = Object.freeze({
-  mode: 'theme',
-  themeId: DEFAULT_DARK_TUI_THEME_ID,
-});
 
 /** A transparent theme is measured on its web canvas and the terminal's extreme. */
 export const REFERENCE_TERMINAL_GROUNDS: Readonly<Record<ThemeAppearance, readonly string[]>> = Object.freeze({
-  dark: Object.freeze(['#0F0D0B', '#000000']),
-  light: Object.freeze(['#E9E2D3', '#FFFFFF']),
+  dark: Object.freeze([THEME_TOKENS[DEFAULT_THEME].dark['--c-bg'], '#000000']),
+  light: Object.freeze([THEME_TOKENS[DEFAULT_THEME].light['--c-bg'], '#FFFFFF']),
 });
 
 /** WCAG AA for running text; 3:1 for marks, labels and the focus rule. */
@@ -102,106 +97,95 @@ const TEXT_CONTRAST_MINIMUM = 4.5;
 
 const MARK_CONTRAST_MINIMUM = 3;
 
-const KINU_DARK_WELL: TuiThemeColors['well'] = {
-  fill: '#131110',
-  border: '#332C23',
-  ink: '#D8CFC2',
-  muted: '#9C9184',
-  code: '#E3D2AE',
-  accent: '#E0A458',
-  success: '#8FBC8B',
-  danger: '#C97B6B',
-};
+type Tokens = (typeof THEME_TOKENS)[ThemeName][ThemeAppearance];
 
-const KINU_LIGHT_COLORS: TuiThemeColors = {
-  background: {
-    overlay: '#F7F3E9',
-    recessed: '#E0D8C5',
-    elevated: '#E8E0CE',
-    selection: '#E9E5DA',
-    accent: '#D89A44',
-    user: '#F2D9AC',
-  },
-  border: {
-    default: '#D2C6AE',
-    subtle: '#DBD1BE',
-    strong: '#BBAB8C',
-    focus: '#8F5C10',
-    user: '#D9B573',
-  },
-  text: {
-    primary: '#3D3427',
-    strong: '#1C1710',
-    muted: '#5E5344',
-    onAccent: '#1F1503',
-  },
-  intent: {
-    accent: '#8F5C10',
-    accentStrong: '#7A5514',
-    info: '#2F6289',
-    success: '#316530',
-    warning: '#7E5205',
-    danger: '#96412C',
-  },
-  well: KINU_DARK_WELL,
-};
+/** A token as the hex a terminal takes: one may name another, and a wash is laid over `ground`. */
+function hexOf(tokens: Tokens, name: keyof Tokens, ground: string): string {
+  const value = tokens[name];
+  const named = /^var\((--[\w-]+)\)$/u.exec(value)?.[1];
 
-const KINU_DARK_COLORS: TuiThemeColors = {
-  background: {
-    overlay: '#221C15',
-    recessed: '#131110',
-    elevated: '#221C15',
-    selection: '#2E2821',
-    accent: '#E0A458',
-    user: '#241E16',
-  },
-  border: {
-    default: '#262019',
-    subtle: '#2A241D',
-    strong: '#332C23',
-    focus: '#E0A458',
-    user: '#3A3126',
-  },
-  text: {
-    primary: '#D8CFC2',
-    strong: '#EDE5D8',
-    muted: '#9C9184',
-    onAccent: '#1A1408',
-  },
-  intent: {
-    accent: '#E0A458',
-    accentStrong: '#E3D2AE',
-    info: '#8FB6D6',
-    success: '#8FBC8B',
-    warning: '#E8B97A',
-    danger: '#C97B6B',
-  },
-  well: KINU_DARK_WELL,
-};
+  if (named !== undefined) return hexOf(tokens, Object.keys(tokens).find((each): each is keyof Tokens => each === named) ?? name, ground);
+  const wash = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/u.exec(value);
 
-const KINU_LIGHT: TuiThemeDefinition = {
-  id: 'kinu-light',
-  label: 'Kinu light, transparent',
-  description: 'Ink and brass on your terminal\'s own light background.',
-  appearance: 'light',
-  source: 'kinu',
-  colors: KINU_LIGHT_COLORS,
-};
+  if (wash === null) return value;
+  const alpha = Number(wash[4]);
 
-const KINU_DARK: TuiThemeDefinition = {
-  id: 'kinu-dark',
-  label: 'Kinu dark, transparent',
-  description: 'Ink and brass on your terminal\'s own dark background.',
-  appearance: 'dark',
-  source: 'kinu',
-  colors: KINU_DARK_COLORS,
-};
+  const mixed = [1, 2, 3].map((channel) => Math.round(Number(wash[channel]) * alpha + Number.parseInt(ground.slice(channel * 2 - 1, channel * 2 + 1), 16) * (1 - alpha)));
 
-/** Kinu dark in slate (`--c-info` hue, 207°); brass, silk, and status hues unchanged. */
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/** A web theme in the terminal's roles, from its own tokens. Its well is the theme's dark in either face. */
+function colorsOf(theme: ThemeName, appearance: ThemeAppearance): TuiThemeColors {
+  const tokens = THEME_TOKENS[theme][appearance];
+  const { dark } = THEME_TOKENS[theme];
+  const of = (name: keyof Tokens) => hexOf(tokens, name, tokens['--c-bg']);
+  const well = (name: keyof Tokens) => hexOf(dark, name, dark['--c-sunken']);
+
+  return {
+    background: {
+      overlay: of('--c-overlay'), recessed: of('--c-sunken'), elevated: of(appearance === 'dark' ? '--c-overlay' : '--c-fill'),
+      selection: of('--c-selected'), accent: of('--c-accent-fill'), user: of('--c-user-bg'),
+    },
+    border: { default: of('--c-border'), subtle: of('--c-dash'), strong: of('--c-border-strong'), focus: of('--c-focus'), user: of('--c-user-border') },
+    text: { primary: of('--c-text-2'), strong: of('--c-text'), muted: of('--c-text-3'), onAccent: of('--c-accent-on') },
+    intent: {
+      // It writes words here, which on a light ground take the accent's text ink.
+      accent: of(appearance === 'dark' ? '--c-focus' : '--c-accent-fg'), accentStrong: of('--c-accent-fg'), info: of('--c-info'), success: of('--c-success'), warning: of('--c-warning'), danger: of('--c-danger'),
+    },
+    well: {
+      fill: well('--c-sunken'), border: well('--c-border'), ink: well('--c-text-2'), muted: well('--c-text-3'), code: well('--c-accent-fg'),
+      accent: well('--c-accent'), success: well('--c-success'), danger: well('--c-danger'),
+    },
+  };
+}
+
+/** Kinu's own theme keeps the ids it has always had, so a stored choice of it follows it. */
+const webThemeId = (theme: ThemeName, appearance: ThemeAppearance): string => (theme === DEFAULT_THEME ? `kinu-${appearance}` : `${theme}-${appearance}`);
+
+const FACES = ['light', 'dark'] as const satisfies readonly ThemeAppearance[];
+
+/** Each face of a web theme painted whole, canvas included. */
+const paintedFaces = (theme: ThemeName): TuiThemeDefinition[] => FACES.map((appearance) => {
+  const tokens = THEME_TOKENS[theme][appearance];
+  const colors = colorsOf(theme, appearance);
+
+  return {
+    id: `${webThemeId(theme, appearance)}-solid`, label: `${THEME_LABELS[theme]} ${appearance}`, description: 'As on kinu.run, painted whole.',
+    appearance, source: 'kinu',
+    colors: { ...colors, background: { ...colors.background, canvas: tokens['--c-bg'], chrome: tokens['--c-sidebar'], surface: tokens['--c-surface'] } },
+  };
+});
+
+/** Each face with the terminal's own ground left showing. */
+const transparentFaces = (theme: ThemeName): TuiThemeDefinition[] => FACES.map((appearance) => ({
+  id: webThemeId(theme, appearance), label: `${THEME_LABELS[theme]} ${appearance}, transparent`, description: "On your terminal's own background.",
+  appearance, source: 'kinu', colors: colorsOf(theme, appearance),
+}));
+
+/** The choice that is not a theme of its own: whatever the account wears. */
+export const ACCOUNT_THEME = {
+  label: 'Account theme',
+  description: 'Follows what you pick on kinu.run.',
+} as const;
+
+/** What a terminal paints for a theme picked elsewhere: its dark face, painted whole. */
+export function terminalFaceOf(theme: ThemeName): ThemeSelection {
+  return { mode: 'theme', themeId: `${webThemeId(theme, 'dark')}-solid` };
+}
+
+/** What a terminal wears where nobody picked a theme and no account says one. */
+const DEFAULT_TUI_THEME_SELECTION: ThemeSelection = Object.freeze(terminalFaceOf(DEFAULT_THEME));
+
+const WARM_DARK = colorsOf('warm', 'dark');
+
+const WARM_LIGHT = colorsOf('warm', 'light');
+
+/** Warm dark in slate (`--c-info` hue, 207°); brass, silk, and status hues unchanged. */
 const KINU_DUSK: TuiThemeDefinition = {
   id: 'kinu-dusk',
   label: 'Kinu dusk',
-  description: 'Kinu dark turned to slate, brass unchanged.',
+  description: 'Warm dark turned to slate, brass unchanged.',
   appearance: 'dark',
   source: 'kinu',
   colors: {
@@ -226,7 +210,7 @@ const KINU_DUSK: TuiThemeDefinition = {
       muted: '#84919C',
       onAccent: '#1A1408',
     },
-    intent: KINU_DARK_COLORS.intent,
+    intent: WARM_DARK.intent,
     well: {
       fill: '#101213',
       border: '#232C33',
@@ -240,50 +224,16 @@ const KINU_DUSK: TuiThemeDefinition = {
   },
 };
 
-const KINU_LIGHT_SOLID: TuiThemeDefinition = {
-  id: DEFAULT_LIGHT_TUI_THEME_ID,
-  label: 'Kinu light',
-  description: 'The web app\'s light face, canvas included.',
-  appearance: 'light',
-  source: 'kinu',
-  colors: {
-    ...KINU_LIGHT_COLORS,
-    background: {
-      ...KINU_LIGHT_COLORS.background,
-      canvas: '#E9E2D3',
-      chrome: '#F1EBDD',
-      surface: '#F7F3E9',
-    },
-  },
-};
-
-const KINU_DARK_SOLID: TuiThemeDefinition = {
-  id: DEFAULT_DARK_TUI_THEME_ID,
-  label: 'Kinu dark',
-  description: 'The web app\'s dark face, canvas included.',
-  appearance: 'dark',
-  source: 'kinu',
-  colors: {
-    ...KINU_DARK_COLORS,
-    background: {
-      ...KINU_DARK_COLORS.background,
-      canvas: '#0F0D0B',
-      chrome: '#141110',
-      surface: '#181512',
-    },
-  },
-};
-
 const KINU_PAPER: TuiThemeDefinition = {
   id: 'kinu-paper',
   label: 'Kinu paper, painted',
-  description: 'Kinu light on brighter paper, same ink and brass.',
+  description: 'Warm light on brighter paper, same ink and brass.',
   appearance: 'light',
   source: 'kinu',
   colors: {
-    ...KINU_LIGHT_COLORS,
+    ...WARM_LIGHT,
     background: {
-      ...KINU_LIGHT_COLORS.background,
+      ...WARM_LIGHT.background,
       canvas: '#F7F3E9',
       chrome: '#FBF8F1',
       surface: '#FFFDF8',
@@ -345,10 +295,9 @@ const HIGH_CONTRAST: TuiThemeDefinition = {
 
 /** Picker order; a stale selection may fall back to the first entry, so painted defaults lead. */
 export const BUILTIN_TUI_THEMES: readonly TuiThemeDefinition[] = Object.freeze([
-  KINU_LIGHT_SOLID,
-  KINU_DARK_SOLID,
-  KINU_LIGHT,
-  KINU_DARK,
+  ...paintedFaces(DEFAULT_THEME),
+  ...transparentFaces(DEFAULT_THEME),
+  ...THEME_NAMES.filter((theme) => theme !== DEFAULT_THEME).flatMap(paintedFaces),
   KINU_DUSK,
   KINU_PAPER,
   HIGH_CONTRAST,
@@ -454,7 +403,7 @@ function resolveThemeSelection(
 
     if (known !== undefined) return known;
 
-    const fallback = registry.themes.find((candidate) => candidate.id === DEFAULT_DARK_TUI_THEME_ID)
+    const fallback = registry.themes.find((candidate) => candidate.id === DEFAULT_TUI_THEME_SELECTION.themeId)
       ?? registry.themes[0];
 
     if (fallback === undefined) return yield* Effect.die(new Error('the TUI theme registry is empty'));
@@ -592,9 +541,9 @@ function markdownSyntaxForTheme(theme: TuiThemeDefinition): SyntaxStyle {
   const punctuation = { fg: text.muted };
 
   // Keyed by the tree-sitter capture names `MarkdownRenderable.getStyle` looks up (exact, then the prefix before the first
-  // dot); heading levels are listed singly because `markup.heading.2` falls back to `markup`. No `default` entry: fenced
-  // chunks resolve `default` before the block's own well ink.
+  // dot); heading levels are listed singly because `markup.heading.2` falls back to `markup`. `default` is a table's text.
   return SyntaxStyle.fromStyles({
+    default: prose,
     markup: prose,
     'markup.strong': { fg: text.strong, bold: true },
     'markup.italic': { fg: text.strong, italic: true },
@@ -615,9 +564,7 @@ function markdownSyntaxForTheme(theme: TuiThemeDefinition): SyntaxStyle {
     'markup.list': mark,
     'markup.list.checked': mark,
     'markup.list.unchecked': mark,
-    punctuation,
     'punctuation.special': punctuation,
-    'punctuation.delimiter': punctuation,
     label: prose,
     'string.escape': prose,
     'character.special': punctuation,
@@ -626,17 +573,27 @@ function markdownSyntaxForTheme(theme: TuiThemeDefinition): SyntaxStyle {
 }
 
 
+/** Code, on its block's own ground rather than the page's. */
+const codeSyntaxForTheme = ({ colors: { well } }: TuiThemeDefinition): SyntaxStyle => SyntaxStyle.fromStyles({
+  default: { fg: well.code },
+  punctuation: { fg: well.muted },
+});
+
 interface ActiveTuiTheme {
   readonly definition: TuiThemeDefinition;
   readonly colors: TuiThemeColors;
   readonly markdownSyntax: SyntaxStyle;
+  readonly codeSyntax: SyntaxStyle;
   readonly registry: ThemeRegistry;
 }
 
+const [, TRANSPARENT_DARK] = transparentFaces(DEFAULT_THEME);
+
 const DEFAULT_ACTIVE_THEME: ActiveTuiTheme = Object.freeze({
-  definition: KINU_DARK,
-  colors: KINU_DARK.colors,
-  markdownSyntax: markdownSyntaxForTheme(KINU_DARK),
+  definition: TRANSPARENT_DARK,
+  colors: TRANSPARENT_DARK.colors,
+  markdownSyntax: markdownSyntaxForTheme(TRANSPARENT_DARK),
+  codeSyntax: codeSyntaxForTheme(TRANSPARENT_DARK),
   registry: DEFAULT_THEME_REGISTRY,
 });
 
@@ -661,6 +618,7 @@ export function TuiThemeProvider(props: {
       definition,
       colors: definition.colors,
       markdownSyntax: markdownSyntaxForTheme(definition),
+      codeSyntax: codeSyntaxForTheme(definition),
       registry,
     });
   }, [capability, registry, selected]);

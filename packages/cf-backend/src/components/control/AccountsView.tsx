@@ -8,7 +8,7 @@ import { Effect } from "effect";
 import { useLabelledStep } from "@/hooks/use-labelled-step";
 import { EnvelopeSimpleIcon, ProhibitIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { shownBytes, timeAgo, type AccountLimits, type LimitReading } from "@kinu.run/core";
-import { runAction, type AccountRow, type ControlAction } from "@/lib/control-api";
+import { act, type AccountRow, type ControlAction, type Said } from "@/lib/control-api";
 import { Button } from "@/components/ui/Button";
 import { CopyField } from "@/components/ui/CopyField";
 import { Field, TextInput } from "@/components/ui/Field";
@@ -169,20 +169,6 @@ function listLine(row: AccountRow): string {
   const { name, shown } = wordsOf(fullest);
 
   return `${name} ${shown}`;
-}
-
-/** What an action answered, as the operator reads it. */
-interface Said {
-  readonly done: boolean;
-  readonly text: string;
-}
-
-async function act(action: ControlAction): Promise<Said & { readonly result?: unknown }> {
-  const answer = await runAction(action);
-
-  if (answer.status !== "ok") return { done: false, text: answer.status === "stale-auth" ? `${answer.reason} Sign in again, then retry.` : answer.reason };
-
-  return { done: answer.value.outcome === "ok", text: answer.value.detail, result: answer.value.result };
 }
 
 function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: () => void }) {

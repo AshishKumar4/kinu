@@ -122,6 +122,7 @@ const USER_DO_METHODS = [
   'getCodexStatus',
   'getConfig',
   'claimConfig',
+  'wornTheme',
   'getCredentialEndpoint',
   'getDeviceFileView',
   'getWorkspaceTitle',

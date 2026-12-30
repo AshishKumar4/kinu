@@ -1,5 +1,5 @@
 import {
-  createExperienceLibrary, BUILTIN_PROFILE_CATALOG, profileCatalogDigest, validateProfileCatalog, type ExperienceEntry, type ExperienceKind, type ProfileCatalog, type ProfileCatalogEnvelope, type JsonValue, decodeJsonValue, PROFILE_CATALOG_CONFIG_KEY, CapabilityDeniedError, type UserCaller, type WorkspaceOverview, displayNameProblem, type UserProfile,
+  createExperienceLibrary, BUILTIN_PROFILE_CATALOG, platformTheme, profileCatalogDigest, THEME_CONFIG_KEY, themeNamed, validateProfileCatalog, type WornTheme, type ExperienceEntry, type ExperienceKind, type ProfileCatalog, type ProfileCatalogEnvelope, type JsonValue, decodeJsonValue, PROFILE_CATALOG_CONFIG_KEY, CapabilityDeniedError, type UserCaller, type WorkspaceOverview, displayNameProblem, type UserProfile,
 } from '@kinu.run/core';
 import { authoredRefusal, KinuError, renderThrownChain, settle } from '@kinu.run/core/obs';
 import { Effect, Result } from 'effect';
@@ -35,7 +35,7 @@ const StoredProfileCatalogRowSchema: v.GenericSchema<StoredProfileCatalogRow> = 
   version: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 
-export interface UserProfileStoreHost extends Pick<UserObjectHost, 'ctx' | 'requireTier' | 'sqlx'> {
+export interface UserProfileStoreHost extends Pick<UserObjectHost, 'ctx' | 'env' | 'requireTier' | 'sqlx'> {
   readonly workspaces: Pick<UserWorkspaces, 'rosterCount'>;
 }
 
@@ -168,6 +168,14 @@ export class UserProfileStore {
         key, value,
       );
     }));
+  }
+
+  /** What the account's surfaces that draw no page of ours wear, the phone, the terminal and a computer's desktop among
+   *  them: its own pick, else the platform's. */
+  async wornTheme(caller: UserCaller): Promise<WornTheme> {
+    const picked = themeNamed(await this.getConfig(caller, THEME_CONFIG_KEY));
+
+    return { theme: picked ?? await platformTheme(this.host.env) };
   }
 
   /** The value `key` holds, or `proposed` written as its value when it holds none: read and written in one turn, so of

@@ -14,6 +14,8 @@ import { createKeyDispatcher, useKeybindingRegistry, type TuiActionId } from './
 import {
   REFERENCE_TERMINAL_GROUNDS,
   useTuiTheme,
+  ACCOUNT_THEME,
+  type ThemePreference,
   type ThemeSelection,
   type TuiThemeDefinition,
 } from './theme';
@@ -913,15 +915,17 @@ function emptyModelListText(modelCount: number, failureCount: number, compact: b
 
 interface ThemePickerProps {
   terminal: OverlayGeometry;
-  selection: ThemeSelection;
-  onSelect: (selection: ThemeSelection) => void;
+  /** The account's theme as this terminal paints it. */
+  accountFace: ThemeSelection;
+  chosen: ThemePreference;
+  onSelect: (selection: ThemePreference) => void;
 }
 
 interface ThemeChoice {
   readonly key: string;
   readonly label: string;
-  readonly note: string;
-  readonly selection: ThemeSelection;
+  readonly description: string;
+  readonly selection: ThemePreference;
   readonly theme: TuiThemeDefinition;
 }
 
@@ -933,20 +937,26 @@ const THEME_PREVIEW_MIN_COLUMNS = 34;
 const THEME_PREVIEW_ROWS = 21;
 
 /** Enter stores the selection through the preference store; Esc keeps things. */
-export function ThemePickerOverlay({ terminal, selection, onSelect }: ThemePickerProps) {
+export function ThemePickerOverlay({ terminal, accountFace, chosen, onSelect }: ThemePickerProps) {
   const { colors, registry } = useTuiTheme();
   const keybindings = useKeybindingRegistry();
   const dispatcher = useMemo(() => createKeyDispatcher(keybindings), [keybindings]);
 
-  const choices = useMemo<ThemeChoice[]>(() => registry.themes.map((theme) => ({
+  const choices = useMemo<ThemeChoice[]>(() => [{
+    key: 'account',
+    label: ACCOUNT_THEME.label,
+    description: ACCOUNT_THEME.description,
+    selection: { mode: 'account' as const },
+    theme: registry.get(accountFace.themeId),
+  }, ...registry.themes.map((theme) => ({
     key: theme.id,
     label: theme.label,
-    note: theme.colors.background.canvas === undefined ? theme.appearance : `${theme.appearance} · painted`,
+    description: theme.description,
     selection: { mode: 'theme' as const, themeId: theme.id },
     theme,
-  })), [registry]);
+  }))], [accountFace, registry]);
 
-  const currentIndex = choices.findIndex((choice) => choice.selection.themeId === selection.themeId);
+  const currentIndex = choices.findIndex((choice) => choice.key === (chosen.mode === 'account' ? 'account' : chosen.themeId));
   const [highlighted, setHighlighted] = useState(Math.max(0, currentIndex));
   const choice = choices[Math.min(highlighted, choices.length - 1)];
 
@@ -1015,7 +1025,7 @@ export function ThemePickerOverlay({ terminal, selection, onSelect }: ThemePicke
           ))}
           {!compact && (
             <box style={{ marginTop: 1 }}>
-              <text><span fg={colors.text.muted}>{clipText(choice.theme.description, listWidth)}</span></text>
+              <text><span fg={colors.text.muted}>{clipText(choice.description, listWidth)}</span></text>
             </box>
           )}
         </box>

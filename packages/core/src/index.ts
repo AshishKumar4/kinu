@@ -2234,9 +2234,9 @@ export { OverviewPush } from './read-models/overview-push';
 
 export {
   AccountForegroundFrameSchema, AccountMemoryFrameSchema, CredentialSummarySchema, ForegroundReportSchema, ModelMenuResponseSchema,
-  ProviderCatalogEntrySchema, RosterFrameSchema, RosterPageSchema, UserProfileSchema, WorkspaceEntrySchema,
+  ProviderCatalogEntrySchema, RosterFrameSchema, RosterPageSchema, UserProfileSchema, WorkspaceEntrySchema, WornThemeSchema,
   type AccountForegroundFrame, type AccountMemoryFrame, type CredentialSummary, type ForegroundReport, type ModelMenuEntry, type ModelMenuResponse, type ProviderCatalogEntry,
-  type RosterCounts, type RosterEntry, type RosterFrame, type RosterPage, type UserProfile, type WorkspaceEntry,
+  type RosterCounts, type RosterEntry, type RosterFrame, type RosterPage, type UserProfile, type WorkspaceEntry, type WornTheme,
 } from './read-models/account-wire';
 
 export type {
@@ -2438,8 +2438,10 @@ export { MODE_KEY, modeFor, PREFERS_LIGHT } from './utils/color-mode';
 
 export { MARK } from './web/mark';
 
+export { platformTheme, setPlatformTheme, wearing, type PlatformThemeEnv } from './http/platform-theme';
+
 export {
-  accountTheme, avatarGround, DEFAULT_THEME, ILLUSTRATION, KINU_DESKTOP, REDACTION_FILL, terminalPalette, THEME_CONFIG_KEY, THEME_CSS, THEME_LABELS, THEME_NAMES, THEME_TOKENS, themeNamed,
+  avatarGround, DEFAULT_THEME, desktopColours, ILLUSTRATION, REDACTION_FILL, terminalPalette, THEME_CONFIG_KEY, THEME_CSS, THEME_LABELS, THEME_NAMES, THEME_TOKENS, themeNamed,
   type Mode, type TerminalPalette, type ThemeName,
 } from './web/theme';
 

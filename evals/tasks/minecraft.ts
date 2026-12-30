@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { parseSync, type Argument, type ArrayExpressionElement, type CallExpression, type Directive, type Expression, type Statement } from 'oxc-parser';
-import { JsonValueSchema, KINU_DESKTOP, WORKSPACE_ROOT, type JsonValue } from '@kinu.run/core';
+import { DEFAULT_THEME, desktopColours, JsonValueSchema, WORKSPACE_ROOT, type JsonValue } from '@kinu.run/core';
 import { DESKTOP_MEMBERS } from '../../packages/core/src/execution/desktop';
 import { BOX_CHROMIUM_POLICY, BOX_CHROMIUM_POLICY_KEYS, CHROMIUM_POLICIES, desktopCheck, DESKTOP_LOG } from '../../packages/devbox/src/desktop';
 import type { EvalCheck, EvalPart, PrepareCommand, TrialBox } from '../src/task';
@@ -162,7 +162,7 @@ touch ${BASE}/marker
 
 /** The desktop started as the box starts it for an action, then locked down. */
 export const MINECRAFT_PREPARE: readonly PrepareCommand[] = [
-  { executor: 'computer', command: desktopCheck(KINU_DESKTOP) },
+  { executor: 'computer', command: desktopCheck(desktopColours(DEFAULT_THEME)) },
   { executor: 'computer', command: LOCKDOWN },
 ];
 

@@ -1,7 +1,8 @@
 // The account's theme: chosen once in Settings, worn by every signed-in page from its first paint, on any device. The
 // choice is a row of the user config; the server names it on the page's root before any script runs.
 import { describe, expect, test } from 'bun:test';
-import { DEFAULT_THEME } from '@kinu.run/core';
+import * as v from 'valibot';
+import { DEFAULT_THEME, setPlatformTheme, WornThemeSchema, type ThemeName, type WornTheme } from '@kinu.run/core';
 import { accountIdFor } from '../src/auth/store';
 import { unreachableNamespace, workerContext } from './helpers/bindings';
 import { makeKv } from './helpers/kv';
@@ -61,6 +62,10 @@ async function account(unreadable = false) {
     page: async (path: string): Promise<string | null> => (await owner(path)).theme,
     /** A page's status and the theme its root names. */
     answer: async (path: string) => owner(path),
+    /** What the account's surfaces with no page of ours are told, the phone, the terminal and a computer's desktop. */
+    told: async (): Promise<WornTheme> => v.parse(WornThemeSchema, await (await fetch('/api/user/theme')).json()),
+    /** The admin's default, as the admin page writes it. */
+    platform: async (theme: ThemeName) => setPlatformTheme(kv, theme),
     choose: async (value: string) => (await fetch('/api/user/config/theme', {
       method: 'PUT', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ value }),
     })).status,
@@ -75,6 +80,21 @@ describe("the account's theme", () => {
 
     expect({ before, chosen, settings: await owner.page('/user/settings'), workspace: await owner.page('/workspace/jarvis') })
       .toEqual({ before: DEFAULT_THEME, chosen: 200, settings: 'warm', workspace: 'warm' });
+    owner.harness.close();
+  });
+
+  test("the platform's theme is worn signed out and by an account that picked none, and never over a pick", async () => {
+    const owner = await account();
+    const worn = async () => ({ signIn: await owner.page('/login?prompt=login'), install: await owner.page('/install'), settings: await owner.page('/user/settings'), told: await owner.told() });
+
+    await owner.platform('graphite');
+    const unpicked = await worn();
+    await owner.choose('warm');
+
+    expect({ unpicked, picked: await worn() }).toEqual({
+      unpicked: { signIn: 'graphite', install: 'graphite', settings: 'graphite', told: { theme: 'graphite' } },
+      picked: { signIn: 'graphite', install: 'graphite', settings: 'warm', told: { theme: 'warm' } },
+    });
     owner.harness.close();
   });
 
@@ -97,7 +117,8 @@ describe("the account's theme", () => {
     const owner = await account();
     await owner.choose('warm');
 
-    expect(await owner.page('/login')).toBeNull();
+    // `prompt=login`: a signed-in caller is shown the page, not sent on.
+    expect(await owner.answer('/login?prompt=login')).toEqual({ status: 200, theme: null });
     owner.harness.close();
   });
 });

@@ -22,7 +22,7 @@ import {
   type OnboardingStepId,
   type WorkspaceLocationChoice,
 } from './preferences';
-import { useTuiTheme, type ThemeAppearance, type ThemeSelection } from './theme';
+import { ACCOUNT_THEME, useTuiTheme, type ThemeAppearance, type ThemePreference } from './theme';
 import { useKeyboard } from './use-keys';
 
 export interface OnboardingReadiness {
@@ -54,7 +54,7 @@ export interface TuiOnboardingOperations {
   listProviders(): Promise<readonly ProviderConnectionState[]>;
   connectProvider(id: ProviderConnectId, port: ProviderConnectPort): Promise<ProviderConnectOutcome>;
   configureTiers: () => void | Promise<void>;
-  selectTheme(selection: ThemeSelection): void | Promise<void>;
+  selectTheme(selection: ThemePreference): void | Promise<void>;
   selectKeymap(presetId: KeymapPresetId): void | Promise<void>;
   createWorkspace(input: OnboardingWorkspaceInput): void | Promise<void>;
   skip(step: OnboardingStepId): void | Promise<void>;
@@ -70,9 +70,10 @@ const THEME_GROUP_LABELS: Readonly<Record<ThemeAppearance, string>> = Object.fre
 type ProviderQuestion = Parameters<ProviderConnectPort['ask']>[0];
 
 interface ThemeChoiceRow {
-  readonly appearance: ThemeAppearance;
+  readonly key: string;
+  readonly group: string | null;
   readonly label: string;
-  readonly selection: ThemeSelection;
+  readonly selection: ThemePreference;
 }
 
 interface DerivedOnboardingState {
@@ -238,15 +239,17 @@ export function GuidedOnboarding(props: {
   const { registry } = useTuiTheme();
 
   // A flat cursor with headings drawn between, so selection never skips a row.
-  const themeChoices = useMemo<readonly ThemeChoiceRow[]>(() => (
-    THEME_APPEARANCES.flatMap((appearance) => registry.themes
+  const themeChoices = useMemo<readonly ThemeChoiceRow[]>(() => [
+    { key: 'account', group: null, label: ACCOUNT_THEME.label, selection: { mode: 'account' } },
+    ...THEME_APPEARANCES.flatMap((appearance) => registry.themes
       .filter((theme) => theme.appearance === appearance)
       .map((theme) => ({
-        appearance,
+        key: theme.id,
+        group: THEME_GROUP_LABELS[appearance],
         label: theme.label,
         selection: { mode: 'theme' as const, themeId: theme.id },
-      })))
-  ), [registry]);
+      }))),
+  ], [registry]);
 
   function stepChoices(): readonly string[] {
     switch (activeStep) {
@@ -488,9 +491,9 @@ export function GuidedOnboarding(props: {
             <text><strong fg={colors.text.strong}>Choose a theme</strong></text>
             <text><span fg={colors.text.muted}>/theme changes it later.</span></text>
             {themeChoices.map((choice, index) => (
-              <box key={choice.selection.themeId} flexDirection="column">
-                {themeChoices[index - 1]?.appearance !== choice.appearance && (
-                  <text><span fg={colors.text.muted}>{THEME_GROUP_LABELS[choice.appearance]}</span></text>
+              <box key={choice.key} flexDirection="column">
+                {choice.group !== null && themeChoices[index - 1]?.group !== choice.group && (
+                  <text><span fg={colors.text.muted}>{choice.group}</span></text>
                 )}
                 <ChoiceRow label={choice.label} selected={index === selectedIndex} />
               </box>

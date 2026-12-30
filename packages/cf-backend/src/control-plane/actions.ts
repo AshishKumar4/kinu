@@ -10,7 +10,7 @@ import { decodeJsonValue, type JsonValue } from '@kinu.run/core';
 import * as v from 'valibot';
 import type { OrchestratorAgent } from '../orchestrator';
 import type { UserDO } from '../user/user-do';
-import { mailUsernameRefusal, ownerCaller } from '@kinu.run/core';
+import { mailUsernameRefusal, ownerCaller, setPlatformTheme, THEME_LABELS, THEME_NAMES } from '@kinu.run/core';
 import { claimOwnedWorkspace } from '../user/workspace-ownership';
 import type { IndexFeedSink } from './index-feed';
 import { controlPlaneStub, type ControlPlaneEnv } from './stub';
@@ -19,7 +19,7 @@ import type { PresentedCaller } from '@kinu.run/core/control-plane';
 import { STORED_CLASSES } from '@kinu.run/core';
 import { accountIdFor } from '../auth/store';
 import type { SignInDeclarationEnv } from '@kinu.run/core/identity';
-import type { ObjectNamespace } from '@kinu.run/core';
+import type { ObjectNamespace, ThemeName } from '@kinu.run/core';
 import { accountNamed } from '../user/workspace-placement';
 
 /** A UserDO name; it makes the workspace name beside it an address rather than a guess. */
@@ -102,6 +102,8 @@ export const ControlActionSchema = v.variant('action', [
   v.object({ action: v.literal('invite.email'), email: EmailSchema }),
   /** A single-use link, 7 days: whoever signs in and opens it is invited. */
   v.object({ action: v.literal('invite.link') }),
+  /** What everyone who has picked no theme wears, signed out or in (core http/platform-theme.ts). */
+  v.object({ action: v.literal('platform.theme'), theme: v.picklist(THEME_NAMES) }),
 ]);
 
 export type ControlAction = v.InferOutput<typeof ControlActionSchema>;
@@ -133,7 +135,7 @@ export interface ActionOutcome {
 }
 
 /** `request` names no domain object: a body the schema refused, still audited. */
-type AuditTargetKind = 'job' | 'approval' | 'workspace' | 'request' | 'account' | 'invite' | 'address';
+type AuditTargetKind = 'job' | 'approval' | 'workspace' | 'request' | 'account' | 'invite' | 'address' | 'platform';
 
 export interface ActionIdentity {
   /** snake_case: the analytics sink groups on the tail after the first dot. */
@@ -159,6 +161,8 @@ export function describeAction(action: ControlAction): ActionIdentity {
       return { operation, targetKind: 'invite', target: action.email };
     case 'invite.link':
       return { operation, targetKind: 'invite', target: '' };
+    case 'platform.theme':
+      return { operation, targetKind: 'platform', target: action.theme };
     case 'job.cancel':
     case 'job.retry':
     case 'job.dismiss':
@@ -214,6 +218,7 @@ type ActionControlPlane = IndexFeedSink & Pick<ControlPlaneDO, 'noteAccountStand
 export interface ActionEnv<Id> extends ControlPlaneEnv<Id, ActionControlPlane>, SignInDeclarationEnv {
   OrchestratorAgent: ObjectNamespace<Id, ActionTarget>;
   UserDO: ObjectNamespace<Id, ActionRegistry>;
+  readonly AUTH_KV: { put(key: string, value: string): Promise<void> };
 }
 
 /**
@@ -225,7 +230,11 @@ export function runControlAction<Id>(
   action: ControlAction,
   operator: { readonly email: string; readonly caller: PresentedCaller },
 ): Promise<ActionOutcome> {
-  return settle(Effect.catchCause(Effect.promise(() => (isAccountAction(action) ? accountAction(env, action, operator) : controlAction(env, action))), (failed) => Effect.sync((): ActionOutcome => {
+  return settle(Effect.catchCause(Effect.promise(() => {
+    if (action.action === 'platform.theme') return platformThemeAction(env, action.theme);
+
+    return isAccountAction(action) ? accountAction(env, action, operator) : controlAction(env, action);
+  }), (failed) => Effect.sync((): ActionOutcome => {
     const cause = Cause.squash(failed);
 
     // The chain is the durable row's detail; the CODE is what the dataset gets.
@@ -236,6 +245,12 @@ export function runControlAction<Id>(
       code: toKinuError({ doing: 'running an admin control action', cause, otherwise: 'unavailable' }).code,
     };
   })));
+}
+
+async function platformThemeAction(env: Pick<ActionEnv<unknown>, 'AUTH_KV'>, theme: ThemeName): Promise<ActionOutcome> {
+  await setPlatformTheme(env.AUTH_KV, theme);
+
+  return { outcome: 'ok', detail: `the platform's theme is ${THEME_LABELS[theme]}`, reason: 'ok' };
 }
 
 type AccountAction = Extract<ControlAction, { action: `account.${string}` | `invite.${string}` }>;
@@ -287,7 +302,7 @@ const ADDRESS_NOT_RETURNED = {
   retired_from_another: 'That address was retired from another account.',
 } as const;
 
-async function controlAction<Id>(env: ActionEnv<Id>, action: Exclude<ControlAction, AccountAction>): Promise<ActionOutcome> {
+async function controlAction<Id>(env: ActionEnv<Id>, action: Exclude<ControlAction, AccountAction | { action: 'platform.theme' }>): Promise<ActionOutcome> {
   if (action.action === 'workspace.remove') {
     // Checked before waking any Durable Object.
     if (action.confirm !== action.workspace) {

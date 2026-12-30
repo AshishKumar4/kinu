@@ -7,7 +7,7 @@ import { Effect } from 'effect';
 import { Hono, type Context } from 'hono';
 import * as v from 'valibot';
 import { authoredRefusal, detach, settle } from '@kinu.run/core/obs';
-import { err, json, JsonValueSchema, safeJson, SecretPositionSchema, type ObjectNamespace, type ProviderEnv, type UserCaller } from '@kinu.run/core';
+import { err, json, JsonValueSchema, safeJson, SecretPositionSchema, type ObjectNamespace, type ProviderEnv, type UserCaller, type WornTheme } from '@kinu.run/core';
 import { internalCaller, KINU_LISTINGS, type ControlSecretEnv } from '@kinu.run/core/control-plane';
 import { controlPlaneStub, hasControlPlane } from '../control-plane/stub';
 import type { ControlPlaneDO } from '../control-plane/control-plane-do';
@@ -26,7 +26,7 @@ type AccountApiAuthority = CloudWorkspaceRegistry & Pick<
   'listCredentials' | 'setCredential' | 'testModel' | 'cancelModelTest' | 'deleteCredential' | 'requestWorkspaceRemoval' | 'listDevices'
   | 'listSecrets' | 'putSecrets' | 'setSecretDestination' | 'deleteSecret' | 'grantSecret' | 'revokeSecretGrant'
   | 'listActiveWorkspaces' | 'getAuthHeaders' | 'relayDevice' | 'relayModelCall' | 'cancelModelRelay' | 'slateAiSpend'
-  | 'getConfig' | 'setConfig' | 'claimConfig' | 'getProfile' | 'userMcp_connectedPresets'
+  | 'getConfig' | 'setConfig' | 'claimConfig' | 'getProfile' | 'userMcp_connectedPresets' | 'wornTheme'
 >;
 
 export interface AccountApiEnv<Id> extends CreateWorkspaceEnv<Id>, ProviderEnv, ControlSecretEnv {
@@ -54,6 +54,9 @@ function modelSettingsChanged(c: AccountContext): void {
 }
 
 export const accountApi = new Hono<FamilyEnv<AccountApiEnv<unknown>, AccountApiVariables>>();
+
+/** What the phone and the terminal wear, one pick with the site's. */
+accountApi.get('/theme', async (c) => json({ body: await c.get('account').stub.wornTheme(c.get('owner')) satisfies WornTheme }));
 
 /** Never a secret: the stored keys and what kind each is. */
 accountApi.get('/credentials', async (c) => json({ body: await c.get('account').stub.listCredentials(c.get('owner')) }));

@@ -8,6 +8,7 @@ import { CLI_APPROVAL_CSRF_COOKIE_NAME, readCookie, setCookie } from '../auth/co
 import { CLI_PREVIEW_ENTRY_PATH, publicHtmlHeaders, type LabelSignerEnv, type PreviewSuffixEnv } from '@kinu.run/core';
 import { previewEntry } from '../nimbus-route';
 import { approvalDocument, installDocument } from '@kinu.run/core';
+import { inPlatformTheme } from '../api/platform-theme';
 import {
   CLI_DIST_PATHS, CLI_RUNTIME_PATH, CLI_VERSION_PATH, fetchDeployedAsset, type AssetFetcher,
 } from '@kinu.run/core';
@@ -67,7 +68,7 @@ export type CliRoutesAuthority = CliAuthAuthority & SessionAuthority & CloudWork
   | 'listCredentials' | 'setCredential' | 'deleteCredential' | 'getAuthHeaders' | 'getCredentialEndpoint'
   | 'slateAiSpend'
   | 'listSecrets' | 'putSecrets' | 'setSecretDestination' | 'deleteSecret' | 'grantSecret' | 'revokeSecretGrant'
-  | 'getConfig' | 'setConfig' | 'claimConfig' | 'getProfile' | 'userMcp_connectedPresets'
+  | 'getConfig' | 'setConfig' | 'claimConfig' | 'getProfile' | 'userMcp_connectedPresets' | 'wornTheme'
   | 'limits_admitTurn'
 >;
 
@@ -97,6 +98,8 @@ type CliContext = Context<CliEnv>;
 type CliPagesEnv = FamilyEnv<CliRoutesEnv<unknown>, object>;
 
 export const cliPageRoutes = new Hono<CliPagesEnv>();
+
+for (const path of ['/install', '/cli/auth']) cliPageRoutes.use(path, inPlatformTheme);
 
 cliPageRoutes.get('/install', async (c) =>
   c.req.method === 'HEAD' ? new Response(null, installPageInit()) : installPageResponse(new URL(c.req.url).origin));

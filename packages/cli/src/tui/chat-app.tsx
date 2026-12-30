@@ -13,6 +13,7 @@ import { listSidebarAgents } from '../agent-list';
 import { watchDeviceConsents } from '../consent-watch';
 import { ASK_OWNER_TOOL, contextWindowForSpec, describeTakePick, EMPTY_MODEL_MENU, filterCommands, resolveCommandDraft, type AgentModelEntry, type AskingAgent, type OwnerAnswer } from '@kinu.run/core';
 import { requireInteractiveTerminal, TUI_EXIT_SIGNALS } from '../prompt';
+import { signedInTheme } from '../cloud-api';
 import { canonicalProjectRoot } from '../config';
 import { openBrowser } from '../commands/auth';
 import { StatusBar } from './status-bar';
@@ -1647,7 +1648,7 @@ function ChatScene({
 export async function runTuiChat(opts: ChatAppOpts): Promise<void> {
   requireInteractiveTerminal();
   const hubData = opts.hubData ?? await loadHubData(opts.client);
-  const renderOptions: ChatAppOpts = { ...opts, hubData };
+  const renderOptions: ChatAppOpts = { ...opts, hubData, tui: { accountTheme: signedInTheme, ...opts.tui } };
   const renderer = await createCliRenderer({ exitOnCtrlC: false, useMouse: true, exitSignals: [] });
   const root = createRoot(renderer);
   let currentClient = opts.client;

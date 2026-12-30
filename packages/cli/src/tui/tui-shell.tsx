@@ -5,9 +5,10 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { ScrollBoxRenderable } from '@opentui/core';
 import { useRenderer, useTerminalDimensions } from '@opentui/react';
 
-import { diagnostics, renderThrownChain, settleLogged, toKinuError, settleSync, settle, detach } from '@kinu.run/core/obs';
+import { diagnostics, logged, renderThrownChain, settleLogged, toKinuError, settleSync, settle, detach } from '@kinu.run/core/obs';
 import { TUI_MARKS } from '@kinu.run/core/tui';
 
+import { DEFAULT_THEME, type ThemeName } from '@kinu.run/core';
 import { AGENT_HOME, canonicalProjectRoot } from '../config';
 import { agentWorkspaceKey, groupAgentWorkspaces, type ListedAgent } from '../agent-list';
 import { agentDisplayLabel, clipText } from '@kinu.run/core/tui';
@@ -26,9 +27,11 @@ import {
   BUILTIN_TUI_THEMES,
   createThemeRegistry,
   parseCustomTheme,
+  terminalFaceOf,
   TuiThemeProvider,
   useTuiTheme,
   type ThemeRegistry,
+  type ThemeSelection,
   type TerminalColorCapability,
 } from './theme';
 import { useKeyboard } from './use-keys';
@@ -188,10 +191,14 @@ export interface TuiRuntimeOptions {
   readonly themeRegistry?: ThemeRegistry;
   readonly customThemeDirectory?: string;
   readonly colorCapability?: TerminalColorCapability;
+  /** The signed-in account's theme, null signed out: a program's start gives it (`signedInTheme`). */
+  readonly accountTheme?: () => Promise<ThemeName | null>;
 }
 
 interface TuiProductContextValue {
   readonly preferences: TuiPreferences;
+  /** The account's theme as this terminal paints it; Kinu's own until an account says one. */
+  readonly accountFace: ThemeSelection;
   readonly keybindings: KeybindingRegistry;
   updatePreferences: (update: (current: TuiPreferences) => TuiPreferences) => void;
 }
@@ -215,24 +222,41 @@ export function TuiProductProvider(props: {
   }), [preferences.keyOverrides, preferences.keymapPreset]);
 
   const updatePreferences = useCallback((update: (current: TuiPreferences) => TuiPreferences) => {
-    setPreferences((current) => {
-      const next = update(current);
-      store.write(next);
+    // From the file, which onboarding writes too.
+    const next = update(store.read());
 
-      return next;
-    });
+    store.write(next);
+    setPreferences(next);
   }, [store]);
+
+  const picked = preferences.theme?.mode === 'theme' ? preferences.theme : null;
+  const followsAccount = picked === null;
+  const readAccountTheme = props.runtime?.accountTheme;
+
+  // Read beside the first paint, which wears what the account wore last.
+  useEffect(() => {
+    if (!followsAccount || readAccountTheme === undefined) return;
+
+    detach(logged('tui.account_theme_unread', { doing: "reading the account's theme", otherwise: 'unavailable' }, async () => {
+      const worn = await readAccountTheme();
+
+      if (worn !== null) updatePreferences((current) => ({ ...current, accountTheme: worn }));
+    }));
+  }, [followsAccount, readAccountTheme, updatePreferences]);
+
+  const accountFace = useMemo(() => terminalFaceOf(preferences.accountTheme ?? DEFAULT_THEME), [preferences.accountTheme]);
 
   const value = useMemo<TuiProductContextValue>(() => ({
     preferences,
+    accountFace,
     keybindings,
     updatePreferences,
-  }), [keybindings, preferences, updatePreferences]);
+  }), [accountFace, keybindings, preferences, updatePreferences]);
 
   return (
     <TuiThemeProvider
       registry={themeRegistry}
-      selection={preferences.theme}
+      selection={picked ?? accountFace}
       colorCapability={props.runtime?.colorCapability}
     >
       <KeybindingProvider registry={keybindings}>

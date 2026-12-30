@@ -392,6 +392,10 @@ export class UserDO extends Agent<Env> {
     return this.profile.claimConfig(caller, key, proposed);
   }
 
+  wornTheme(caller: UserCaller): ReturnType<UserProfileStore['wornTheme']> {
+    return this.profile.wornTheme(caller);
+  }
+
   getProfileCatalog(caller: UserCaller): Promise<ProfileCatalogEnvelope> {
     return this.profile.getProfileCatalog(caller);
   }

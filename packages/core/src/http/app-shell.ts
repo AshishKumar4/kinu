@@ -8,9 +8,10 @@ import { APP_FONTS_PATH } from '../web/fonts';
 import { SLATE_PAGE_MODULES_PATH } from '../web/slate-page';
 import { VISITOR_PAGE_ATTRIBUTE } from '../web/visitor-page';
 import { withAppSecurityHeaders } from './security-headers';
-import type { ThemeName } from '../web/theme';
+import { DEFAULT_THEME, type ThemeName } from '../web/theme';
+import { platformTheme, type PlatformThemeEnv } from './platform-theme';
 
-interface AppShellEnv extends PreviewSuffixEnv, PreviewPortEnv {
+interface AppShellEnv extends PreviewSuffixEnv, PreviewPortEnv, PlatformThemeEnv {
   readonly ASSETS: AssetFetcher;
 }
 
@@ -53,17 +54,17 @@ function cached(response: Response, url: URL): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-/** A signed-in page's account: the theme it chose, read only when the answer is a page. */
+/** A signed-in page's account: the theme it picked, null for none, read only when the answer is a page. */
 export interface ShellAccount {
-  readonly theme: () => Promise<ThemeName>;
+  readonly theme: () => Promise<ThemeName | null>;
 }
 
 /** A public page served to someone signed out: its root says so (`VISITOR_PAGE_ATTRIBUTE`), and the app draws it as theirs. */
 export const VISITOR_SHELL = 'visitor';
 
 /**
- * With an `account`, the page names its theme on the root, so the first paint is already in it; without, the default.
- * A visitor's page is marked as one, in the default.
+ * The page names its theme on the root, so the first paint is already in it: the `account`'s own pick, else the platform's.
+ * A visitor's page is marked as one.
  */
 export async function serveApp(request: Request, env: AppShellEnv, account?: ShellAccount | typeof VISITOR_SHELL): Promise<Response> {
   const suffix = previewHostSuffix(env);
@@ -71,13 +72,18 @@ export async function serveApp(request: Request, env: AppShellEnv, account?: She
   const url = new URL(request.url);
 
   if (!asset.headers.get('content-type')?.includes('text/html')) return cached(asset, url);
+
   // The page names the build that served it, from the stamp /api/health reads, so the two agree by construction.
-  const build = await readBuildStamp(env, request.url);
-  const theme = account === VISITOR_SHELL ? undefined : await account?.theme();
+  const [build, picked, platform] = await Promise.all([
+    readBuildStamp(env, request.url), account === VISITOR_SHELL || account === undefined ? null : account.theme(), platformTheme(env),
+  ]);
+
+  const theme = picked ?? platform;
 
   const named = new HTMLRewriter().on('html', {
     element(element) {
-      if (theme !== undefined) element.setAttribute('data-theme', theme);
+      // Kinu's own default needs no name on a page with no account.
+      if (theme !== DEFAULT_THEME || typeof account === 'object') element.setAttribute('data-theme', theme);
 
       if (account === VISITOR_SHELL) element.setAttribute(VISITOR_PAGE_ATTRIBUTE, '');
     },

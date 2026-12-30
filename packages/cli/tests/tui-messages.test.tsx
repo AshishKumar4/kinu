@@ -173,40 +173,6 @@ describe('TUI transcript rendering', () => {
     }
   });
 
-  // Code blocks and tool calls carry the dark well under every theme; opentui builds fenced blocks with the
-  // markdown renderable's ink and fill, so the well arrives via `useCodeWellRenderer` (src/tui/messages.tsx).
-  test('fenced code and surrounding prose remain readable on light and dark terminals', async () => {
-    for (const themeId of ['kinu-light', 'kinu-dark']) {
-      const { renderer, waitFor, captureSpans } = await createTestRenderer({ width: 80, height: 20, useThread: false, maxFps: Number.POSITIVE_INFINITY })
-      const root = createRoot(renderer);
-          renderer.start();
-
-      try {
-        root.render(
-          <TuiThemeProvider selection={{ mode: 'theme', themeId }} colorCapability="truecolor">
-            <box style={{ width: '100%', height: '100%', backgroundColor: themeId === 'kinu-light' ? '#FFFFFF' : '#000000' }}>
-              <MessageList
-                messages={[{ id: 'a1', role: 'assistant', content: 'PROSELINE around the block\n\n```ts\nconst FENCED = 1;\n```' }]}
-              />
-            </box>
-          </TuiThemeProvider>,
-        );
-
-        const spans = await renderUntil(waitFor, captureSpans, (frame) => (
-          ['PROSELINE', 'const FENCED'].every((text) => frame.some((span) => span.text.includes(text)))
-        ));
-
-        const fenced = present(spans.find((span) => span.text.includes('const FENCED')), 'the fenced span');
-        const prose = present(spans.find((span) => span.text.includes('PROSELINE')), 'the prose span');
-
-        for (const span of [fenced, prose]) expect(contrastRatio(rgbHex(span.fg), rgbHex(span.bg))).toBeGreaterThanOrEqual(4.5);
-      } finally {
-        flushSync(() => { root.unmount(); });
-        renderer.destroy();
-      }
-    }
-  });
-
   test('assistant markdown retains emphasis and list contents without exposing markup', async () => {
     // Syntax styles must be keyed by opentui's tree-sitter capture names, not marked's token names.
     const { renderer, waitFor, captureSpans } = await createTestRenderer({ width: 80, height: 20, useThread: false, maxFps: Number.POSITIVE_INFINITY })

@@ -475,6 +475,8 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
   #teardowns = 0;
   /** The desktop check in progress, which the owner's pane and every agent action await (D89): one run at a time. */
   #desktopCheck: DesktopCheck | undefined;
+  /** What this start's desktop wears; unread until its first look (`desktopColours`). */
+  #desktopWears: DesktopColours | undefined;
   /** Agents' desktop actions run one at a time, in arrival order. */
   readonly #desktopTurns = Semaphore.makeUnsafe(1);
   readonly #desktopLease = new DesktopLease();
@@ -3686,8 +3688,8 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
   protected get workerVersion(): string | undefined { return undefined; }
   /** The mark at the centre of the desktop's wallpaper, an SVG document drawn in its own colour (D88); unset, none. */
   protected get desktopMark(): string | undefined { return undefined; }
-  /** What the desktop's ground, panel and windows are drawn in (D88), read as a desktop starts. */
-  protected get desktopColours(): DesktopColours { return PLAIN_DESKTOP; }
+  /** What the desktop's ground, panel and windows are drawn in (D88), asked once each time the box starts. */
+  protected async desktopColours(): Promise<DesktopColours> { return PLAIN_DESKTOP; }
 
   /** Whether a running container is the one the box restored, as far as storage says: its routes and mounts are kept. */
   #reused(): boolean {
@@ -3725,7 +3727,12 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
     this.#trace('configure.step', { step: 'sessions' });
     await this.#forgetClosedSessions();
 
-    if (naming) this.#trace('configure.step', { step: 'name read' });
+    // A container that boots has no desktop yet: the next one asks what it wears.
+    if (naming) {
+      this.#desktopWears = undefined;
+      this.#trace('configure.step', { step: 'name read' });
+    }
+
     const name = naming ? await this.hostname() : undefined;
     const read = Date.now();
 
@@ -3850,7 +3857,8 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
   #checkDesktop(running: RunningExec): Effect.Effect<DesktopScreen, DevboxError> {
     return Effect.gen({ self: this }, function* () {
       this.#trace('desktop.check.enter', {});
-      const process = yield* this.#spawn(['/bin/bash', '-c', desktopCheck(this.desktopColours), 'devbox-desktop', this.desktopMark ?? ''], {}, running);
+      this.#desktopWears ??= yield* attempt('io', () => this.desktopColours());
+      const process = yield* this.#spawn(['/bin/bash', '-c', desktopCheck(this.#desktopWears), 'devbox-desktop', this.desktopMark ?? ''], {}, running);
 
       this.#trace('desktop.check.started', {});
       const checked = decoded(yield* this.#output(process));

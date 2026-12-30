@@ -22,7 +22,7 @@
  */
 import type { Frame, Page } from 'puppeteer';
 import * as v from 'valibot';
-import { AccountMemoryProposalSchema, APP_ROUTES, CHANGES_MOVED_EVENT, DRIVE_SKILLS_DIR, executorLabel, KINU_DESKTOP, LIVE_SHARE_CHAT_PATH, LIVE_SHARE_CHATS_PATH, LIVE_SHARE_MODE_PATH, LIVE_SHARE_OPEN_PATH, MODE_KEY, VIEWER_EXCHANGE_PATH, PERSONAL_ASSISTANT_ID, ShareChatsSchema, SLATES_ROOT, type AccountMemoryProposal } from '@kinu.run/core';
+import { AccountMemoryProposalSchema, APP_ROUTES, CHANGES_MOVED_EVENT, desktopColours, DRIVE_SKILLS_DIR, executorLabel, LIVE_SHARE_CHAT_PATH, LIVE_SHARE_CHATS_PATH, LIVE_SHARE_MODE_PATH, LIVE_SHARE_OPEN_PATH, MODE_KEY, VIEWER_EXCHANGE_PATH, PERSONAL_ASSISTANT_ID, ShareChatsSchema, SLATES_ROOT, WornThemeSchema, type AccountMemoryProposal, type ThemeName } from '@kinu.run/core';
 import { SLATE_RESTARTED_REASON } from '@kinu.run/core/slates';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -2419,7 +2419,7 @@ export interface DesktopResizeVerdict {
 
 /** The computer's desktop as its client draws it: a session up over no Kinu veil, and the panel at the screen's foot,
  *  read off the client's canvas in its same-origin frame. */
-const DESKTOP_DRAWN = `(() => {
+const desktopDrawn = (theme: ThemeName): string => `(() => {
   const screen = document.querySelector('#inspector [data-desktop-frame]');
   const doc = screen?.querySelector('iframe')?.contentDocument;
   if (!doc || screen.querySelector('[role="status"]') !== null) return false;
@@ -2427,9 +2427,18 @@ const DESKTOP_DRAWN = `(() => {
     .sort((a, b) => b.width * b.height - a.width * a.height)[0];
   if (canvas === undefined || canvas.width < 640) return false;
   const foot = canvas.getContext('2d')?.getImageData(canvas.width / 2, canvas.height * ${String(1 - DESKTOP_PANEL_HEIGHT / 2 / DESKTOP_SIZE.height)}, 1, 1).data;
-  const panel = ${JSON.stringify([1, 3, 5].map((at) => Number.parseInt(KINU_DESKTOP.panel.slice(at, at + 2), 16)))};
+  const panel = ${JSON.stringify([1, 3, 5].map((at) => Number.parseInt(desktopColours(theme).panel.slice(at, at + 2), 16)))};
   return foot !== undefined && panel.every((value, channel) => Math.abs(foot[channel] - value) <= 12);
 })()`;
+
+/** What the target's account wears, as its computer's desktop does. */
+async function wornTheme(target: FlowTarget): Promise<ThemeName> {
+  const answer = await fetch(`${target.origin}/api/user/theme`, { headers: webHeaders(target.identity) });
+
+  if (!answer.ok) throw new Error(`reading the account's theme answered ${String(answer.status)}`);
+
+  return v.parse(WornThemeSchema, await answer.json()).theme;
+}
 
 /**
  * Row: a computer resized while its desktop is open shows a working desktop again.
@@ -2439,7 +2448,7 @@ const DESKTOP_DRAWN = `(() => {
  * splash with nothing on it until the page was reloaded (staging, 2026-10-13).
  */
 export async function computerDesktopSurvivesAResize(target: FlowTarget): Promise<DesktopResizeVerdict> {
-  const workspace = await createFlowWorkspace(target, 'desktop-resize');
+  const [workspace, theme] = await Promise.all([createFlowWorkspace(target, 'desktop-resize'), wornTheme(target)]);
 
   try {
     const page = await openWorkspacePage(target, `/workspace/${workspace}`);
@@ -2454,7 +2463,7 @@ export async function computerDesktopSurvivesAResize(target: FlowTarget): Promis
 
     await until(page, "the computer's Desktop tab", `${desktopTab} !== undefined`);
     await page.evaluate(`${desktopTab}.click()`);
-    await until(page, "the computer's desktop", DESKTOP_DRAWN);
+    await until(page, "the computer's desktop", desktopDrawn(theme));
 
     const size = await page.waitForSelector(`#inspector [aria-label="${computer} size"]`);
 
@@ -2471,8 +2480,8 @@ export async function computerDesktopSurvivesAResize(target: FlowTarget): Promis
     const chosen = performance.now();
 
     // The restart ends the session: the desktop stops drawing before it can be drawn again.
-    await until(page, 'the restart to end the desktop\'s session', `!(${DESKTOP_DRAWN})`);
-    await until(page, "the resized computer's desktop", DESKTOP_DRAWN);
+    await until(page, 'the restart to end the desktop\'s session', `!(${desktopDrawn(theme)})`);
+    await until(page, "the resized computer's desktop", desktopDrawn(theme));
 
     const backAfterS = Math.round((performance.now() - chosen) / 100) / 10;
 
@@ -2533,7 +2542,7 @@ const DESKTOP_WINDOW = `document.querySelector('#inspector [data-desktop-frame] 
  * comes back, and the row reads whether each came back in the client it was left in, and how long each switch took.
  */
 export async function computerSwitchKeepsItsScreens(target: FlowTarget): Promise<DesktopSwitchVerdict> {
-  const workspace = await createFlowWorkspace(target, 'desktop-switch');
+  const [workspace, theme] = await Promise.all([createFlowWorkspace(target, 'desktop-switch'), wornTheme(target)]);
 
   try {
     const page = await openWorkspacePage(target, `/workspace/${workspace}`);
@@ -2549,7 +2558,7 @@ export async function computerSwitchKeepsItsScreens(target: FlowTarget): Promise
 
     await until(page, "the computer's Desktop tab", `${tab('Desktop')} !== undefined && ${shell} !== undefined`);
     await page.evaluate(`${tab('Desktop')}.click()`);
-    await until(page, "the computer's desktop", DESKTOP_DRAWN);
+    await until(page, "the computer's desktop", desktopDrawn(theme));
     await page.evaluate(`Object.assign(${DESKTOP_WINDOW}, { __kinuLeft: true })`);
 
     const shellName = v.parse(v.string(), await page.evaluate(shell));
@@ -2562,7 +2571,7 @@ export async function computerSwitchKeepsItsScreens(target: FlowTarget): Promise
     await page.evaluate(`window.__kinuTerminalLeft = ${SHOWN_TERMINAL}`);
     chosen = performance.now();
     await page.evaluate(`${tab('Desktop')}.click()`);
-    await until(page, 'the desktop again', DESKTOP_DRAWN);
+    await until(page, 'the desktop again', desktopDrawn(theme));
     const desktopAfterMs = Math.round(performance.now() - chosen);
     const keptDesktop = v.parse(v.boolean(), await page.evaluate(`${DESKTOP_WINDOW}?.__kinuLeft === true`));
 
@@ -2571,7 +2580,7 @@ export async function computerSwitchKeepsItsScreens(target: FlowTarget): Promise
     const keptTerminal = v.parse(v.boolean(), await page.evaluate(`${SHOWN_TERMINAL} === window.__kinuTerminalLeft`));
 
     await page.evaluate(`${tab('Desktop')}.click()`);
-    await until(page, 'the desktop to show', DESKTOP_DRAWN);
+    await until(page, 'the desktop to show', desktopDrawn(theme));
     const expand = `document.querySelector('#inspector [data-desktop-expand]')`;
     const expandable = v.parse(v.boolean(), await page.evaluate(`${expand} !== null`));
     let expandedFill: number | null = null;

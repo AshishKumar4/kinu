@@ -7,6 +7,7 @@ import { AccountMemoryProposalSchema } from '../memory/account';
 import { REASONING_EFFORTS } from '../providers/effort';
 import { ProviderFailureSchema } from '../providers/provider-failure';
 import { ModelPricingSchema } from '../providers/types';
+import { THEME_NAMES } from '../web/theme';
 import { WorkspaceOverviewSchema } from './workspace-overview';
 
 export const UserProfileSchema = v.object({
@@ -21,6 +22,11 @@ export const UserProfileSchema = v.object({
 });
 
 export type UserProfile = v.InferOutput<typeof UserProfileSchema>;
+
+/** What a person's surfaces wear, or the platform's default for whoever picked none. */
+export const WornThemeSchema = v.object({ theme: v.picklist(THEME_NAMES) });
+
+export type WornTheme = v.InferOutput<typeof WornThemeSchema>;
 
 export const WorkspaceEntrySchema = v.object({
   name: v.string(),

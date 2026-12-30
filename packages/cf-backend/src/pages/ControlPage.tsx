@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftIcon, ChartLineIcon, ChatCircleDotsIcon, ClipboardTextIcon, HeartbeatIcon,
-  StackIcon, UsersIcon, ShieldCheckIcon,
+  PaletteIcon, StackIcon, UsersIcon, ShieldCheckIcon,
 } from '@phosphor-icons/react';
 import {
   fetchAudit, fetchFeedback, fetchIncidents, fetchMetrics, fetchOverview, fetchUserDetail,
@@ -17,6 +17,7 @@ import { PageWalker, Panel, SectionHeader, Stat, useControlRead, when } from '..
 import { Notice } from '@/components/ui/Notice';
 import { WorkspaceDrilldown } from '../components/control/WorkspaceDrilldown';
 import { AccountStanding, AccountsTable } from '../components/control/AccountsView';
+import { LookView } from '../components/control/LookView';
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Check";
@@ -30,6 +31,7 @@ const TABS = {
   incidents: { label: 'Incidents', Icon: HeartbeatIcon },
   feedback: { label: 'Feedback', Icon: ChatCircleDotsIcon },
   metrics: { label: 'Metrics', Icon: ChartLineIcon },
+  look: { label: 'Look', Icon: PaletteIcon },
   audit: { label: 'Audit', Icon: ClipboardTextIcon },
 } as const;
 
@@ -109,6 +111,7 @@ function TabBody(
     case 'incidents': return <IncidentsView />;
     case 'feedback': return <FeedbackView />;
     case 'metrics': return <MetricsView />;
+    case 'look': return <LookView />;
     case 'audit': return <AuditView />;
   }
 }

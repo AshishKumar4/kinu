@@ -13,6 +13,7 @@ import { authDocument, loginDocument, type BuiltinSignIn } from '@kinu.run/core'
 import { builtinAccounts } from './builtin';
 import { builtinSignInOn, firstOwnerLinkEmail, grantOf, OAUTH_PROVIDER_ENV, type SignInDeclarationEnv } from '@kinu.run/core/identity';
 import { publicHtmlHeaders } from '@kinu.run/core';
+import { inPlatformTheme } from '../api/platform-theme';
 import {
   clientAuth, getAuthorizationServer, getOAuthProvider, listConfiguredOAuthProviders,
   type OAuthProviderConfig,
@@ -121,6 +122,8 @@ authApiRoutes.post('/api/auth/dev-session', (c) => settle(Effect.gen(function* (
 type AuthPagesEnv = FamilyEnv<AuthRoutesEnv<unknown>, object>;
 
 export const authPageRoutes = new Hono<AuthPagesEnv>();
+
+for (const path of ['/login', '/logout', '/auth/*']) authPageRoutes.use(path, inPlatformTheme);
 
 authPageRoutes.get('/login', noHead<AuthPagesEnv>((c) => renderLogin(c.req.raw, c.env)));
 

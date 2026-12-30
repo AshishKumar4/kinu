@@ -202,6 +202,7 @@ const TAB_HEADINGS = {
   // 3d50a51a3 cut the heading to "Feedback"; the readiness signal follows the product's words.
   Feedback: 'Feedback',
   Metrics: 'Fleet metrics',
+  Look: 'Default theme',
   Audit: 'Admin audit',
 } satisfies Record<string, string>;
 
@@ -718,6 +719,35 @@ describe('the control plane in a browser', () => {
         { action: 'jobs.clear', userId: OTHER_ID, workspace: 'api-worker' },
         { action: 'shell_grants.revoke', userId: OTHER_ID, workspace: 'api-worker' },
       ]);
+      await browserPage.close();
+    });
+  });
+
+  test("the default theme is the one the platform kept, and a refused choice says so and moves nothing", async () => {
+    await withGallery(async ({ newPage, origin }) => {
+      const browserPage = await newPage();
+      const inUse = () => browserPage.evaluate(() => document.querySelector('[data-theme-choice][aria-checked="true"]')?.getAttribute('data-theme-choice') ?? null);
+      let keeps = true;
+
+      const probe = await serveControl(browserPage, {
+        overview: page(200, OVERVIEW),
+        look: page(200, { theme: 'violet' }),
+        actions: () => (keeps ? answer(200, { outcome: 'ok', detail: 'done' }) : answer(200, { outcome: 'failed', detail: 'The store did not answer.' })),
+      });
+
+      await openControl(browserPage, origin, 'Look');
+      const before = await inUse();
+
+      await browserPage.locator('[data-theme-choice="graphite"]').click();
+      await browserPage.waitForSelector('[data-theme-choice="graphite"][aria-checked="true"]');
+      keeps = false;
+      await browserPage.locator('[data-theme-choice="warm"]').click();
+      await browserPage.waitForFunction(() => document.body.innerText.includes('The store did not answer.'));
+
+      expect({ before, after: await inUse(), posted: probe.posted }).toEqual({
+        before: 'violet', after: 'graphite',
+        posted: [{ action: 'platform.theme', theme: 'graphite' }, { action: 'platform.theme', theme: 'warm' }],
+      });
       await browserPage.close();
     });
   });

@@ -5555,6 +5555,13 @@ twice since and the desktop kept the first. The start is now `desktopCheck(colou
 `KinuDevbox` passes the default theme's dark tokens (core's `KINU_DESKTOP`). A running desktop keeps what it started in; the next start of a
 session wears the new ones. No start time is measured: the program runs the same commands with other values.
 
+D124. A desktop wears its owner's theme (2026-12-30; amends D123, which gave every box the default's). The owner picks a
+theme once and the site, the app, the terminal and now the desktop follow it; one who picked none gets the platform's,
+which the admin sets. The box asks the owner's account (`wornTheme`) as its desktop is first looked at after a boot, and
+keeps the answer until the next boot: the check runs before every desktop action, and an account's object can be 160 ms
+away. An account that cannot be read leaves Kinu's own colours and a log line. Unmeasured: what the one read adds to a
+desktop's first start.
+
 ## Open
 
 O1. Closed by D18 on 2026-09-15: settlement `20260915065241` on clean

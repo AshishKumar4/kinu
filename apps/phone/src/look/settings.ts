@@ -36,6 +36,7 @@ export const MODES = ['system', 'light', 'dark'] as const;
 
 export const modeSetting = setting('look.mode', MODES, 'system');
 
+/** What the app wore last, so it opens in it; the account's to say (`follow-theme.ts`). */
 export const paletteSetting = setting('look.palette', THEME_NAMES, DEFAULT_THEME);
 
 /** How much of an agent's work a chat shows. */

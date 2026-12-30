@@ -31,7 +31,7 @@ import { renderThrownChain, settle } from '@kinu.run/core/obs';
 import * as v from 'valibot';
 import { ApiError, posted, request } from './http';
 import type { BoxSize } from '@kinu.run/devbox/sizes';
-import { accountFilesView, FILES_VIEW_CONFIG_KEY, THEME_CONFIG_KEY, type FilesView, type ThemeName } from '@kinu.run/core';
+import { accountFilesView, FILES_VIEW_CONFIG_KEY, THEME_CONFIG_KEY, WornThemeSchema, type FilesView, type ThemeName } from '@kinu.run/core';
 import { accountComputerSize, COMPUTER_SIZE_CONFIG_KEY } from '../computer-size';
 
 export type UserProfile = NonNullable<v.InferOutput<typeof AccountProfileSchema>>;
@@ -356,6 +356,9 @@ export const getFilesView = (): Promise<FilesView> =>
 export const setFilesView = (view: FilesView) => settle(api(OkSchema, 'PUT', FILES_VIEW_PATH, { value: JSON.stringify(view) }));
 
 /** The page already wears the account's theme (the server names it before paint); only a choice is sent. */
+/** What this account's surfaces wear: its own pick, else the platform's. */
+export const getWornTheme = () => settle(api(WornThemeSchema, 'GET', '/theme'));
+
 export const setAccountTheme = (theme: ThemeName) => settle(api(OkSchema, 'PUT', `/config/${THEME_CONFIG_KEY}`, { value: theme }));
 
 /** What Settings → Memory shows of the account's view: a fact's confidence and source, and a revision's importance and

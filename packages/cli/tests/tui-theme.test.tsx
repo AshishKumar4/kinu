@@ -1,9 +1,11 @@
 /** @jsxImportSource @opentui/react */
 import { join } from 'node:path';
+import { useEffect } from 'react';
 import { createTestRenderer, type TestRendererSetup } from '@opentui/core/testing';
 import { createRoot, flushSync } from '@opentui/react';
 import { describe, expect, test } from 'bun:test';
-import { present, scratchDir } from '@kinu.run/test-utils';
+import type { ThemeName } from '@kinu.run/core';
+import { scratchDir } from '@kinu.run/test-utils';
 
 import { MessageList } from '../src/tui/messages';
 import { PhaseLine, ThemePickerOverlay } from '../src/tui/overlays';
@@ -12,8 +14,9 @@ import {
   BUILTIN_TUI_THEMES,
   useTuiTheme,
   TuiThemeProvider,
-  createThemeRegistry, DEFAULT_TUI_THEME_SELECTION, type ThemeSelection,
+  createThemeRegistry, terminalFaceOf, type ThemePreference,
 } from '../src/tui/theme';
+import { TuiProductProvider, useTuiProduct } from '../src/tui/tui-shell';
 import { contrastRatio, rgbHex } from './helpers/contrast';
 
 const MID_TONE_TERMINALS = {
@@ -23,26 +26,65 @@ const MID_TONE_TERMINALS = {
 
 
 describe('TUI theme', () => {
-  test('the theme picker renders and commits the selected shared default', async () => {
+  test('the theme picker commits the choice it opened on', async () => {
     const { renderer, mockInput, waitForFrame, captureCharFrame } = await createTestRenderer({ width: 100, height: 32, useThread: false });
     const root = createRoot(renderer);
-    const selected = Promise.withResolvers<ThemeSelection>();
-    const theme = createThemeRegistry(BUILTIN_TUI_THEMES).get(DEFAULT_TUI_THEME_SELECTION.themeId);
+    const selected = Promise.withResolvers<ThemePreference>();
 
     try {
       flushSync(() => root.render(
         <TuiThemeProvider>
-          <ThemePickerOverlay terminal={{ width: 100, height: 32 }} selection={DEFAULT_TUI_THEME_SELECTION} onSelect={selected.resolve} />
+          <ThemePickerOverlay terminal={{ width: 100, height: 32 }} accountFace={terminalFaceOf('graphite')} chosen={{ mode: 'account' }} onSelect={selected.resolve} />
         </TuiThemeProvider>,
       ));
       renderer.start();
-      await waitForFrame(() => captureCharFrame().includes(theme.label));
+      await waitForFrame(() => captureCharFrame().includes('Account theme'));
       mockInput.pressEnter();
-      expect(await selected.promise).toEqual(DEFAULT_TUI_THEME_SELECTION);
+      expect(await selected.promise).toEqual({ mode: 'account' });
     } finally {
       flushSync(() => root.unmount());
       renderer.destroy();
     }
+  });
+
+  test('a terminal wears what its account wears, from its first frame the next time, until a theme is picked in it', async () => {
+    const path = join(scratchDir('tui-theme-account'), 'tui.json');
+
+    /** The themes one start shows, in order, until it shows `settles`. */
+    const start = async (settles: string, account: () => Promise<ThemeName | null>, act?: (update: ReturnType<typeof useTuiProduct>['updatePreferences']) => void): Promise<string[]> => {
+      const { renderer, waitForFrame } = await createTestRenderer({ width: 40, height: 4, useThread: false });
+      const root = createRoot(renderer);
+      const shown: string[] = [];
+
+      function Worn() {
+        const { definition } = useTuiTheme();
+        const { updatePreferences } = useTuiProduct();
+
+        if (shown.at(-1) !== definition.id) shown.push(definition.id);
+        useEffect(() => { act?.(updatePreferences); }, [updatePreferences]);
+
+        return <text>{definition.id}</text>;
+      }
+
+      try {
+        flushSync(() => root.render(<TuiProductProvider runtime={{ preferenceStore: createFileTuiPreferenceStore(path), accountTheme: account }}><Worn /></TuiProductProvider>));
+        renderer.start();
+        await waitForFrame((frame) => frame.includes(settles));
+      } finally {
+        flushSync(() => root.unmount());
+        renderer.destroy();
+      }
+
+      return shown;
+    };
+
+    const unread = () => Promise.reject(new Error('no network'));
+
+    expect(await start('graphite-dark-solid', async () => 'graphite')).toEqual(['kinu-dark-solid', 'graphite-dark-solid']);
+    expect(await start('graphite-dark-solid', unread)).toEqual(['graphite-dark-solid']);
+    await start('warm-light-solid', async () => 'graphite', (update) => { update((current) => ({ ...current, theme: { mode: 'theme', themeId: 'warm-light-solid' } })); });
+    expect(await start('warm-light-solid', async () => 'violet')).toEqual(['warm-light-solid']);
+    expect(await start('kinu-dark-solid', async () => 'violet', (update) => { update((current) => ({ ...current, theme: { mode: 'account' } })); })).toContain('graphite-dark-solid');
   });
 
   test('a missing preference file holds no theme; an existing file keeps its choice', async () => {
@@ -119,71 +161,45 @@ describe('TUI theme', () => {
     expect(() => createThemeRegistry([invisible])).toThrow(/text\.strong\/background\.user contrast/);
   });
 
-  test('user, assistant and tool text remain readable on a light terminal', async () => {
-    const { renderer, waitFor, captureSpans } = await createTestRenderer({ width: 80, height: 16, useThread: false, maxFps: Number.POSITIVE_INFINITY });
-    const root = createRoot(renderer);
-    renderer.start();
+  test('every word of a transcript is readable in every theme, code, tables and tools included', async () => {
+    const words = ['USERTURN', 'PROSETURN', 'FENCED', 'CELL', 'SHELLCALL', 'SHELLSAID', 'SYSTEMNOTE', 'THINKINGLABEL'];
+    const unreadable: string[] = [];
 
-    try {
-      root.render(
-        <TuiThemeProvider selection={{ mode: 'theme', themeId: 'kinu-light' }} colorCapability="truecolor">
-          <box style={{ width: '100%', height: '100%', backgroundColor: '#FFFFFF' }}>
-            <MessageList
-              messages={[
-                { id: 'u1', role: 'user', content: 'USERTURN' },
-                { id: 'a1', role: 'assistant', content: 'ASSISTANTTURN' },
-                { id: 't1', role: 'tool_call', content: '', toolName: 'exec', args: '{"cmd":"bun test"}' },
-              ]}
-            />
-          </box>
-        </TuiThemeProvider>,
-      );
-      await waitFor(() => paints(captureSpans, ['USERTURN', 'ASSISTANTTURN', 'exec']));
-      const spans = captureSpans().lines.flatMap((line) => line.spans);
+    for (const theme of BUILTIN_TUI_THEMES) {
+      const { renderer, waitFor, captureSpans } = await createTestRenderer({ width: 80, height: 40, useThread: false, maxFps: Number.POSITIVE_INFINITY });
+      const root = createRoot(renderer);
+      renderer.start();
 
-      const user = present(spans.find((span) => span.text.includes('USERTURN')), 'the user span');
-      const assistant = present(spans.find((span) => span.text.includes('ASSISTANTTURN')), 'the assistant span');
-      const tool = present(spans.find((span) => span.text.includes('exec')), 'the tool span');
+      try {
+        root.render(
+          <TuiThemeProvider selection={{ mode: 'theme', themeId: theme.id }} colorCapability="truecolor">
+            <box style={{ width: '100%', height: '100%', backgroundColor: theme.colors.background.canvas ?? (theme.appearance === 'light' ? '#FFFFFF' : '#000000') }}>
+              <MessageList
+                messages={[
+                  { id: 'u1', role: 'user', content: 'USERTURN' },
+                  { id: 'a1', role: 'assistant', content: 'PROSETURN with `code` and [a link](https://kinu.run)\n\n```ts\nconst FENCED = call({ size: 8 }); // said\n```\n\n| head |\n|---|\n| CELL |' },
+                  { id: 't1', role: 'tool_call', content: '', toolName: 'exec', args: '{"cmd":"SHELLCALL"}' },
+                  { id: 'r1', role: 'tool_result', content: 'SHELLSAID', success: true },
+                  { id: 's1', role: 'system', content: 'SYSTEMNOTE' },
+                ]}
+              />
+              <PhaseLine label="THINKINGLABEL" />
+            </box>
+          </TuiThemeProvider>,
+        );
+        await waitFor(() => paints(captureSpans, words));
 
-      for (const span of [user, assistant, tool]) expect(contrastRatio(rgbHex(span.fg), rgbHex(span.bg))).toBeGreaterThanOrEqual(4.5);
-    } finally {
-      flushSync(() => { root.unmount(); });
-      renderer.destroy();
-    }
-  });
-
-  test('every transcript role remains readable on a dark terminal', async () => {
-    const { renderer, waitFor, captureSpans } = await createTestRenderer({ width: 80, height: 20, useThread: false, maxFps: Number.POSITIVE_INFINITY });
-    const root = createRoot(renderer);
-    renderer.start();
-
-    try {
-      root.render(
-        <TuiThemeProvider selection={{ mode: 'theme', themeId: 'kinu-dark-solid' }} colorCapability="truecolor">
-          <box style={{ width: '100%', height: '100%', backgroundColor: '#000000' }}>
-            <MessageList
-              messages={[
-                { id: 'u1', role: 'user', content: 'USERTURN' },
-                { id: 'a1', role: 'assistant', content: 'PROSETURN' },
-                { id: 's1', role: 'system', content: 'SYSTEMNOTE' },
-              ]}
-            />
-            <PhaseLine label="THINKINGLABEL" />
-          </box>
-        </TuiThemeProvider>,
-      );
-      const wanted = ['USERTURN', 'PROSETURN', 'SYSTEMNOTE', 'THINKINGLABEL'];
-      await waitFor(() => paints(captureSpans, wanted));
-      const spans = captureSpans().lines.flatMap((line) => line.spans);
-
-      for (const text of wanted) {
-        const span = present(spans.find((candidate) => candidate.text.includes(text)), 'the ' + text + ' span');
-        expect(contrastRatio(rgbHex(span.fg), rgbHex(span.bg))).toBeGreaterThanOrEqual(4.5);
+        for (const span of captureSpans().lines.flatMap((line) => line.spans)) {
+          // Rules and frames are drawing, not words.
+          if (/[\p{L}\p{N}\p{P}]/u.test(span.text) && contrastRatio(rgbHex(span.fg), rgbHex(span.bg)) < 4.5) unreadable.push(`${theme.id}: ${span.text.trim()}`);
+        }
+      } finally {
+        flushSync(() => { root.unmount(); });
+        renderer.destroy();
       }
-    } finally {
-      flushSync(() => { root.unmount(); });
-      renderer.destroy();
     }
+
+    expect(unreadable).toEqual([]);
   });
 });
 

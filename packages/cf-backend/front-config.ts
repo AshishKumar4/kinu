@@ -1,8 +1,8 @@
 /**
  * The front Worker's deploy config (src/front.ts), derived whole from the main Worker's for one environment: the app
  * host's routes, every var of the main Worker's, its analytics and observability, the main Worker's objects bound under
- * their own names, and the main Worker itself. The front declares nothing of its own, so the two cannot drift, and it
- * holds no secret.
+ * their own names, the store the landing reads the platform's theme from, and the main Worker itself. The front declares
+ * nothing of its own, so the two cannot drift, and it holds no secret.
  */
 import type { Unstable_Config } from 'wrangler';
 import { FRONT_OBJECTS, MAIN_SERVICE_BINDING, frontWorkerName } from '../core/src/deploy/front';
@@ -64,6 +64,8 @@ export function frontConfig(main: Unstable_Config) {
         .filter((binding) => FRONT_OBJECTS.some((object) => object === binding.name))
         .map((binding) => ({ ...binding, script_name: name })),
     },
+    // The landing reads the platform's theme here (core http/platform-theme.ts).
+    kv_namespaces: main.kv_namespaces.filter(({ binding }) => binding === 'AUTH_KV'),
     services: [{ binding: MAIN_SERVICE_BINDING, service: name }],
     analytics_engine_datasets: main.analytics_engine_datasets,
     version_metadata: { binding: 'CF_VERSION_METADATA' },

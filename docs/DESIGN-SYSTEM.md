@@ -12,6 +12,12 @@ draws every token and component in every look.
 
 Nothing else writes a value.
 
+**Who picks the theme:** a person's pick in Settings (or the app's Look) is their account's, and every surface wears it:
+the site, the app, the terminal and a computer's desktop. Whoever picked none wears the platform's default, which the
+admin sets in Control, Look; signed-out pages wear that too. With neither, it is Violet. The terminal can also hold a
+theme of its own (`/theme`), and "Account theme" there gives it back. The terminal's themes are computed from the same
+`theme.ts` tokens (`packages/cli/src/tui/theme.ts`).
+
 **Evidence:**
 - contrast numbers: `audit/contrast.py`, computed from `theme.ts` as it stands
 - deviation counts: `audit/audit.py` → `audit/audit.json`, a static scan of 406 files

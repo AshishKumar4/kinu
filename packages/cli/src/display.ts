@@ -1,20 +1,22 @@
 import { stripVTControlCharacters } from 'node:util';
 import chalk from 'chalk';
 import type { Command } from 'commander';
-import { BUILTIN_TOOLS, declaredReasoningEffort, describeProviderError, describeToolCall, fmtUsd, formatBytes, quotaWindowText, summarizeToolCall, timeAgo, usageTotal } from '@kinu.run/core';
+import { BUILTIN_TOOLS, declaredReasoningEffort, DEFAULT_THEME, THEME_TOKENS, describeProviderError, describeToolCall, fmtUsd, formatBytes, quotaWindowText, summarizeToolCall, timeAgo, usageTotal } from '@kinu.run/core';
 import { clipText, TUI_MARKS, SPINNER_FRAMES } from '@kinu.run/core/tui';
 import type { AccountSpend, SearchNode, ReasoningEffort, JsonObject, JsonValue, ToolOutcome } from '@kinu.run/core';
 import { STEP_RESTART_NOTICE, type AgentSearchNode } from './agent-client';
 import cliPackage from '../package.json' with { type: 'json' };
 
-// Kinu design tokens; cf-backend index.css :root is the source of truth. Fixed hexes assume a dark terminal.
+/** Kinu's own dark: a command's output assumes a dark terminal. */
+const { dark: TOKENS } = THEME_TOKENS[DEFAULT_THEME];
+
 const INK = {
-  sheen: '#E3D2AE',   // --c-accent-fg — brand ink
-  thread: '#E0A458',  // --c-accent — fills, strokes, the winning line
-  success: '#8FBC8B', // --c-success — mock --good
-  warning: '#E8B97A', // --c-warning — derived tan
-  danger: '#C97B6B',  // --c-danger — mock --bad
-  dim: '#9C9184',     // --c-text-3
+  sheen: TOKENS['--c-accent-fg'],
+  thread: TOKENS['--c-accent'],
+  success: TOKENS['--c-success'],
+  warning: TOKENS['--c-warning'],
+  danger: TOKENS['--c-danger'],
+  dim: TOKENS['--c-text-3'],
 } as const;
 
 const BRAND = chalk.bold.hex(INK.sheen)('Kinu');

@@ -1,8 +1,9 @@
 /**
  * Kinu's palettes and radii: the one table every colour token comes from, for the app, the signed-out pages and slate
  * pages alike. The app's stylesheet takes `THEME_CSS` through `virtual:kinu-theme.css` (cf-backend/vite-theme.ts);
- * public and slate pages inline it. Violet is the default and what a signed-out page wears; an account may choose
- * another, which the server names on `<html data-theme>` before the page paints. The mode is the device's own choice, on
+ * public and slate pages inline it. A person picks one; the platform's admin sets the one for whoever has not
+ * (`http/platform-theme.ts`), and Violet stands where neither did. The server names it on `<html data-theme>` before the
+ * page paints. The mode is the device's own choice, on
  * `data-mode`, by the one rule in `utils/color-mode.ts`.
  */
 
@@ -24,13 +25,8 @@ export function themeNamed(value: string | null | undefined): ThemeName | null {
   return THEME_NAMES.find((name) => name === value) ?? null;
 }
 
-/** The user config row an account's theme is kept in; the server names it on every page it serves the account. */
+/** The user config row an account's own pick is kept in; the server names it on every page it serves the account. */
 export const THEME_CONFIG_KEY = 'theme';
-
-/** A stored value the table names; the default for no choice or any other. */
-export function accountTheme(stored: string | null): ThemeName {
-  return themeNamed(stored) ?? DEFAULT_THEME;
-}
 
 export type ColourToken =
   | '--c-bg' | '--c-sidebar' | '--c-sunken' | '--c-surface' | '--c-field' | '--c-fill' | '--c-overlay'
@@ -518,13 +514,15 @@ export const THEME_CSS = [
   ...ORDERED.flatMap((theme) => (['dark', 'light'] as const).map((mode) => `${selectors(theme, mode)}{${declarations(THEME_TOKENS[theme][mode])}}`)),
 ].join('\n');
 
-const { dark: DESKTOP } = THEME_TOKENS[DEFAULT_THEME];
+/** What a workspace's desktop wears (`DesktopColours`, @kinu.run/devbox): a theme's dark. */
+export function desktopColours(theme: ThemeName) {
+  const { dark } = THEME_TOKENS[theme];
 
-/** What a workspace's desktop wears (`DesktopColours`, @kinu.run/devbox): the default theme's dark. */
-export const KINU_DESKTOP = {
-  ground: DESKTOP['--c-bg'], panel: DESKTOP['--c-sidebar'], surface: DESKTOP['--c-surface'], fill: DESKTOP['--c-fill'], overlay: DESKTOP['--c-overlay'], line: DESKTOP['--c-border'],
-  faint: DESKTOP['--c-border-strong'], quiet: DESKTOP['--c-text-3'], soft: DESKTOP['--c-text-2'], text: DESKTOP['--c-text'], accent: DESKTOP['--c-accent'],
-} as const;
+  return {
+    ground: dark['--c-bg'], panel: dark['--c-sidebar'], surface: dark['--c-surface'], fill: dark['--c-fill'], overlay: dark['--c-overlay'], line: dark['--c-border'],
+    faint: dark['--c-border-strong'], quiet: dark['--c-text-3'], soft: dark['--c-text-2'], text: dark['--c-text'], accent: dark['--c-accent'],
+  };
+}
 
 /** The ANSI colours a terminal draws in: each of the 16 slots and the ground. */
 export interface TerminalPalette {

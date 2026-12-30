@@ -12,7 +12,7 @@ import {
   ChangelogOverlay, CommandHintOverlay, CommandPaletteOverlay, ModelPickerOverlay, PromptHistoryOverlay, QuestionsOverlay, SettingsOverlay,
   TakesOverlay, ThemePickerOverlay, WalkbackOverlay, type TuiSettingChoice,
 } from './overlays';
-import { DEFAULT_TUI_THEME_SELECTION, type ThemeSelection } from './theme';
+import type { ThemePreference } from './theme';
 import { useTuiProduct } from './tui-shell';
 
 export interface ChatOverlayProps {
@@ -52,7 +52,7 @@ function panelOf(
     surface: activeSurface, width, height, commands, promptHistory, settings, subagentChat, subagentScrollRef, hubLive, answered, hubSelectedId,
     canCreateAgent, close, setInputText, toInputEnd, openModelPicker, handleSubmit,
   }: ChatOverlayProps,
-  { keybindings, preferences, updatePreferences }: ReturnType<typeof useTuiProduct>,
+  { accountFace, keybindings, preferences, updatePreferences }: ReturnType<typeof useTuiProduct>,
 ): ReactNode {
   const commandPalette = activeSurface?.kind === 'commands';
   const hubView = activeSurface?.kind === 'hub' ? activeSurface.view : null;
@@ -74,8 +74,9 @@ function panelOf(
     return (
       <ThemePickerOverlay
         terminal={{ width, height }}
-        selection={preferences.theme ?? DEFAULT_TUI_THEME_SELECTION}
-        onSelect={(selection: ThemeSelection) => {
+        accountFace={accountFace}
+        chosen={preferences.theme ?? { mode: 'account' }}
+        onSelect={(selection: ThemePreference) => {
           close();
           updatePreferences((current) => ({ ...current, theme: selection }));
         }}

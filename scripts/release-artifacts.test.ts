@@ -10,7 +10,8 @@ import { parseReleaseManifest } from '@kinu.run/core/deploy';
 import { childEnv, runToExit, scratchDir, type Exited } from '@kinu.run/test-utils';
 import { generateReleaseSigningKey } from '../packages/core/src/http/release-signing';
 import { inkBefore, runTuiInPty, type PtyRun } from '../packages/cli/tests/helpers/pty-screen';
-import { BUILTIN_TUI_THEMES, createThemeRegistry, DEFAULT_TUI_THEME_SELECTION } from '../packages/cli/src/tui/theme';
+import { DEFAULT_THEME } from '@kinu.run/core';
+import { BUILTIN_TUI_THEMES, createThemeRegistry, terminalFaceOf } from '../packages/cli/src/tui/theme';
 
 const REPO_ROOT = resolve(import.meta.dir, '..');
 
@@ -462,7 +463,7 @@ describe("CLI distribution artifacts", () => {
       expect(run.raw).toContain("\x1b[1mHeading marker");
 
       const codeInk = createThemeRegistry(BUILTIN_TUI_THEMES)
-        .get(DEFAULT_TUI_THEME_SELECTION.themeId).colors.well.code;
+        .get(terminalFaceOf(DEFAULT_THEME).themeId).colors.well.code;
 
       expect(inkBefore(run.raw, "parser.worker.js")).toBe(codeInk);
 

@@ -14,6 +14,8 @@ interface Entry {
 }
 
 export interface FakeKv extends KvStore {
+  /** With no TTL a key stands until it is deleted, as KV keeps it. */
+  put(key: string, value: string, options?: { expirationTtl: number }): Promise<void>;
   keys(): string[];
   ttlOf(key: string): number | null;
 }
@@ -41,9 +43,11 @@ export function makeKv(): FakeKv {
     async get(key: string) {
       return live(key)?.value ?? null;
     },
-    async put(key: string, value: string, options: { expirationTtl: number }) {
-      ttls.set(key, options.expirationTtl);
-      entries.set(key, { value, expiresAt: Date.now() + options.expirationTtl * 1000 });
+    async put(key: string, value: string, options?: { expirationTtl: number }) {
+      if (options === undefined) ttls.delete(key);
+      else ttls.set(key, options.expirationTtl);
+
+      entries.set(key, { value, expiresAt: options === undefined ? Number.POSITIVE_INFINITY : Date.now() + options.expirationTtl * 1000 });
     },
     async delete(key: string) {
       entries.delete(key);

@@ -6,14 +6,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Effect } from "effect";
-import { THEME_LABELS, THEME_NAMES, type ThemeName } from "@kinu.run/core";
+import { THEME_LABELS, type ThemeName } from "@kinu.run/core";
 import { attempt, detach, renderThrownChain } from "@kinu.run/core/obs";
 import { Field } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
 import { Card } from "@/components/ui/Card";
-import { Choices } from "@/components/ui/Choices";
 import { Segmented } from "@/components/ui/Segmented";
-import { ThemeSwatch } from "@/components/ui/ThemeSwatch";
+import { ThemeChoices } from "./ThemeChoices";
 import { setAlertSound, useAlertSound } from "@/hooks/use-owner-alerts";
 import { setMode, useTheme, wearTheme, type ThemeMode } from "@/hooks/use-theme";
 import { setAccountTheme } from "../../lib/user-api";
@@ -73,14 +72,7 @@ export function AppearanceCard() {
   return (
     <Card>
       <Field label="Theme" hint={failure ?? (saving === null ? undefined : `Saving ${THEME_LABELS[saving]}…`)}>
-        <Choices tiles label="Theme" marker="data-theme-choice" value={name} disabled={saving !== null} onChange={(theme) => detach(choose(theme))}
-          options={THEME_NAMES.map((theme) => ({
-            id: theme,
-            label: THEME_LABELS[theme],
-            // The swatch shows what it is: no line describes it (design review 2026-10-20, F6).
-            picture: <ThemeSwatch theme={theme} mode={mode} />,
-            aside: name === theme ? <span className="t-meta p-accent-fg">In use</span> : undefined,
-          }))} />
+        <ThemeChoices label="Theme" value={name} disabled={saving !== null} onChange={(theme) => detach(choose(theme))} />
       </Field>
       <Field label="Mode" inline>
         <Segmented label="Mode" segments={MODES} value={mode} onChange={setMode} />

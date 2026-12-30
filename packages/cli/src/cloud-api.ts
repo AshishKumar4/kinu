@@ -1,5 +1,5 @@
 import { Effect, Result } from 'effect';
-import { resolveCloudOrigin } from './config';
+import { resolveCloudOrigin, resolveCloudSession } from './config';
 import {
   ARCHIVE_SNAPSHOT_ENDED,
   ArchiveCursorSchema,
@@ -33,6 +33,8 @@ import {
   type ArchiveCursor,
   type ArchivePage,
   type KeptUpload,
+  type ThemeName,
+  WornThemeSchema,
 } from '@kinu.run/core';
 import { tolerateAsync, settle } from '@kinu.run/core/obs';
 import * as v from 'valibot';
@@ -245,6 +247,15 @@ export function cloudArchivePage(
     yield* assertCloudOk(status, body);
 
     return v.parse(v.object({ result: ArchivePageSchema }), body).result;
+  }));
+}
+
+/** What the signed-in account's surfaces wear; null signed out. */
+export function signedInTheme(): Promise<ThemeName | null> {
+  return settle(Effect.gen(function* () {
+    const session = resolveCloudSession();
+
+    return session === null ? null : (yield* cloudJson(WornThemeSchema, session.origin, '/api/cli/theme', { token: session.token })).theme;
   }));
 }
 

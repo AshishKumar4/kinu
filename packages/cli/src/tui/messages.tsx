@@ -70,15 +70,15 @@ function wellBoxStyle(well: TuiThemeColors['well']): WellBoxStyle {
  * from a ref: `renderNode` is taken once at construction, yet theme changes rerender blocks through it.
  */
 function useCodeWellRenderer(): NonNullable<MarkdownOptions['renderNode']> {
-  const { colors } = useTuiTheme();
-  const palette = useRef(colors);
-  palette.current = colors;
+  const theme = useTuiTheme();
+  const worn = useRef(theme);
+  worn.current = theme;
 
   const render: NonNullable<MarkdownOptions['renderNode']> = useCallback((token, context) => {
     if (token.type === 'list') {
       const list = v.safeParse(ListTokenSchema, token);
 
-      return list.success ? renderList(list.output, context, palette.current, render) : null;
+      return list.success ? renderList(list.output, context, worn.current.colors, render) : null;
     }
 
 
@@ -86,9 +86,12 @@ function useCodeWellRenderer(): NonNullable<MarkdownOptions['renderNode']> {
     const code = context.defaultRender();
 
     if (!(code instanceof CodeRenderable)) return code;
-    code.fg = palette.current.well.code;
+    const { colors: { well }, codeSyntax } = worn.current;
+
+    code.fg = well.code;
+    code.syntaxStyle = codeSyntax;
     code.marginTop = 0;
-    const box = new BoxRenderable(code.ctx, { ...wellBoxStyle(palette.current.well), width: '100%', flexDirection: 'column' });
+    const box = new BoxRenderable(code.ctx, { ...wellBoxStyle(well), width: '100%', flexDirection: 'column' });
     box.add(code);
 
     return box;

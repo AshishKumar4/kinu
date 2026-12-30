@@ -3,6 +3,8 @@ import { THEME_LABELS, THEME_NAMES } from 'kinu';
 import { Markdown } from '~/chat/Markdown';
 import { Choices, Page } from '~/look/Page';
 import { DETAILS, detailSetting, MODES, modeSetting, paletteSetting, SIZES, sizeSetting } from '~/look/settings';
+import { pickTheme } from '~/look/follow-theme';
+import { useAct } from '~/look/Press';
 import { Text } from '~/look/Text';
 import { SPACE, usePalette } from '~/look/theme';
 
@@ -18,6 +20,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 
 export default function Look() {
   const palette = usePalette();
+  const { act, problem } = useAct();
 
   return (
     <Page title="Look">
@@ -26,7 +29,7 @@ export default function Look() {
         <Markdown text={'It starts **once**, in `pool.ts`. Every file shares it.\n\n```ts\nexport const pool = createPool({ size: 8 }); // shared\n```'} />
       </View>
       <Part title="Light or dark"><Choices value={modeSetting.useValue()} onChange={modeSetting.set} options={MODES.map((value) => ({ value, label: MODE_SAYS[value] }))} /></Part>
-      <Part title="Colours"><Choices value={paletteSetting.useValue()} onChange={paletteSetting.set} options={THEME_NAMES.map((value) => ({ value, label: THEME_LABELS[value] }))} /></Part>
+      <Part title="Colours"><Choices value={paletteSetting.useValue()} onChange={(theme) => { act(() => pickTheme(theme)); }} options={THEME_NAMES.map((value) => ({ value, label: THEME_LABELS[value] }))} />{problem !== null && <Text kind="quiet" ink="danger" style={{ paddingHorizontal: SPACE.edge + 1 }}>{problem}</Text>}</Part>
       <Part title="Size of words"><Choices value={sizeSetting.useValue()} onChange={sizeSetting.set} options={SIZES.map((value) => ({ value, label: SIZE_SAYS[value] }))} /></Part>
       <Part title="How much of the work a chat shows"><Choices value={detailSetting.useValue()} onChange={detailSetting.set} options={DETAILS.map((value) => ({ value, label: DETAIL_SAYS[value] }))} /></Part>
     </Page>
