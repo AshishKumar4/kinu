@@ -10,7 +10,8 @@ import {
 } from "@kinu.run/devbox";
 import { getAgentByName } from "agents";
 import { settleLogged } from "@kinu.run/core/obs";
-import { computerStartAnswer, DEFAULT_THEME, markDocument, ownerCaller, previewHostSuffix, THEME_TOKENS, workspaceHostLabel, type ComputerSize, type UserCaller } from '@kinu.run/core';
+import { computerStartAnswer, markDocument, ownerCaller, previewHostSuffix, workspaceHostLabel, type ComputerSize, type UserCaller } from '@kinu.run/core';
+import { KINU_DESKTOP } from "./desktop-colours";
 import type { OrchestratorAgent } from "./orchestrator";
 import { lifecycleIncident, restoreNotices } from "./sandbox-lifecycle";
 import {
@@ -82,15 +83,8 @@ export class KinuDevbox extends Devbox<Env> {
   /** The logo's own mark, so the desktop follows it when the mark changes. */
   protected override get desktopMark(): string { return markDocument(); }
 
-  /** Kinu's own dark, so the desktop follows its theme too. */
-  protected override get desktopColours(): DesktopColours {
-    const { dark } = THEME_TOKENS[DEFAULT_THEME];
-
-    return {
-      ground: dark['--c-bg'], panel: dark['--c-sidebar'], surface: dark['--c-surface'], fill: dark['--c-fill'], overlay: dark['--c-overlay'], line: dark['--c-border'],
-      faint: dark['--c-border-strong'], quiet: dark['--c-text-3'], soft: dark['--c-text-2'], text: dark['--c-text'], accent: dark['--c-accent'],
-    };
-  }
+  /** The site's theme, so the desktop follows it too. */
+  protected override get desktopColours(): DesktopColours { return KINU_DESKTOP; }
 
   /** The zone the edge serves, read as the edge reads it; absent turns port publishing off, and exec and files keep
    *  working. */
