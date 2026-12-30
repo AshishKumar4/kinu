@@ -518,6 +518,14 @@ export const THEME_CSS = [
   ...ORDERED.flatMap((theme) => (['dark', 'light'] as const).map((mode) => `${selectors(theme, mode)}{${declarations(THEME_TOKENS[theme][mode])}}`)),
 ].join('\n');
 
+const { dark: DESKTOP } = THEME_TOKENS[DEFAULT_THEME];
+
+/** What a workspace's desktop wears (`DesktopColours`, @kinu.run/devbox): the default theme's dark. */
+export const KINU_DESKTOP = {
+  ground: DESKTOP['--c-bg'], panel: DESKTOP['--c-sidebar'], surface: DESKTOP['--c-surface'], fill: DESKTOP['--c-fill'], overlay: DESKTOP['--c-overlay'], line: DESKTOP['--c-border'],
+  faint: DESKTOP['--c-border-strong'], quiet: DESKTOP['--c-text-3'], soft: DESKTOP['--c-text-2'], text: DESKTOP['--c-text'], accent: DESKTOP['--c-accent'],
+} as const;
+
 /** The ANSI colours a terminal draws in: each of the 16 slots and the ground. */
 export interface TerminalPalette {
   readonly background: string;

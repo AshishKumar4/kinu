@@ -10,8 +10,7 @@ import {
 } from "@kinu.run/devbox";
 import { getAgentByName } from "agents";
 import { settleLogged } from "@kinu.run/core/obs";
-import { computerStartAnswer, markDocument, ownerCaller, previewHostSuffix, workspaceHostLabel, type ComputerSize, type UserCaller } from '@kinu.run/core';
-import { KINU_DESKTOP } from "./desktop-colours";
+import { computerStartAnswer, KINU_DESKTOP, markDocument, ownerCaller, previewHostSuffix, workspaceHostLabel, type ComputerSize, type UserCaller } from '@kinu.run/core';
 import type { OrchestratorAgent } from "./orchestrator";
 import { lifecycleIncident, restoreNotices } from "./sandbox-lifecycle";
 import {

@@ -5552,7 +5552,7 @@ kinu.run itself exercises a real box.
 D123. The desktop's colours come from the box's class, as its mark does (2026-12-29; amends D88, whose picture and
 parts stay). D88 wrote its colours into 41 lines of the start by hand, copies of the theme Warm. The site's default theme changed
 twice since and the desktop kept the first. The start is now `desktopCheck(colours)`, with eleven named colours, and
-`KinuDevbox` passes the default theme's dark tokens (`desktop-colours.ts`). A running desktop keeps what it started in; the next start of a
+`KinuDevbox` passes the default theme's dark tokens (core's `KINU_DESKTOP`). A running desktop keeps what it started in; the next start of a
 session wears the new ones. No start time is measured: the program runs the same commands with other values.
 
 ## Open

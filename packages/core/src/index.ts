@@ -2439,7 +2439,7 @@ export { MODE_KEY, modeFor, PREFERS_LIGHT } from './utils/color-mode';
 export { MARK } from './web/mark';
 
 export {
-  accountTheme, avatarGround, DEFAULT_THEME, ILLUSTRATION, REDACTION_FILL, terminalPalette, THEME_CONFIG_KEY, THEME_CSS, THEME_LABELS, THEME_NAMES, THEME_TOKENS, themeNamed,
+  accountTheme, avatarGround, DEFAULT_THEME, ILLUSTRATION, KINU_DESKTOP, REDACTION_FILL, terminalPalette, THEME_CONFIG_KEY, THEME_CSS, THEME_LABELS, THEME_NAMES, THEME_TOKENS, themeNamed,
   type Mode, type TerminalPalette, type ThemeName,
 } from './web/theme';
 
