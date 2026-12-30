@@ -1,8 +1,27 @@
 /**
- * The desktop's look (D88): its ground falls from `background` at the top to `foot` and glows in `glow` from below the
- * panel; the panel and the windows' frames are the same warm darks, and the open window carries `glow` under its task.
+ * The colours a desktop wears (D88), each `#rrggbb`. Its ground falls from `ground` at the top to `panel` at the foot and
+ * glows in `accent` from below the panel; the panel and the windows' frames are the same darks, and the open window
+ * carries `accent` under its task. `surface`, `fill` and `overlay` step up from the panel; `faint` to `text` are inks.
  */
-export const DESKTOP_COLOURS = { background: '#0F0D0B', foot: '#141110', glow: '#E0A458', panel: '#141110' } as const;
+export interface DesktopColours {
+  readonly ground: string;
+  readonly panel: string;
+  readonly surface: string;
+  readonly fill: string;
+  readonly overlay: string;
+  readonly line: string;
+  readonly faint: string;
+  readonly quiet: string;
+  readonly soft: string;
+  readonly text: string;
+  readonly accent: string;
+}
+
+/** What a box wears whose class names no colours of its own. */
+export const PLAIN_DESKTOP: DesktopColours = {
+  ground: '#101010', panel: '#151515', surface: '#1A1A1A', fill: '#1F1F1F', overlay: '#252525', line: '#323232',
+  faint: '#666666', quiet: '#9C9C9C', soft: '#D0D0D0', text: '#ECECEC', accent: '#D0D0D0',
+};
 
 /** The panel's height, which the glow rises over. */
 export const DESKTOP_PANEL_HEIGHT = 36;

@@ -949,7 +949,7 @@ export function SwarmTree({
 						<>
 							<span className="min-w-0">every branch fed the settle · none was ranked</span>
 							{width >= 470 && (
-								<span className="opacity-70">brass = running · hollow = failed</span>
+								<><span className="flex items-center gap-1"><Surface look="round" as="span" className="size-2 p-dot-accent" />running</span><span className="opacity-70">hollow = failed</span></>
 							)}
 						</>
 					)}

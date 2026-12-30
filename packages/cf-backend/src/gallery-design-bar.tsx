@@ -10,7 +10,7 @@ import { PaletteIcon, XIcon } from "@phosphor-icons/react";
 import { Effect } from "effect";
 import * as v from "valibot";
 import { detach, detachPromise } from "@kinu.run/core/obs";
-import { APP_ROUTES, DEFAULT_THEME, modeFor, PREFERS_LIGHT, THEME_NAMES, type ThemeName } from "@kinu.run/core";
+import { APP_ROUTES, DEFAULT_THEME, modeFor, PREFERS_LIGHT, THEME_LABELS, THEME_NAMES, type ThemeName } from "@kinu.run/core";
 import { setMode, wearTheme, type ThemeMode } from "@/hooks/use-theme";
 import { CHAT_FACES, CHAT_FACE_NAMES, FACE_SCOPES, installChatFaces, type ChatFaceName, type FaceScope } from "@/gallery-chat-fonts";
 import { DEPLOY_FIXTURE_STATES, deployStateHref } from "@/gallery-deploy-fixture";
@@ -263,8 +263,6 @@ function Choice<T extends string>({ label, value, options, name, onPick }: {
   );
 }
 
-const LOOK_NAMES: Record<ThemeName, string> = { graphite: "Graphite", warm: "Warm" };
-
 const SCOPE_NAMES: Record<FaceScope, string> = { chat: "Chat", everywhere: "Everywhere" };
 
 const BACKGROUND_NAMES: Record<Background, string> = { today: "Today", quiet: "Quiet", none: "None" };
@@ -299,7 +297,7 @@ const TIMES_WHY: Record<TimeWording, string> = {
 };
 
 function summary(design: Design): string {
-  return [LOOK_NAMES[design.look], design.mode, `${CHAT_FACES[design.font].label} (${design.scope})`, `background ${design.background}`, design.device, `activity ${design.activity}`, `times ${design.times}`, `kumo ${design.kumo}`, `phone tabs ${design.phoneTabs}`].join(" · ");
+  return [THEME_LABELS[design.look], design.mode, `${CHAT_FACES[design.font].label} (${design.scope})`, `background ${design.background}`, design.device, `activity ${design.activity}`, `times ${design.times}`, `kumo ${design.kumo}`, `phone tabs ${design.phoneTabs}`].join(" · ");
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -344,7 +342,7 @@ export function DesignBar() {
       </div>
       <div className="space-y-3">
         <Section title="Switches">
-          <Choice label="Palette" value={design.look} options={THEME_NAMES} name={(look) => LOOK_NAMES[look]} onPick={(look) => setDesign({ look })} />
+          <Choice label="Palette" value={design.look} options={THEME_NAMES} name={(look) => THEME_LABELS[look]} onPick={(look) => setDesign({ look })} />
           <Choice label="Mode" value={design.mode} options={MODES} name={(mode) => (mode === "light" ? "Light" : "Dark")} onPick={(mode) => setDesign({ mode })} />
           <Choice label="Font" value={design.font} options={CHAT_FACE_NAMES} name={(font) => CHAT_FACES[font].label} onPick={(font) => setDesign({ font })} />
           <Choice label="Font reaches" value={design.scope} options={FACE_SCOPES} name={(scope) => SCOPE_NAMES[scope]} onPick={(scope) => setDesign({ scope })} />

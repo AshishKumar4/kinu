@@ -1,8 +1,8 @@
 /**
  * Kinu's palettes and radii: the one table every colour token comes from, for the app, the signed-out pages and slate
  * pages alike. The app's stylesheet takes `THEME_CSS` through `virtual:kinu-theme.css` (cf-backend/vite-theme.ts);
- * public and slate pages inline it. Graphite is the default and what a signed-out page wears; an account may choose
- * Warm, which the server names on `<html data-theme>` before the page paints. The mode is the device's own choice, on
+ * public and slate pages inline it. Violet is the default and what a signed-out page wears; an account may choose
+ * another, which the server names on `<html data-theme>` before the page paints. The mode is the device's own choice, on
  * `data-mode`, by the one rule in `utils/color-mode.ts`.
  */
 
@@ -10,11 +10,14 @@ import type { Mode } from '../utils/color-mode';
 
 export type { Mode };
 
-export const THEME_NAMES = ['graphite', 'warm'] as const;
+export const THEME_NAMES = ['violet', 'graphite', 'warm'] as const;
 
 export type ThemeName = (typeof THEME_NAMES)[number];
 
-export const DEFAULT_THEME: ThemeName = 'graphite';
+/** A theme's name as a person reads it. */
+export const THEME_LABELS: Readonly<Record<ThemeName, string>> = { violet: 'Violet', graphite: 'Graphite', warm: 'Warm' };
+
+export const DEFAULT_THEME: ThemeName = 'violet';
 
 /** A stored or sent name the table holds; null for any other. */
 export function themeNamed(value: string | null | undefined): ThemeName | null {
@@ -49,13 +52,130 @@ export type TokenSet = Readonly<Record<ColourToken, string>>;
 
 /*
  * Each palette's grounds step evenly in OKLCH lightness; every text role clears WCAG AA on every ground it can land on,
- * and control edges, brass edges and the open row's icon clear 3:1 (tests/browser/palette-ux.test.ts holds every theme
- * to that). Graphite is near-neutral, so brass is the only colour on screen. Warm is the owner's own palette as it was
+ * and control edges, accent edges and the open row's icon clear 3:1 (tests/browser/palette-ux.test.ts holds every theme
+ * to that). Violet wears the mark's own colours (web/mark.ts): the violet between its two wings acts, what a person
+ * writes is the near wing's peach on light grounds and the mauve between the wings on dark ones, and every grey leans
+ * to plum. Its light fill is deep enough for white ink. Graphite is near-neutral, so brass is the only colour on
+ * screen. Warm is the owner's own palette as it was
  * approved (2026-10-14: "no need to change warm more"): its grounds, papers, text and bubble as they were, with only
  * what the contrast rules need moved in its own hue (the control edge, the brass edge on light paper) and warning
  * turned 20 degrees off brass so the two never read as one. Dark draws no card shadow: a card is a rung of the ladder
  * plus a hairline.
  */
+const VIOLET_DARK = {
+  '--c-sunken': '#09080D',
+  '--c-bg': '#0F0D12',
+  '--c-sidebar': '#141217',
+  '--c-surface': '#1A181D',
+  '--c-fill': '#1F1D23',
+  '--c-overlay': '#252329',
+  '--c-border': '#333137',
+  '--c-border-strong': '#696571',
+  '--c-field-border': '#696571',
+  '--c-dash': '#2A282E',
+  '--c-text': '#ECEAF0',
+  '--c-text-2': '#D2D0D7',
+  '--c-text-3': '#9D99A4',
+  '--c-accent': '#B59EE6',
+  '--c-accent-fg': '#D9CDF4',
+  '--c-accent-fill': 'var(--c-accent)',
+  '--c-accent-on': '#170E27',
+  '--c-selected': 'rgba(181, 158, 230, 0.14)',
+  '--c-accent-mark': 'var(--c-accent)',
+  '--c-success': '#76CC95',
+  '--c-warning': '#E7CA70',
+  '--c-danger': '#F17F85',
+  '--c-info': '#7ABBE5',
+  '--c-success-tint': 'rgba(118, 204, 149, 0.14)',
+  '--c-warning-tint': 'rgba(231, 202, 112, 0.14)',
+  '--c-danger-tint': 'rgba(241, 127, 133, 0.14)',
+  '--c-info-tint': 'rgba(122, 187, 229, 0.14)',
+  '--c-hover': 'rgba(236, 234, 240, 0.06)',
+  '--c-pressed': 'rgba(236, 234, 240, 0.1)',
+  '--c-user-bg': '#3D2736',
+  '--c-user-border': '#5D3D52',
+  '--c-field': '#07060A',
+  '--c-composer-bg': '#17161B',
+  '--c-composer-line': 'rgba(236, 234, 240, 0.09)',
+  '--c-composer-line-focus': 'rgba(236, 234, 240, 0.18)',
+  '--c-scrim': 'rgba(5, 3, 8, 0.6)',
+  '--c-shadow-drop': 'rgba(0, 0, 0, 0.35)',
+  '--shadow-overlay': '0 18px 44px -12px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35)',
+  '--shadow-card': 'none',
+  '--shadow-menu': '0 10px 28px -10px rgba(0, 0, 0, 0.5)',
+  '--shadow-composer': '0 12px 32px -12px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.35)',
+  '--c-button-bg': '#232127',
+  '--c-button-bg-hover': '#2A282E',
+  '--c-button-bg-active': '#1E1C22',
+  '--c-button-line': 'rgba(236, 234, 240, 0.09)',
+  '--shadow-button': 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+  '--c-danger-on': '#1B0A0A',
+  '--c-focus': '#B59EE6',
+  '--c-accent-hover': '#BFAAEC',
+  '--c-accent-active': '#A68DD8',
+  '--c-danger-hover': '#DB7075',
+  '--shadow-primary': 'inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+  '--shadow-destructive': 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+  '--shadow-tab': '0 1px 2px rgba(0, 0, 0, 0.18)',
+} satisfies TokenSet;
+
+const VIOLET_LIGHT = {
+  '--c-sunken': '#E9E7EE',
+  '--c-bg': '#FAF9FC',
+  '--c-sidebar': '#F4F2F7',
+  '--c-surface': '#FFFFFF',
+  '--c-fill': '#EFEDF3',
+  '--c-overlay': '#FFFFFF',
+  '--c-border': '#DBD9E0',
+  '--c-border-strong': '#8B8793',
+  '--c-field-border': '#8B8793',
+  '--c-dash': '#E5E3E9',
+  '--c-text': '#1A1720',
+  '--c-text-2': '#3C3944',
+  '--c-text-3': '#615D6A',
+  '--c-accent': '#7B59B4',
+  '--c-accent-fg': '#634098',
+  '--c-accent-fill': '#7451AB',
+  '--c-accent-on': '#FFFFFF',
+  '--c-selected': 'rgba(123, 89, 180, 0.11)',
+  '--c-accent-mark': 'var(--c-accent-fg)',
+  '--c-success': '#287141',
+  '--c-warning': '#7B5F03',
+  '--c-danger': '#AC2F3B',
+  '--c-info': '#256997',
+  '--c-success-tint': 'rgba(40, 113, 65, 0.1)',
+  '--c-warning-tint': 'rgba(123, 95, 3, 0.1)',
+  '--c-danger-tint': 'rgba(172, 47, 59, 0.1)',
+  '--c-info-tint': 'rgba(37, 105, 151, 0.1)',
+  '--c-hover': 'rgba(26, 23, 32, 0.06)',
+  '--c-pressed': 'rgba(26, 23, 32, 0.1)',
+  '--c-user-bg': '#FEE8DE',
+  '--c-user-border': '#F6C9B6',
+  '--c-field': '#FFFFFF',
+  '--c-composer-bg': '#FFFFFF',
+  '--c-composer-line': 'rgba(26, 23, 32, 0.12)',
+  '--c-composer-line-focus': 'rgba(26, 23, 32, 0.24)',
+  '--c-scrim': 'rgba(26, 23, 32, 0.28)',
+  '--c-shadow-drop': 'rgba(26, 23, 32, 0.12)',
+  '--shadow-overlay': '0 16px 40px -14px rgba(26, 23, 32, 0.2), 0 2px 8px rgba(26, 23, 32, 0.07)',
+  '--shadow-card': 'none',
+  '--shadow-menu': '0 10px 24px -10px rgba(26, 23, 32, 0.18), 0 1px 3px rgba(26, 23, 32, 0.06)',
+  '--shadow-composer': '0 12px 32px -14px rgba(26, 23, 32, 0.24), 0 1px 3px rgba(26, 23, 32, 0.07)',
+  '--c-button-bg': '#FFFFFF',
+  '--c-button-bg-hover': '#F5F4F7',
+  '--c-button-bg-active': '#EDEBF0',
+  '--c-button-line': 'rgba(26, 23, 32, 0.13)',
+  '--shadow-button': '0 1px 2px rgba(26, 23, 32, 0.06)',
+  '--c-danger-on': '#FFFFFF',
+  '--c-focus': '#7B59B4',
+  '--c-accent-hover': '#6A47A0',
+  '--c-accent-active': '#5F3E93',
+  '--c-danger-hover': '#982632',
+  '--shadow-primary': 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(26, 23, 32, 0.06)',
+  '--shadow-destructive': 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+  '--shadow-tab': '0 1px 2px rgba(0, 0, 0, 0.18)',
+} satisfies TokenSet;
+
 const GRAPHITE_DARK = {
   '--c-sunken': '#0B0A09',
   '--c-bg': '#100F0E',
@@ -304,6 +424,7 @@ const WARM_LIGHT = {
 
 /** Each theme's token values by mode, for a reader that needs one colour outside the cascade. */
 export const THEME_TOKENS: Readonly<Record<ThemeName, Readonly<Record<Mode, TokenSet>>>> = {
+  violet: { dark: VIOLET_DARK, light: VIOLET_LIGHT },
   graphite: { dark: GRAPHITE_DARK, light: GRAPHITE_LIGHT },
   warm: { dark: WARM_DARK, light: WARM_LIGHT },
 };

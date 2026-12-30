@@ -2,7 +2,7 @@
  * The one button (design review 2026-10-20). Two sizes: `md` (32) for page, dialog and flow actions (header actions,
  * Install, Compose, New, Connect, Next), `sm` (28) in rows and cards (Disconnect, Reply, Test, Save); and `lg` (38, the
  * public pages' 14) for a signed-out public page's call to action alone. Four looks at r8:
- * `primary` (brass, one per view), `secondary` (surface with an edge), `ghost` (ink only) and `danger` (the secondary
+ * `primary` (the accent, one per view), `secondary` (surface with an edge), `ghost` (ink only) and `danger` (the secondary
  * shape in danger ink); `destructive` (filled danger) is the confirm dialog's alone. A call site never sizes the box.
  */
 import type { ComponentProps, ReactNode } from "react";

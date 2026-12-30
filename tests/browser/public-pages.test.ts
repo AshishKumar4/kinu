@@ -662,7 +662,7 @@ beforeAll(async () => {
       );
       facts.homeLink = await page.$eval('a[aria-label="Kinu home"]', (element) => ({
         visible: element.getClientRects().length > 0,
-        hasGraphic: element.querySelector('svg') !== null,
+        hasGraphic: [...element.querySelectorAll('svg, img')].some((graphic) => graphic.getBoundingClientRect().width > 0 && (!(graphic instanceof HTMLImageElement) || graphic.naturalWidth > 0)),
       }));
       await page.click('button[aria-label="Copy install command"]');
       facts.copied = await page.waitForFunction(

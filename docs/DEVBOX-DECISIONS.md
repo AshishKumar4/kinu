@@ -5549,6 +5549,12 @@ part of the pin. The real-container contracts (D72, `scripts/devbox-container-ti
 from that service too and left the tree with it; `b89710d43` is the commit to restore them from. Until then nothing but
 kinu.run itself exercises a real box.
 
+D123. The desktop's colours come from the box's class, as its mark does (2026-12-29; amends D88, whose picture and
+parts stay). D88 wrote its colours into 41 lines of the start by hand, copies of the theme Warm. The site's default theme changed
+twice since and the desktop kept the first. The start is now `desktopCheck(colours)`, with eleven named colours, and
+`KinuDevbox` passes the default theme's dark tokens. A running desktop keeps what it started in; the next start of a
+session wears the new ones. No start time is measured: the program runs the same commands with other values.
+
 ## Open
 
 O1. Closed by D18 on 2026-09-15: settlement `20260915065241` on clean

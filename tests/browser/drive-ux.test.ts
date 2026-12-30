@@ -366,10 +366,13 @@ describe('the Drive', () => {
           await page.waitForSelector('[data-drive-transfer="uploading"]');
 
           // The share sent fills the bar; the fill is read against the tile's picture it sits on.
-          const [fill, ground] = await page.$eval('[data-drive-transfer="uploading"] [role="progressbar"]', (bar) => [
-            getComputedStyle(bar.firstElementChild ?? bar).backgroundColor,
-            getComputedStyle(bar.parentElement ?? bar).backgroundColor,
-          ]);
+          const [fill, ground] = await page.$eval('[data-drive-transfer="uploading"] [role="progressbar"]', (bar) => {
+            let tile = bar.parentElement;
+
+            while (tile !== null && getComputedStyle(tile).backgroundColor === 'rgba(0, 0, 0, 0)') tile = tile.parentElement;
+
+            return [getComputedStyle(bar.firstElementChild ?? bar).backgroundColor, tile === null ? '' : getComputedStyle(tile).backgroundColor];
+          });
 
           expect(contrast(rgba(fill), rgba(ground))).toBeGreaterThanOrEqual(TEST_REQUIREMENTS.wcagNonTextContrast.values.minimum);
         } finally {

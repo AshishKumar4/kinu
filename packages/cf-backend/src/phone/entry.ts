@@ -56,7 +56,7 @@ export * as limits from '@/lib/limits-api';
 export {
   classifyProgrammaticTurn, clockTime, describeToolCall, drawnText, endedMidWork, fmtUsd, groupMessageParts, isPlaceholderMission,
   liveTailRow, mark, needsOnboarding, ownerAsks, partInput, partOutput, partProgramEffects, phaseCalls, phaseTitle, callFailed, readFailureText, redactPayload,
-  redactSecrets, rollUpTurn, rowText, segmentBySteers, slatesChanged, splicesSeenOn, summarizeToolCall, systemEventTurn, THEME_TOKENS, threadLiveTail, timeAgo, toolCallRunning,
+  redactSecrets, rollUpTurn, rowText, segmentBySteers, slatesChanged, splicesSeenOn, summarizeToolCall, systemEventTurn, THEME_TOKENS, DEFAULT_THEME, THEME_LABELS, THEME_NAMES, threadLiveTail, timeAgo, toolCallRunning,
   ADVISOR_SEVERITY_LABEL, countOf, eventSourceLabel, eventVariantLabel, extractPreviewUrl, isBuiltinToolName, isSteeredMessage, keptAdvisorNote, MAIN_AGENT, messageSignalId, parseDrainedEvents, parseProvisionError, slateUiSegments, ASK_OWNER_TOOL, revealMisrepresenting, PLANE, formatContextWindow, providerName,
   APP_ROUTES, MARK, PREVIEW_ENTRY_PATH, workspaceRoute, answerTree, messageTime, promoteSlateLinks, slatePreview, CLAUDE_CRED_KEY, CODEX_CRED_KEY, galleryPicturePath, limitHeading, limitWindowText, SPEND_SOURCE_LABEL, usageTotal, watchingLine, taskSettled, taskTreePhase, toolRunSummary, turnFailure, turnFailureFacts, workspaceDisplayTitle, writtenTitles,
 } from '@kinu.run/core';

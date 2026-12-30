@@ -31,7 +31,7 @@ function inline(nodes: readonly AnswerNode[] | undefined, ink: Ink): ReactNode {
       case 'strong': return <Text key={at} kind={ink.kind} style={{ fontWeight: '600', color: palette.accentFg }}>{inline(node.children, ink)}</Text>;
       case 'emphasis': return <Text key={at} kind={ink.kind} style={{ fontStyle: 'italic' }}>{inline(node.children, ink)}</Text>;
       case 'delete': return <Text key={at} kind={ink.kind} style={{ textDecorationLine: 'line-through', color: palette.text3 }}>{inline(node.children, ink)}</Text>;
-      case 'inlineCode': return <Text key={at} kind={ink.kind} style={{ fontFamily: MONO, fontSize: ink.kind === 'chat' ? 14.5 : 12.5, color: palette.call, backgroundColor: palette.fill }}>{` ${node.value ?? ''} `}</Text>;
+      case 'inlineCode': return <Text key={at} kind={ink.kind} style={{ fontFamily: MONO, fontSize: ink.kind === 'chat' ? 14.5 : 12.5, color: palette.accentFg, backgroundColor: palette.fill }}>{` ${node.value ?? ''} `}</Text>;
 
       case 'link': {
         const { url = '' } = node;

@@ -25,7 +25,8 @@ import {
   parseSessionsRead, type SessionRecord, type TerminalSession,
 } from './sessions';
 import { bridgeSockets } from './socket-bridge';
-import { DESKTOP_CHECK, DESKTOP_PORT } from './desktop';
+import { desktopCheck, DESKTOP_PORT } from './desktop';
+import { PLAIN_DESKTOP, type DesktopColours } from './desktop-wallpaper';
 import { DesktopLease, LET_UP_PY, SCREENSHOT, offScreen, pngSize, watchArgv, xdotoolOf } from './desktop-input';
 import {
   DEVBOX_WORKDIR, DesktopRequestSchema, type DesktopAction, type DesktopAnswer, type DesktopRequest, type DesktopScreen, type DigestWriteRequest,
@@ -3685,6 +3686,8 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
   protected get workerVersion(): string | undefined { return undefined; }
   /** The mark at the centre of the desktop's wallpaper, an SVG document drawn in its own colour (D88); unset, none. */
   protected get desktopMark(): string | undefined { return undefined; }
+  /** What the desktop's ground, panel and windows are drawn in (D88), read as a desktop starts. */
+  protected get desktopColours(): DesktopColours { return PLAIN_DESKTOP; }
 
   /** Whether a running container is the one the box restored, as far as storage says: its routes and mounts are kept. */
   #reused(): boolean {
@@ -3847,7 +3850,7 @@ export class Devbox<Env = unknown> extends DurableObject<Env> {
   #checkDesktop(running: RunningExec): Effect.Effect<DesktopScreen, DevboxError> {
     return Effect.gen({ self: this }, function* () {
       this.#trace('desktop.check.enter', {});
-      const process = yield* this.#spawn(['/bin/bash', '-c', DESKTOP_CHECK, 'devbox-desktop', this.desktopMark ?? ''], {}, running);
+      const process = yield* this.#spawn(['/bin/bash', '-c', desktopCheck(this.desktopColours), 'devbox-desktop', this.desktopMark ?? ''], {}, running);
 
       this.#trace('desktop.check.started', {});
       const checked = decoded(yield* this.#output(process));

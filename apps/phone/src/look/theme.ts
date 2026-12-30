@@ -58,6 +58,7 @@ function paletteOf(theme: ThemeName, mode: Mode) {
 export type Palette = ReturnType<typeof paletteOf>;
 
 const PALETTES = {
+  violet: { dark: paletteOf('violet', 'dark'), light: paletteOf('violet', 'light') },
   graphite: { dark: paletteOf('graphite', 'dark'), light: paletteOf('graphite', 'light') },
   warm: { dark: paletteOf('warm', 'dark'), light: paletteOf('warm', 'light') },
 } satisfies Record<ThemeName, Record<Mode, Palette>>;

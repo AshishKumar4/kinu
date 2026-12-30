@@ -22,7 +22,7 @@ import { Surface } from "@/components/ui/Surface";
 import { Badge } from "@/components/ui/Badge";
 import { ShareBar, StackedBar as Stacked, Swatch, type ShareTone } from "@/components/ui/Meter";
 
-/** One brass ramp, not five hues: one quantity split by origin. */
+/** One accent ramp, not five hues: one quantity split by origin. */
 const PLANE_LABEL = {
   system: "System prompt",
   tools: "Tool definitions",

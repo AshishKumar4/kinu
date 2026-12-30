@@ -1,4 +1,4 @@
-/** A page in miniature, drawn in a look's own tokens: rail, ground, a card with two lines of text and a brass action. */
+/** A page in miniature, drawn in a look's own tokens: rail, ground, a card with two lines of text and an action. */
 import type { ThemeName } from "@kinu.run/core";
 import type { ThemeMode } from "@/hooks/use-theme";
 

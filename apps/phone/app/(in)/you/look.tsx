@@ -1,13 +1,12 @@
 import { View } from 'react-native';
+import { THEME_LABELS, THEME_NAMES } from 'kinu';
 import { Markdown } from '~/chat/Markdown';
 import { Choices, Page } from '~/look/Page';
-import { DETAILS, detailSetting, MODES, modeSetting, PALETTES, paletteSetting, SIZES, sizeSetting } from '~/look/settings';
+import { DETAILS, detailSetting, MODES, modeSetting, paletteSetting, SIZES, sizeSetting } from '~/look/settings';
 import { Text } from '~/look/Text';
 import { SPACE, usePalette } from '~/look/theme';
 
 const MODE_SAYS = { system: 'As the iPhone', light: 'Light', dark: 'Dark' } as const;
-
-const PALETTE_SAYS = { graphite: 'Graphite', warm: 'Warm' } as const;
 
 const SIZE_SAYS = { '0.9': 'Smaller', '1': 'Normal', '1.1': 'Larger', '1.22': 'Largest' } as const;
 
@@ -27,7 +26,7 @@ export default function Look() {
         <Markdown text={'It starts **once**, in `pool.ts`. Every file shares it.\n\n```ts\nexport const pool = createPool({ size: 8 }); // shared\n```'} />
       </View>
       <Part title="Light or dark"><Choices value={modeSetting.useValue()} onChange={modeSetting.set} options={MODES.map((value) => ({ value, label: MODE_SAYS[value] }))} /></Part>
-      <Part title="Colours"><Choices value={paletteSetting.useValue()} onChange={paletteSetting.set} options={PALETTES.map((value) => ({ value, label: PALETTE_SAYS[value] }))} /></Part>
+      <Part title="Colours"><Choices value={paletteSetting.useValue()} onChange={paletteSetting.set} options={THEME_NAMES.map((value) => ({ value, label: THEME_LABELS[value] }))} /></Part>
       <Part title="Size of words"><Choices value={sizeSetting.useValue()} onChange={sizeSetting.set} options={SIZES.map((value) => ({ value, label: SIZE_SAYS[value] }))} /></Part>
       <Part title="How much of the work a chat shows"><Choices value={detailSetting.useValue()} onChange={detailSetting.set} options={DETAILS.map((value) => ({ value, label: DETAIL_SAYS[value] }))} /></Part>
     </Page>

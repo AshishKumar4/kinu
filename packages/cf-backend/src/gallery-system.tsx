@@ -1,6 +1,6 @@
 /**
  * The design system on one page (`?frame=system`; docs/DESIGN-SYSTEM.md §5), for the owner to approve as a whole: every
- * token and component, each section drawn four times, once per look (Graphite and Warm, dark and light), each quadrant
+ * token and component, each section drawn once per look (each theme, dark and light), each quadrant
  * scoped by its own `data-theme` and `data-mode`. Every number on it (a hex, a ratio, a size) is read from the live
  * computed style, so the page cannot say one thing while the code does another.
  */
@@ -41,15 +41,13 @@ import { CaptureMat, TILE, TILE_GRID, TileShell, TypesetCover } from "@/componen
 import { Tooltip } from "@/components/ui/Tooltip";
 import { ChatMascot, personMascot, WorkspaceLogo } from "@/components/ui/Marks";
 import { KumoPortalProvider } from "@cloudflare/kumo";
-import { THEME_NAMES, type ThemeName } from "@kinu.run/core";
+import { THEME_LABELS, THEME_NAMES, type ThemeName } from "@kinu.run/core";
 import { GALLERY_PICTURE, galleryPicture } from "@/gallery-pictures";
 
 /** The face the frame's mascots wear: a person's assistant, as Home's tile draws it. */
 const ADA = personMascot("Ada Lovelace");
 
 const LOOKS = THEME_NAMES.flatMap((look) => (["light", "dark"] as const).map((mode) => ({ look, mode })));
-
-const LOOK_NAME: Record<ThemeName, string> = { graphite: "Graphite", warm: "Warm" };
 
 const GROUNDS = ["--c-bg", "--c-sidebar", "--c-sunken", "--c-surface", "--c-field", "--c-fill", "--c-overlay"] as const;
 
@@ -157,7 +155,7 @@ function Quadrant({ look, mode, children }: { look: ThemeName; mode: "light" | "
   // Kumo's popups (a menu, a select, a popover) open inside the quadrant, so they wear its look and not the page's.
   return (
     <div ref={scope} data-theme={look} data-mode={mode} data-system-look={`${look}-${mode}`} className="relative min-w-0 rounded-[var(--r-card)] border p-border p-bg p-text p-6">
-      <p className="mb-4 t-label">{LOOK_NAME[look]} {mode}</p>
+      <p className="mb-4 t-label">{THEME_LABELS[look]} {mode}</p>
       <KumoPortalProvider container={scope}>{children(colour)}</KumoPortalProvider>
     </div>
   );
@@ -561,7 +559,7 @@ function PageCrop({ order, at, look, mode, height, label }: { order: number; at:
     <figure className="space-y-1">
       <figcaption className="t-meta">{label}</figcaption>
       <div ref={box} className="overflow-hidden rounded-[var(--r-control)] border p-border" style={{ height: height * scale }}>
-        <QueuedFrame order={order} title={`${label}, ${LOOK_NAME[look]} ${mode}`} src={src} className="origin-top-left"
+        <QueuedFrame order={order} title={`${label}, ${THEME_LABELS[look]} ${mode}`} src={src} className="origin-top-left"
           style={{ width: DESK, height, transform: `scale(${String(scale)})` }} />
       </div>
     </figure>
@@ -585,7 +583,7 @@ function PageKinds() {
       <div className="grid gap-4 xl:grid-cols-2">
         {LOOKS.map(({ look, mode }, quadrant) => (
           <div key={`${look}-${mode}`} className="space-y-2 rounded-[var(--r-card)] border p-border p-4" data-theme={look} data-mode={mode}>
-            <p className="t-label">{LOOK_NAME[look]} {mode}</p>
+            <p className="t-label">{THEME_LABELS[look]} {mode}</p>
             {PAGE_KINDS.map((kind, at) => <PageCrop key={kind.at} order={PHONE_FRAMES + quadrant * (PAGE_KINDS.length + 1) + at} look={look} mode={mode} {...kind} />)}
             <PageCrop order={PHONE_FRAMES + quadrant * (PAGE_KINDS.length + 1) + PAGE_KINDS.length} at="/welcome" look={look} mode={mode} height={640} label="Flow card" />
           </div>
@@ -690,7 +688,7 @@ function SystemPage() {
           <h2 className="t-title">The row on a phone</h2>
           <div className="flex flex-wrap gap-4">
             {LOOKS.map(({ look, mode }, order) => (
-              <QueuedFrame key={`${look}-${mode}`} order={order} title={`Phone row, ${LOOK_NAME[look]} ${mode}`} src={`gallery.html?frame=system&part=phone-row&look=${look}&mode=${mode}`}
+              <QueuedFrame key={`${look}-${mode}`} order={order} title={`Phone row, ${THEME_LABELS[look]} ${mode}`} src={`gallery.html?frame=system&part=phone-row&look=${look}&mode=${mode}`}
                 className="h-36 w-[390px] rounded-[var(--r-control)] border p-border" />
             ))}
           </div>

@@ -2,7 +2,7 @@
 
 The rules the app holds for colour, type, space, radius, elevation, motion and components. `tests/design-system.test.ts`
 enforces §4; `tests/browser/palette-ux.test.ts` holds §1.1's contrast floors; `?frame=system` in the design gallery
-draws every token and component in all four looks.
+draws every token and component in every look.
 
 **Status:** written 2026-10-20 from `design/whole-app` at `aba14b1ee`; built from 2026-10-21. It states the rules the code holds in one place and a gate can enforce.
 
@@ -24,7 +24,7 @@ Nothing else writes a value.
 2. **Pages compose, components draw.** A page or feature component never styles a box. It picks a component, a role and a layout.
 3. **Same thing, same drawing.** Where two places show one concept (an agent, a status, unsaved changes, a connected thing), they render the same component.
 4. **Quiet by default.**
-   - One accent: brass, for the one primary action, the selection and focus.
+   - One accent (violet; brass in Graphite and Warm), for the one primary action, the selection and focus.
    - Hairlines, not boxes.
    - No shadow on anything that doesn't float.
 5. **Measured, not eyeballed.** Every text/ground pair has a contrast floor (§1.1), and the palette test holds every look to it.
@@ -34,82 +34,82 @@ Nothing else writes a value.
 ## 1. Tokens
 
 ### 1.1 Palette roles
-Define every role for all four looks in `theme.ts`. Each value below is today's unless marked **new** or **changed**.
+Define every role for all six looks in `theme.ts`. Violet, the default since 2026-12-29, takes its colours from the mark (`web/mark.ts`). Each value below is today's unless marked **new** or **changed**.
 
 **Grounds**
 
-| role | use | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|---|
-| `--c-bg` | page canvas | `#F9F9F8` | `#100F0E` | `#E9E2D3` | `#0F0D0B` |
-| `--c-sidebar` | sidebar, phone app bar | `#F3F2F1` | `#141413` | `#F1EBDD` | `#141110` |
-| `--c-sunken` (was `recessed`) | capture mats, code wells, segmented track | `#EAE9E8` | `#0B0A09` | `#E0D8C5` | `#131110` |
-| `--c-surface` | cards, tiles, list groups | `#FFFFFF` | `#1A1918` | `#F7F3E9` | `#181512` |
-| `--c-field` (was `input-bg`) | text fields | `#FFFFFF` | `#090807` | `#F7F3E9` | `#0B0A09` |
-| `--c-fill` | typeset covers, placeholders (one step off `surface` in every look) | `#EFEEED` | `#1F1E1D` | `#E5DCC8` | `#1B1713` |
-| `--c-overlay` | menus, dialogs, popovers, save bar | `#FFFFFF` | `#252423` | `#F7F3E9` | `#221C15` |
+| role | use | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|---|
+| `--c-bg` | page canvas | `#FAF9FC` | `#0F0D12` | `#F9F9F8` | `#100F0E` | `#E9E2D3` | `#0F0D0B` |
+| `--c-sidebar` | sidebar, phone app bar | `#F4F2F7` | `#141217` | `#F3F2F1` | `#141413` | `#F1EBDD` | `#141110` |
+| `--c-sunken` (was `recessed`) | capture mats, code wells, segmented track | `#E9E7EE` | `#09080D` | `#EAE9E8` | `#0B0A09` | `#E0D8C5` | `#131110` |
+| `--c-surface` | cards, tiles, list groups | `#FFFFFF` | `#1A181D` | `#FFFFFF` | `#1A1918` | `#F7F3E9` | `#181512` |
+| `--c-field` (was `input-bg`) | text fields | `#FFFFFF` | `#07060A` | `#FFFFFF` | `#090807` | `#F7F3E9` | `#0B0A09` |
+| `--c-fill` | typeset covers, placeholders (one step off `surface` in every look) | `#EFEDF3` | `#1F1D23` | `#EFEEED` | `#1F1E1D` | `#E5DCC8` | `#1B1713` |
+| `--c-overlay` | menus, dialogs, popovers, save bar | `#FFFFFF` | `#252329` | `#FFFFFF` | `#252423` | `#F7F3E9` | `#221C15` |
 
 **Interaction**
 
-| role | use | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|---|
-| `--c-hover` (was `neutral-tint`) | any hovered row or ghost control | `rgba(25,24,22,0.06)` | `rgba(237,235,232,0.06)` | `rgba(43,36,25,0.07)` | `rgba(237,229,216,0.06)` |
-| `--c-pressed` **new** | pressed row or ghost control | `rgba(25,24,22,0.10)` | `rgba(237,235,232,0.10)` | `rgba(43,36,25,0.11)` | `rgba(237,229,216,0.10)` |
-| `--c-selected` (was `accent-subtle`) | the open nav row, a chosen card | `rgba(190,125,29,0.12)` | `rgba(224,164,88,0.12)` | `rgba(216,154,68,0.16)` | `rgba(224,164,88,0.12)` |
+| role | use | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|---|
+| `--c-hover` (was `neutral-tint`) | any hovered row or ghost control | `rgba(26,23,32,0.06)` | `rgba(236,234,240,0.06)` | `rgba(25,24,22,0.06)` | `rgba(237,235,232,0.06)` | `rgba(43,36,25,0.07)` | `rgba(237,229,216,0.06)` |
+| `--c-pressed` **new** | pressed row or ghost control | `rgba(26,23,32,0.1)` | `rgba(236,234,240,0.1)` | `rgba(25,24,22,0.10)` | `rgba(237,235,232,0.10)` | `rgba(43,36,25,0.11)` | `rgba(237,229,216,0.10)` |
+| `--c-selected` (was `accent-subtle`) | the open nav row, a chosen card | `rgba(123,89,180,0.11)` | `rgba(181,158,230,0.14)` | `rgba(190,125,29,0.12)` | `rgba(224,164,88,0.12)` | `rgba(216,154,68,0.16)` | `rgba(224,164,88,0.12)` |
 
 **Lines**
 
-| role | use | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|---|
-| `--c-border` | hairlines: cards, headers, columns | `#DAD9D8` | `#323130` | `#D2C6AE` | `#262019` → **`#302920`** |
-| `--c-border-strong` | hovered tile edge, emphasis | `#8B8A89` | `#666664` | `#8F7F62` | `#696257` |
-| `--c-field-border` (was `input-border`) | text fields, checkbox, switch off | `#8B8A89` | `#666664` | `#8F7F62` | `#696257` |
-| `--c-dash` | dividers between rows in a group | `#E4E3E1` | `#292928` | `#DBD1BE` | `#2A241D` |
+| role | use | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|---|
+| `--c-border` | hairlines: cards, headers, columns | `#DBD9E0` | `#333137` | `#DAD9D8` | `#323130` | `#D2C6AE` | `#262019` → **`#302920`** |
+| `--c-border-strong` | hovered tile edge, emphasis | `#8B8793` | `#696571` | `#8B8A89` | `#666664` | `#8F7F62` | `#696257` |
+| `--c-field-border` (was `input-border`) | text fields, checkbox, switch off | `#8B8793` | `#696571` | `#8B8A89` | `#666664` | `#8F7F62` | `#696257` |
+| `--c-dash` | dividers between rows in a group | `#E5E3E9` | `#2A282E` | `#E4E3E1` | `#292928` | `#DBD1BE` | `#2A241D` |
 
 **Text**
 
-| role | use | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|---|
-| `--c-text` | primary ink | `#191816` | `#EDEBE8` | `#1C1710` | `#EDE5D8` |
-| `--c-text-2` | secondary ink, body | `#3C3A38` | `#D2D1CE` | `#3D3427` | `#D8CFC2` |
-| `--c-text-3` | meta, hints, placeholders, icons | `#615F5D` | `#9D9C99` | `#5E5344` | `#9C9184` |
+| role | use | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|---|
+| `--c-text` | primary ink | `#1A1720` | `#ECEAF0` | `#191816` | `#EDEBE8` | `#1C1710` | `#EDE5D8` |
+| `--c-text-2` | secondary ink, body | `#3C3944` | `#D2D0D7` | `#3C3A38` | `#D2D1CE` | `#3D3427` | `#D8CFC2` |
+| `--c-text-3` | meta, hints, placeholders, icons | `#615D6A` | `#9D99A4` | `#615F5D` | `#9D9C99` | `#5E5344` | `#9C9184` |
 
 **Accent and focus**
 
-| role | use | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|---|
-| `--c-accent` | brass as a mark or edge: switch on, check, active tab bar, progress | `#BE7D1D` | `#E0A458` | `#B17513` | `#E0A458` |
-| `--c-accent-fill` **new** | brass filled with text on it: primary button, send, counts; dark ink clears 7:1 (AAA) | `#DD9222` | `#E0A458` | `#E69819` | `#E0A458` |
-| `--c-accent-hover` / `-active` | that fill hovered and pressed; dark ink clears 4.5:1 on each | `#D08920` / `#C5821E` | `#E3AD69` / `#CE9751` | `#D88F17` / `#CD8716` | `#E3AD69` / `#CE9751` |
-| `--c-accent-fg` | brass as text or icon on a ground | `#865713` | `#E6D3AC` | `#7A5514` | `#E3D2AE` |
-| `--c-accent-on` | text on a brass fill | `#1F1306` | `#1F1306` | `#1F1503` | `#1A1408` |
-| `--c-focus` **new** | focus ring | `#9D691C` | `#E0A458` | `#936212` | `#E0A458` |
+| role | use | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|---|
+| `--c-accent` | the accent as a mark or edge: switch on, check, active tab bar, progress | `#7B59B4` | `#B59EE6` | `#BE7D1D` | `#E0A458` | `#B17513` | `#E0A458` |
+| `--c-accent-fill` **new** | the accent filled with text on it: primary button, send, counts; its ink clears 5.5:1, and dark ink on brass 7:1 (AAA) | `#7451AB` | `#B59EE6` | `#DD9222` | `#E0A458` | `#E69819` | `#E0A458` |
+| `--c-accent-hover` / `-active` | that fill hovered and pressed; its ink clears 4.5:1 on each | `#6A47A0` / `#5F3E93` | `#BFAAEC` / `#A68DD8` | `#D08920` / `#C5821E` | `#E3AD69` / `#CE9751` | `#D88F17` / `#CD8716` | `#E3AD69` / `#CE9751` |
+| `--c-accent-fg` | the accent as text or icon on a ground | `#634098` | `#D9CDF4` | `#865713` | `#E6D3AC` | `#7A5514` | `#E3D2AE` |
+| `--c-accent-on` | text on an accent fill | `#FFFFFF` | `#170E27` | `#1F1306` | `#1F1306` | `#1F1503` | `#1A1408` |
+| `--c-focus` **new** | focus ring | `#7B59B4` | `#B59EE6` | `#9D691C` | `#E0A458` | `#936212` | `#E0A458` |
 
 **Status**
 
-| role | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|
-| `--c-success` / `-tint` | `#29723E` / `.10` | `#7CCD8E` / `.14` | `#316530` / `.11` | `#8FBC8B` / `.14` |
-| `--c-warning` / `-tint` | `#796300` / `.10` | `#E4CE63` / `.14` | `#715A00` / `.10` | `#DAC077` / `.14` |
-| `--c-danger` / `-tint` | `#AB4335` / `.10` | `#EF7F72` / `.14` | `#96412C` / `.11` | `#C97B6B` / `.14` |
-| `--c-info` / `-tint` | `#2A6999` / `.10` | `#7EBCE8` / `.14` | `#2F6289` / `.08` | `#8FB6D6` / `.14` |
-| `--c-danger-on` **new** (text on danger fill) | `#FFFFFF` | `#1A0B08` | `#FFFFFF` | `#1A0B08` |
+| role | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|
+| `--c-success` / `-tint` | `#287141` / `.10` | `#76CC95` / `.14` | `#29723E` / `.10` | `#7CCD8E` / `.14` | `#316530` / `.11` | `#8FBC8B` / `.14` |
+| `--c-warning` / `-tint` | `#7B5F03` / `.10` | `#E7CA70` / `.14` | `#796300` / `.10` | `#E4CE63` / `.14` | `#715A00` / `.10` | `#DAC077` / `.14` |
+| `--c-danger` / `-tint` | `#AC2F3B` / `.10` | `#F17F85` / `.14` | `#AB4335` / `.10` | `#EF7F72` / `.14` | `#96412C` / `.11` | `#C97B6B` / `.14` |
+| `--c-info` / `-tint` | `#256997` / `.10` | `#7ABBE5` / `.14` | `#2A6999` / `.10` | `#7EBCE8` / `.14` | `#2F6289` / `.08` | `#8FB6D6` / `.14` |
+| `--c-danger-on` **new** (text on danger fill) | `#FFFFFF` | `#1B0A0A` | `#FFFFFF` | `#1A0B08` | `#FFFFFF` | `#1A0B08` |
 
 **Buttons** (all **new**, REREVIEW-2 A4)
 
-| role | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|
-| `--c-button-bg` | `#FFFFFF` | `#232221` | `#FBF8F1` | `#201B16` |
-| `--c-button-bg-hover` | `#F4F4F3` | `#2A2928` | `#F3EEE2` | `#27211A` |
-| `--c-button-bg-active` | `#ECECEA` | `#1E1D1C` | `#ECE5D5` | `#1B1713` |
-| `--c-button-line` | `rgba(25,24,22,.13)` | `rgba(237,235,232,.09)` | `rgba(43,36,25,.15)` | `rgba(237,229,216,.09)` |
-| `--c-button-line-hover` | `rgba(25,24,22,.20)` | `rgba(237,235,232,.15)` | `rgba(43,36,25,.22)` | `rgba(237,229,216,.15)` |
+| role | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|
+| `--c-button-bg` | `#FFFFFF` | `#232127` | `#FFFFFF` | `#232221` | `#FBF8F1` | `#201B16` |
+| `--c-button-bg-hover` | `#F5F4F7` | `#2A282E` | `#F4F4F3` | `#2A2928` | `#F3EEE2` | `#27211A` |
+| `--c-button-bg-active` | `#EDEBF0` | `#1E1C22` | `#ECECEA` | `#1E1D1C` | `#ECE5D5` | `#1B1713` |
+| `--c-button-line` | `rgba(26,23,32,0.13)` | `rgba(236,234,240,0.09)` | `rgba(25,24,22,.13)` | `rgba(237,235,232,.09)` | `rgba(43,36,25,.15)` | `rgba(237,229,216,.09)` |
+| `--c-button-line-hover` | — | — | `rgba(25,24,22,.20)` | `rgba(237,235,232,.15)` | `rgba(43,36,25,.22)` | `rgba(237,229,216,.15)` |
 
 **Chat** (approved; unchanged)
 
-| role | Graphite light | Graphite dark | Warm light | Warm dark |
-|---|---|---|---|---|
-| `--c-user-bg` / `-border` | `#F5E2C4` / `#DDBF91` | `#302416` / `#4C3922` | `#F2D9AC` / `#D9B573` | `#241E16` / `#3A3126` |
-| `--c-composer-bg` | `#FFFFFF` | `#181716` | `#F8F4EB` | `#1A1714` |
+| role | Violet light | Violet dark | Graphite light | Graphite dark | Warm light | Warm dark |
+|---|---|---|---|---|---|---|
+| `--c-user-bg` / `-border` | `#FEE8DE` / `#F6C9B6` | `#3D2736` / `#5D3D52` | `#F5E2C4` / `#DDBF91` | `#302416` / `#4C3922` | `#F2D9AC` / `#D9B573` | `#241E16` / `#3A3126` |
+| `--c-composer-bg` | `#FFFFFF` | `#17161B` | `#FFFFFF` | `#181716` | `#F8F4EB` | `#1A1714` |
 
 `--c-composer-line` and `--c-composer-line-focus` keep their values.
 
@@ -121,7 +121,7 @@ Define every role for all four looks in `theme.ts`. Each value below is today's 
 
 | pair | floor | today's lowest (look) |
 |---|---|---|
-| `text` on bg, surface, overlay | 12:1 | 13.8 (Warm light) |
+| `text` on bg, surface, overlay | 12:1 | 13.0 (Violet dark on overlay) |
 | `text-2` on bg, surface | 7:1 | 9.5 (Warm light) |
 | `text-3` on bg, sidebar, surface, overlay, fill, hover, sunken | 4.5:1 | 5.13 (Warm light on hover) |
 | `accent-fg` on bg, surface, selected | 4.5:1 | 4.71 (Warm light on selected) |
@@ -144,7 +144,7 @@ Define every role for all four looks in `theme.ts`. Each value below is today's 
 | `--c-recessed` | `--c-sunken` | 13 + 36 | Renamed for its job. |
 | `--c-input-border`, `--c-input-bg` | `--c-field-border`, `--c-field` | 7 | Renamed; the button no longer borrows the field's edge. |
 | `--c-code` | `--c-accent-fg` | 5 | Identical value in all four looks. |
-| `--c-accent-mark` | keep | 16 | It resolves differently per mode on purpose (accent-fg in light, accent in dark) for small brass marks. |
+| `--c-accent-mark` | keep | 16 | It resolves differently per mode on purpose (accent-fg in light, accent in dark) for small accent marks. |
 | `.p-display`, `.p-heading` | `t-page-title`, `t-title` | 11, 5 | One title role per level. |
 | `.p-eyebrow`, `.p-label`, `.p-label-sm` | `t-label` | 32, 6 | Already identical (13/600 text-2). |
 | `.p-annotation` (mono 10 px) | `t-meta` + `t-mono` | 43 | Mono is for code. A 10 px caption is below the floor. |
@@ -510,7 +510,7 @@ This means everything outside `components/ui/`, `theme.ts` and `index.css`.
 
 ## 5. The "design system" frame for the mockup
 Add `?frame=system` to the gallery.
-- Every section renders in a **2×2 grid of the four looks**: Graphite light, Graphite dark, Warm light, Warm dark, each quadrant scoped by `data-theme` and `data-mode`. The owner approves the system in one screen per section.
+- Every section renders in a **grid of every look**: Violet, Graphite and Warm, each light and dark, each quadrant scoped by `data-theme` and `data-mode`. The owner approves the system in one screen per section.
 - Every number printed on the frame (hex, ratio, px) is **read from the live computed style**, not typed in. The frame then cannot drift from the code.
 
 1. **Grounds:** the 7 ground swatches as stacked cards, each labelled with role, hex and ratio against `--c-bg`. Interaction: hover, pressed, selected, each on bg and on surface.

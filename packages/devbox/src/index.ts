@@ -6,6 +6,8 @@ export { type SessionRecord, type TerminalSession } from './sessions';
 
 export { GOLDEN_NAME } from './golden';
 
+export { type DesktopColours } from './desktop-wallpaper';
+
 export { DevboxError, devboxFailure, type DevboxErrorCode } from './errors';
 
 export { execRecords, readExec } from './exec-stream';

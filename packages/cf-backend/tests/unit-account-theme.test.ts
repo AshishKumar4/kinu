@@ -1,6 +1,7 @@
 // The account's theme: chosen once in Settings, worn by every signed-in page from its first paint, on any device. The
 // choice is a row of the user config; the server names it on the page's root before any script runs.
 import { describe, expect, test } from 'bun:test';
+import { DEFAULT_THEME } from '@kinu.run/core';
 import { accountIdFor } from '../src/auth/store';
 import { unreachableNamespace, workerContext } from './helpers/bindings';
 import { makeKv } from './helpers/kv';
@@ -73,7 +74,7 @@ describe("the account's theme", () => {
     const chosen = await owner.choose('warm');
 
     expect({ before, chosen, settings: await owner.page('/user/settings'), workspace: await owner.page('/workspace/jarvis') })
-      .toEqual({ before: 'graphite', chosen: 200, settings: 'warm', workspace: 'warm' });
+      .toEqual({ before: DEFAULT_THEME, chosen: 200, settings: 'warm', workspace: 'warm' });
     owner.harness.close();
   });
 
@@ -88,7 +89,7 @@ describe("the account's theme", () => {
   test("a page whose account cannot be read is still served, in the default theme", async () => {
     const owner = await account(true);
 
-    expect(await owner.answer('/user/settings')).toEqual({ status: 200, theme: 'graphite' });
+    expect(await owner.answer('/user/settings')).toEqual({ status: 200, theme: DEFAULT_THEME });
     owner.harness.close();
   });
 

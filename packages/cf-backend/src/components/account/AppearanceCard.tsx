@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Effect } from "effect";
-import { THEME_NAMES, type ThemeName } from "@kinu.run/core";
+import { THEME_LABELS, THEME_NAMES, type ThemeName } from "@kinu.run/core";
 import { attempt, detach, renderThrownChain } from "@kinu.run/core/obs";
 import { Field } from "@/components/ui/Field";
 import { Switch } from "@/components/ui/Switch";
@@ -17,12 +17,6 @@ import { ThemeSwatch } from "@/components/ui/ThemeSwatch";
 import { setAlertSound, useAlertSound } from "@/hooks/use-owner-alerts";
 import { setMode, useTheme, wearTheme, type ThemeMode } from "@/hooks/use-theme";
 import { setAccountTheme } from "../../lib/user-api";
-
-/** A look's name; its swatch shows what it is (design review 2026-10-20, F6: no line describing it). */
-const THEMES: Readonly<Record<ThemeName, { readonly label: string }>> = {
-  graphite: { label: "Graphite" },
-  warm: { label: "Warm" },
-};
 
 const MODES: readonly { readonly id: ThemeMode; readonly label: string }[] = [
   { id: "light", label: "Light" },
@@ -78,11 +72,12 @@ export function AppearanceCard() {
 
   return (
     <Card>
-      <Field label="Theme" hint={failure ?? (saving === null ? undefined : `Saving ${THEMES[saving].label}…`)}>
+      <Field label="Theme" hint={failure ?? (saving === null ? undefined : `Saving ${THEME_LABELS[saving]}…`)}>
         <Choices tiles label="Theme" marker="data-theme-choice" value={name} disabled={saving !== null} onChange={(theme) => detach(choose(theme))}
           options={THEME_NAMES.map((theme) => ({
             id: theme,
-            label: THEMES[theme].label,
+            label: THEME_LABELS[theme],
+            // The swatch shows what it is: no line describes it (design review 2026-10-20, F6).
             picture: <ThemeSwatch theme={theme} mode={mode} />,
             aside: name === theme ? <span className="t-meta p-accent-fg">In use</span> : undefined,
           }))} />

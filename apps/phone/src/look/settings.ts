@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { DEFAULT_THEME, THEME_NAMES } from 'kinu';
 
 /** One choice this phone remembers. Read as it is needed: the store is on the phone and answers at once. */
 export interface Setting<T extends string> {
@@ -35,9 +36,7 @@ export const MODES = ['system', 'light', 'dark'] as const;
 
 export const modeSetting = setting('look.mode', MODES, 'system');
 
-export const PALETTES = ['graphite', 'warm'] as const;
-
-export const paletteSetting = setting('look.palette', PALETTES, 'graphite');
+export const paletteSetting = setting('look.palette', THEME_NAMES, DEFAULT_THEME);
 
 /** How much of an agent's work a chat shows. */
 export const DETAILS = ['answers', 'steps', 'everything'] as const;

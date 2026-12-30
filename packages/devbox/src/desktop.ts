@@ -1,4 +1,4 @@
-import { DESKTOP_COLOURS, DESKTOP_PANEL_HEIGHT, WALLPAPER_PY } from './desktop-wallpaper';
+import { DESKTOP_PANEL_HEIGHT, WALLPAPER_PY, type DesktopColours } from './desktop-wallpaper';
 
 export const DESKTOP_PORT = 6080;
 
@@ -46,19 +46,19 @@ const launcher = (name: string, exec: string, icon: string) => ['[Desktop Entry]
  * tint2: launchers (terminal, then browser), the open windows, a clock. The padding fixes the launchers' centres. Its
  * backgrounds come first: an id is resolved as it is read, and one not yet defined is the transparent 0, a black panel.
  */
-const PANEL = `rounded = 0
+const panel = (colours: DesktopColours) => `rounded = 0
 border_width = 1
 border_sides = T
-background_color = ${DESKTOP_COLOURS.panel} 100
-border_color = #262019 100
+background_color = ${colours.panel} 100
+border_color = ${colours.line} 100
 rounded = 6
 border_width = 2
 border_sides = B
-background_color = #221C15 100
-border_color = ${DESKTOP_COLOURS.glow} 100
+background_color = ${colours.overlay} 100
+border_color = ${colours.accent} 100
 rounded = 6
 border_width = 0
-background_color = #1B1713 100
+background_color = ${colours.fill} 100
 border_color = #000000 0
 panel_items = LTC
 panel_size = 100% ${String(DESKTOP_PANEL_HEIGHT)}
@@ -80,102 +80,102 @@ task_icon = 1
 task_maximum_size = 220 28
 task_padding = 10 2 6
 task_font = DejaVu Sans 9
-task_font_color = #9C9184 100
-task_active_font_color = #EDE5D8 100
+task_font_color = ${colours.quiet} 100
+task_active_font_color = ${colours.text} 100
 task_background_id = 0
 task_active_background_id = 2
 mouse_hover = 1
 task_hover_background_id = 3
 time1_format = %H:%M
 time1_font = DejaVu Sans 9
-clock_font_color = #9C9184 100
+clock_font_color = ${colours.quiet} 100
 clock_padding = 10 0`;
 
-/** Openbox's frames in the same warm darks: a quiet title bar, the open window's title in the light text. */
-const WINDOWS = `border.width: 1
+/** Openbox's frames in the same darks: a quiet title bar, the open window's title in the light text. */
+const windows = (colours: DesktopColours) => `border.width: 1
 padding.width: 8
 padding.height: 5
 window.handle.width: 0
 window.client.padding.width: 0
 window.client.padding.height: 0
 window.label.text.justify: left
-window.active.border.color: #332C23
-window.inactive.border.color: #262019
-window.active.client.color: ${DESKTOP_COLOURS.background}
-window.inactive.client.color: ${DESKTOP_COLOURS.background}
+window.active.border.color: ${colours.line}
+window.inactive.border.color: ${colours.line}
+window.active.client.color: ${colours.ground}
+window.inactive.client.color: ${colours.ground}
 window.active.title.bg: flat solid
-window.active.title.bg.color: #181512
+window.active.title.bg.color: ${colours.surface}
 window.inactive.title.bg: flat solid
-window.inactive.title.bg.color: ${DESKTOP_COLOURS.panel}
-window.active.title.separator.color: #262019
-window.inactive.title.separator.color: #262019
+window.inactive.title.bg.color: ${colours.panel}
+window.active.title.separator.color: ${colours.line}
+window.inactive.title.separator.color: ${colours.line}
 window.active.label.bg: parentrelative
 window.inactive.label.bg: parentrelative
-window.active.label.text.color: #EDE5D8
-window.inactive.label.text.color: #8A7F72
+window.active.label.text.color: ${colours.text}
+window.inactive.label.text.color: ${colours.quiet}
 window.active.button.unpressed.bg: parentrelative
-window.active.button.unpressed.image.color: #C9BEAF
+window.active.button.unpressed.image.color: ${colours.soft}
 window.active.button.hover.bg: flat solid
-window.active.button.hover.bg.color: #221C15
-window.active.button.hover.image.color: #EDE5D8
+window.active.button.hover.bg.color: ${colours.overlay}
+window.active.button.hover.image.color: ${colours.text}
 window.active.button.pressed.bg: flat solid
-window.active.button.pressed.bg.color: #2A231A
-window.active.button.pressed.image.color: ${DESKTOP_COLOURS.glow}
+window.active.button.pressed.bg.color: ${colours.fill}
+window.active.button.pressed.image.color: ${colours.accent}
 window.active.button.disabled.bg: parentrelative
-window.active.button.disabled.image.color: #5A5148
+window.active.button.disabled.image.color: ${colours.faint}
 window.active.button.toggled.unpressed.bg: parentrelative
-window.active.button.toggled.unpressed.image.color: ${DESKTOP_COLOURS.glow}
+window.active.button.toggled.unpressed.image.color: ${colours.accent}
 window.inactive.button.unpressed.bg: parentrelative
-window.inactive.button.unpressed.image.color: #6E6458
+window.inactive.button.unpressed.image.color: ${colours.faint}
 window.inactive.button.hover.bg: flat solid
-window.inactive.button.hover.bg.color: #1B1713
-window.inactive.button.hover.image.color: #C9BEAF
+window.inactive.button.hover.bg.color: ${colours.fill}
+window.inactive.button.hover.image.color: ${colours.soft}
 window.inactive.button.pressed.bg: flat solid
-window.inactive.button.pressed.bg.color: #221C15
-window.inactive.button.pressed.image.color: #EDE5D8
+window.inactive.button.pressed.bg.color: ${colours.overlay}
+window.inactive.button.pressed.image.color: ${colours.text}
 window.inactive.button.disabled.bg: parentrelative
-window.inactive.button.disabled.image.color: #3A332B
+window.inactive.button.disabled.image.color: ${colours.line}
 window.inactive.button.toggled.unpressed.bg: parentrelative
-window.inactive.button.toggled.unpressed.image.color: #9C9184
+window.inactive.button.toggled.unpressed.image.color: ${colours.quiet}
 window.active.handle.bg: flat solid
-window.active.handle.bg.color: #181512
+window.active.handle.bg.color: ${colours.surface}
 window.inactive.handle.bg: flat solid
-window.inactive.handle.bg.color: ${DESKTOP_COLOURS.panel}
+window.inactive.handle.bg.color: ${colours.panel}
 window.active.grip.bg: flat solid
-window.active.grip.bg.color: #181512
+window.active.grip.bg.color: ${colours.surface}
 window.inactive.grip.bg: flat solid
-window.inactive.grip.bg.color: ${DESKTOP_COLOURS.panel}
+window.inactive.grip.bg.color: ${colours.panel}
 menu.border.width: 1
-menu.border.color: #332C23
-menu.separator.color: #262019
+menu.border.color: ${colours.line}
+menu.separator.color: ${colours.line}
 menu.title.bg: flat solid
-menu.title.bg.color: #181512
-menu.title.text.color: #EDE5D8
+menu.title.bg.color: ${colours.surface}
+menu.title.text.color: ${colours.text}
 menu.title.text.justify: left
 menu.items.bg: flat solid
-menu.items.bg.color: ${DESKTOP_COLOURS.panel}
-menu.items.text.color: #EDE5D8
-menu.items.disabled.text.color: #6E6458
+menu.items.bg.color: ${colours.panel}
+menu.items.text.color: ${colours.text}
+menu.items.disabled.text.color: ${colours.faint}
 menu.items.active.bg: flat solid
-menu.items.active.bg.color: #221C15
-menu.items.active.text.color: #EDE5D8
-menu.items.active.disabled.text.color: #6E6458
+menu.items.active.bg.color: ${colours.overlay}
+menu.items.active.text.color: ${colours.text}
+menu.items.active.disabled.text.color: ${colours.faint}
 osd.border.width: 1
-osd.border.color: #332C23
+osd.border.color: ${colours.line}
 osd.bg: flat solid
-osd.bg.color: ${DESKTOP_COLOURS.panel}
-osd.label.text.color: #EDE5D8
+osd.bg.color: ${colours.panel}
+osd.label.text.color: ${colours.text}
 osd.hilight.bg: flat solid
-osd.hilight.bg.color: ${DESKTOP_COLOURS.glow}
+osd.hilight.bg.color: ${colours.accent}
 osd.unhilight.bg: flat solid
-osd.unhilight.bg.color: #262019`;
+osd.unhilight.bg.color: ${colours.line}`;
 
 /** Every xterm on the desktop, the launcher's and an agent's, on the desktop's ground. */
-const TERMINALS = `XTerm*faceName: Monospace
+const terminals = (colours: DesktopColours) => `XTerm*faceName: Monospace
 XTerm*faceSize: 11
-XTerm*background: ${DESKTOP_COLOURS.background}
-XTerm*foreground: #EDE5D8
-XTerm*cursorColor: ${DESKTOP_COLOURS.glow}
+XTerm*background: ${colours.ground}
+XTerm*foreground: ${colours.text}
+XTerm*cursorColor: ${colours.accent}
 XTerm*internalBorder: 8`;
 
 /**
@@ -183,7 +183,7 @@ XTerm*internalBorder: 8`;
  * browser to launch, and the wallpaper, so a fresh desktop is a desktop and not a black screen (D80, D88). Its first
  * argument is the mark the wallpaper centres, an SVG document, or empty for none.
  */
-const DESKTOP_START = `cd /
+const desktopStart = (colours: DesktopColours) => `cd /
 if ! pgrep -x Xkasmvnc >/dev/null; then
   # No GPU here: SwiftShader is WebGL's only rasteriser, and the container, not Chromium's sandbox, is the boundary.
   printf '%s\\n' 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --disable-gpu --enable-unsafe-swiftshader --disable-dev-shm-usage --disable-component-update --no-first-run --no-default-browser-check"' > /etc/chromium.d/devbox
@@ -191,13 +191,13 @@ if ! pgrep -x Xkasmvnc >/dev/null; then
   printf '%s\\n' ${launcher('Terminal', 'sh -c "cd /workspace 2>/dev/null; exec xterm"', '/usr/share/pixmaps/xterm-color_48x48.xpm')} > ${SESSION}/terminal.desktop
   printf '%s\\n' ${launcher('Browser', 'chromium', '/usr/share/icons/hicolor/48x48/apps/chromium.png')} > ${SESSION}/browser.desktop
   cat > ${SESSION}/tint2rc <<'PANEL'
-${PANEL}
+${panel(colours)}
 PANEL
   cat > /usr/local/share/themes/Kinu/openbox-3/themerc <<'WINDOWS'
-${WINDOWS}
+${windows(colours)}
 WINDOWS
   cat > ${SESSION}/Xresources <<'TERMINALS'
-${TERMINALS}
+${terminals(colours)}
 TERMINALS
   cat > ${SESSION}/wallpaper.py <<'WALLPAPER'
 ${WALLPAPER_PY}
@@ -221,8 +221,8 @@ if ! pgrep -x openbox >/dev/null; then
   wm=$!
   until pgrep -x openbox >/dev/null; do kill -0 "$wm" 2>/dev/null || exit 1; sleep 0.01; done
 fi
-[ -z "\${server-}" ] || DISPLAY=:0 setsid python3 ${SESSION}/wallpaper.py ${SESSION}/mark.svg '${DESKTOP_COLOURS.background}' '${DESKTOP_COLOURS.foot}' \\
-  '${DESKTOP_COLOURS.glow}' ${String(DESKTOP_PANEL_HEIGHT)} >>${LOG} 2>&1 </dev/null &
+[ -z "\${server-}" ] || DISPLAY=:0 setsid python3 ${SESSION}/wallpaper.py ${SESSION}/mark.svg '${colours.ground}' '${colours.panel}' \\
+  '${colours.accent}' ${String(DESKTOP_PANEL_HEIGHT)} >>${LOG} 2>&1 </dev/null &
 if ! pgrep -x tint2 >/dev/null; then
   DISPLAY=:0 setsid tint2 -c ${SESSION}/tint2rc >>${LOG} 2>&1 </dev/null &
   panel=$!
@@ -231,6 +231,6 @@ fi`;
 
 /** The start, which brings back any part of the session that died, then the screen's size as X reports it, and `fresh`
  *  when this run started X: a screen nobody has seen. */
-export const DESKTOP_CHECK = `${DESKTOP_START}
+export const desktopCheck = (colours: DesktopColours) => `${desktopStart(colours)}
 DISPLAY=:0 xdotool getdisplaygeometry
 [ -z "\${server-}" ] || echo fresh`;
